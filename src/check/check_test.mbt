@@ -1,4 +1,4 @@
-// src/check/check_test.mbt —— 规则 R1–R5 的正反用例。
+// src/check/check_test.mbt —— 规则 R1–R7 的正反用例。
 
 ///|
 fn contract_news() -> @contract.Contract {
@@ -42,10 +42,10 @@ fn codes_of(report : @check.Report) -> Array[String] {
 }
 
 ///|
-test "R1 正例：纯 JSON 对象，5 条规则全过" {
+test "R1 正例：纯 JSON 对象，8 条规则全过" {
   let r = @check.check(contract_news(), good_output())
   assert_true(r.ok)
-  assert_eq(r.passed, 5)
+  assert_eq(r.passed, 8)
   assert_eq(r.failed, 0)
   assert_eq(r.diags.length(), 0)
 }
@@ -79,7 +79,7 @@ test "R1 识别 ```json 围栏：不算错误，但 R1 记失败" {
   let r = @check.check(contract_news(), out)
   assert_true(r.ok)
   assert_eq(r.failed, 1)
-  assert_eq(r.passed, 4)
+  assert_eq(r.passed, 7)
   assert_true(codes_of(r).contains("C002"))
 }
 
@@ -243,4 +243,179 @@ test "find_member 取第一个同名键" {
       }
     Err(_) => abort("应解析成功")
   }
+}
+
+///|
+fn contract_strict() -> @contract.Contract {
+  let src = "version 1\n" +
+    "field title string required pattern ^[一-龥]\n" +
+    "field kind string required enum news,blog,docs\n" +
+    "field summary string optional banned 内部资料,草稿\n" +
+    "field views number optional pattern ^\\d+$\n" +
+    "banned 竞品A\n"
+  match @contract.compile_contract(src) {
+    Ok(c) => c
+    Err(ds) => abort("契约应解析成功：" + @diag.render_all(ds))
+  }
+}
+
+///|
+fn strict_output(title : String, summary : String) -> String {
+  "{\"title\":\"" +
+  title +
+  "\",\"kind\":\"news\",\"summary\":\"" +
+  summary +
+  "\"}"
+}
+
+///|
+test "R6 正例：匹配正则" {
+  let r = @check.check(
+    contract_strict(),
+    strict_output("月报", "内部数据"),
+  )
+  assert_true(r.ok)
+  assert_eq(r.failed, 0)
+}
+
+///|
+test "R6 反例：正则不匹配" {
+  let r = @check.check(
+    contract_strict(),
+    strict_output("2024月报", "内部数据"),
+  )
+  assert_false(r.ok)
+  assert_true(codes_of(r).contains("C007"))
+  assert_eq(r.failed, 1)
+}
+
+///|
+test "R6 反例：契约里的正则本身写坏了 → C011，算契约的问题" {
+  let src = "version 1\nfield title string required pattern ^(abc\n"
+  let c = match @contract.compile_contract(src) {
+    Ok(c) => c
+    Err(ds) =>
+      abort(
+        "契约语法本身是合法的，应能编译：" +
+        @diag.render_all(ds),
+      )
+  }
+  let r = @check.check(c, "{\"title\":\"abc\"}")
+  assert_false(r.ok)
+  assert_true(codes_of(r).contains("C011"))
+}
+
+///|
+test "R6 正例：非字符串字段不受 pattern 影响" {
+  let r = @check.check(
+    contract_strict(),
+    strict_output("月报", "内部数据"),
+  )
+  assert_eq(r.diags.length(), 0)
+}
+
+///|
+test "R7 反例：字段级禁用词" {
+  let r = @check.check(
+    contract_strict(),
+    strict_output("月报", "这是内部资料"),
+  )
+  assert_false(r.ok)
+  assert_true(codes_of(r).contains("C008"))
+}
+
+///|
+test "R7 反例：顶层禁用词对所有字符串字段生效" {
+  let r = @check.check(
+    contract_strict(),
+    strict_output("月报提到竞品A", "内部数据"),
+  )
+  assert_false(r.ok)
+  assert_true(codes_of(r).contains("C008"))
+}
+
+///|
+test "R7 反例：多个禁用词一次全报" {
+  let r = @check.check(
+    contract_strict(),
+    strict_output("月报", "内部资料 与 草稿 都在"),
+  )
+  let mut hits = 0
+  for d in r.diags {
+    if d.code == "C008" {
+      hits = hits + 1
+    }
+  }
+  assert_eq(hits, 2)
+}
+
+///|
+test "R7 正例：不含禁用词" {
+  let r = @check.check(
+    contract_strict(),
+    strict_output("月报", "公开数据"),
+  )
+  assert_true(r.ok)
+}
+
+///|
+fn contract_snap() -> @contract.Contract {
+  let src = "version 1\nfield a number required\nsnapshot {\"a\":1}\n"
+  match @contract.compile_contract(src) {
+    Ok(c) => c
+    Err(ds) => abort("契约应解析成功：" + @diag.render_all(ds))
+  }
+}
+
+///|
+test "R8 正例：输出与快照一字不差" {
+  let r = @check.check(contract_snap(), "{\"a\":1}")
+  assert_true(r.ok)
+  assert_eq(r.failed, 0)
+  assert_eq(r.passed, 8)
+}
+
+///|
+test "R8 正例：只多出末尾换行不算差异" {
+  let r = @check.check(contract_snap(), "{\"a\":1}\n\n")
+  assert_true(r.ok)
+}
+
+///|
+test "R8 反例：差一个数字也要报" {
+  let r = @check.check(contract_snap(), "{\"a\":2}")
+  assert_false(r.ok)
+  assert_true(codes_of(r).contains("C009"))
+  let mut line = 0
+  for d in r.diags {
+    if d.code == "C009" {
+      match d.pos {
+        Some(p) => line = p.line
+        None => ()
+      }
+    }
+  }
+  assert_eq(line, 1)
+}
+
+///|
+test "R8 反例：多行文本第 2 行不同" {
+  // 快照里用 \n 写多行（契约是行式语法，一条 snapshot 只能占一行）
+  let src = "version 1\nfield a number required\nsnapshot \"{\\n \\\"a\\\":1\\n}\"\n"
+  let c = match @contract.compile_contract(src) {
+    Ok(c) => c
+    Err(ds) => abort("契约应解析成功：" + @diag.render_all(ds))
+  }
+  let r = @check.check(c, "{\n \"a\":2\n}")
+  assert_true(codes_of(r).contains("C009"))
+  let mut line = 0
+  for d in r.diags {
+    if d.code == "C009" {
+      match d.pos {
+        Some(p) => line = p.line
+        None => ()
+      }
+    }
+  }
+  assert_eq(line, 2)
 }

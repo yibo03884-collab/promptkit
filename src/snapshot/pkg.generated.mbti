@@ -9,6 +9,8 @@ import {
 // Values
 pub fn diff_snapshot(String, String) -> Array[DiffEntry]
 
+pub fn snapshot_equal(String, String) -> Bool
+
 // Errors
 
 // Types and methods

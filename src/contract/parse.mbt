@@ -205,6 +205,7 @@ fn parse_field(
   let mut enumvals : Array[String]? = None
   let mut pattern : String? = None
   let mut default_val : String? = None
+  let mut banned : Array[String]? = None
   let mut idx = 3
   while idx < toks.length() {
     let (tok, tok_off) = toks[idx]
@@ -298,6 +299,30 @@ fn parse_field(
         pattern = Some(unquote(raw))
         idx = toks.length()
       }
+      "banned" => {
+        idx = idx + 1
+        if idx >= toks.length() {
+          st.err(
+            "P019",
+            "banned 后面缺少禁用词（逗号分隔）",
+            sm.pos_at(tok_off),
+          )
+          break
+        }
+        let words : Array[String] = []
+        for part in toks[idx].0.split(",") {
+          let w = part.to_owned().trim().to_owned()
+          if w.length() > 0 {
+            words.push(w)
+          }
+        }
+        if words.length() == 0 {
+          st.err("P019", "banned 列表为空", sm.pos_at(toks[idx].1))
+        } else {
+          banned = Some(words)
+        }
+        idx = idx + 1
+      }
       "default" => {
         idx = idx + 1
         if idx >= toks.length() {
@@ -344,7 +369,7 @@ fn parse_field(
     minlen,
     maxlen,
     pattern,
-    banned: None,
+    banned,
   })
 }
 

@@ -2,6 +2,7 @@ import {
   "moonbitlang/core/string",
   "promptkit/promptkit/src/diag",
   "promptkit/promptkit/src/contract",
+  "promptkit/promptkit/src/snapshot",
 }
 
 pkgtype(kind: "library")

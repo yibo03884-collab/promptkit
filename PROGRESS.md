@@ -147,3 +147,60 @@ warning[C002] 3:1 输出被 ``` 代码围栏包裹，围栏内的 JSON 合法（
    每条输出过一遍规则体检，给通过率、精确到字符的错误、自动修复和最小复现。
 2. **做到哪**：第一段骨架完成，R1–R5 可用，47 个测试全绿，CLI 能演示四种典型失败。
 3. **下一步**：第二段补 R6–R8、五类自动修复、批量回归与最小收敛。
+
+---
+
+## 第二段 第 2 轮（2026-12-10 晚）：R6 / R7 / R8 落地
+
+### 这轮做了什么
+
+- `src/check/regex.mbt`：自带回溯正则引擎（core 没有 regex 包）。支持 `^ $ . * + ? {n,m} [] [^] ( ) | \d \w \s` 与控制字符转义；
+  不支持反向引用 / lookahead / `(?i)`，写了会在体检时以 `C011` 报出来。
+- `src/check/check.mbt`：接入 R6（`C007` 不匹配 / `C011` 正则写坏）与 R7（`C008` 命中禁用词，字段级 + 顶层都查，一次全报）。
+- `src/snapshot/snapshot.mbt`：`diff_snapshot` 实装。只归一化行尾（CRLF→LF、末尾换行不计），报第一处不同的行号。
+- `src/check/check.mbt`：接入 R8（`C009`），快照差异带上首处不同的行号与两行预览（超过 30 字符截断）。
+- `src/contract/parse.mbt`：补字段级 `banned a,b` 修饰符（`P019` 空列表报错）。DESIGN §2 的 `Field.banned` 之前没有语法入口。
+- 规则条数从 5 条变 8 条，`Report.passed/failed` 的数变了，测试期望同步改。
+
+### 真实输出
+
+```
+moon test --target js   → Total tests: 78, passed: 78, failed: 0.
+moon check --deny-warn  → 0 error 0 warning
+```
+
+CLI 实跑（`node tools/promptkit.mjs examples/contract/news.pcontract examples/samples/messy.json`）：
+
+```
+── 本次检查  FAIL  4/8 条规则通过
+warning[C002] 3:1 输出被 ``` 代码围栏包裹，围栏内的 JSON 合法（R1）
+error[C004] 5:12 字段 "views" 期望 number，实际是 string（R3）
+error[C005] 7:11 字段 "kind" 的取值 "video" 不在白名单内（news/blog/docs）（R4）
+error[C006] 8:14 字段 "summary" 长度 1 小于 minlen 50（R5）
+```
+
+带 pattern / banned 的契约：
+
+```
+── 本次检查  FAIL  6/8 条规则通过
+error[C007] 1:10 字段 "title" 的值不匹配正则 /^[一-龥]/（R6）
+error[C008] 1:29 字段 "summary" 命中禁用词 "竞品A"（R7）
+error[C008] 1:29 字段 "summary" 命中禁用词 "内部资料"（R7）
+```
+
+### 没做的事
+
+- `repair`（五类自动修复）还是 abort 占位。
+- `run_suite` / `minimize` 还是 abort 占位。
+- R8 只在输出能解析成 JSON 时才评估（JSON 都坏了就先报 C001，不叠加快照差异，免得噪声盖住根因）。
+
+### 踩坑
+
+- 新类型不能再叫 `Node`：`src/check/json.mbt` 里已有 `pub(all) struct Node`（JSON 值节点），重名导致一串
+  `Expr Type Mismatch has type : Node wanted : Value`。改名 `RxNode`。
+- `String::substring(a, b)` 已废弃且签名变了，切片用 `s[a:b]` 得 `StringView`，再 `.to_owned()`；
+  `.to_string()` 在 StringView 上也已废弃，CI 的 `--deny-warn` 会挂。
+
+### 下一步
+
+`repair` 五类修复 → `suite` 批量回归 → `minimize` 最小收敛 → testdata 边界用例。

@@ -1,8 +1,8 @@
 // src/check/check.mbt —— 规则引擎入口。
 //
-// 第一段只实现 R1–R5（DESIGN §5）。R6 正则 / R7 禁用词 / R8 快照 留到第二段。
+// 已实现 R1–R7（DESIGN §5）。R8 快照待接（需要 snapshot 包的 diff）。
 //
-// Report.passed / failed 的语义：**通过 / 未通过的规则条数**（第一段共 5 条）。
+// Report.passed / failed 的语义：**通过 / 未通过的规则条数**（当前共 7 条）。
 // Report.ok 的语义：**没有任何 Error 级诊断**。被包裹（R1 记失败但只是 warning）时 ok 仍可为 true。
 
 ///|
@@ -168,6 +168,116 @@ fn check_len_of(
 }
 
 ///|
+/// R6：正则必须能匹配上（找到一处即可，整串匹配请在契约里写 `^...$`）。
+/// 契约里的正则写坏了算 Error（C011），因为那是契约的问题，不是输出的问题。
+fn check_pattern_of(
+  field : @contract.Field,
+  m : Member,
+  diags : Array[@diag.Diag],
+) -> Bool {
+  let p = match field.pattern {
+    None => return true
+    Some(p) => p
+  }
+  let s = match m.value.value {
+    VStr(s) => s
+    _ => return true
+  }
+  match regex_search(p, s) {
+    Err(reason) => {
+      diags.push(
+        @diag.Diag::error_at(
+          "C011",
+          "契约里字段 \"" +
+          field.name +
+          "\" 的正则无法解析：" +
+          reason +
+          "（R6）",
+          m.key_pos,
+        ),
+      )
+      false
+    }
+    Ok(true) => true
+    Ok(false) => {
+      diags.push(
+        @diag.Diag::error_at(
+          "C007",
+          "字段 \"" +
+          field.name +
+          "\" 的值不匹配正则 /" +
+          p +
+          "/（R6）",
+          m.value.pos,
+        ),
+      )
+      false
+    }
+  }
+}
+
+///|
+/// R7：禁用词。字段级 `banned` 与顶层 `banned`（落在 `*` 伪字段上）都生效。
+/// 命中一个就报一条，一次性把全部命中列出来，省得改一个跑一次。
+fn check_banned_of(
+  field : @contract.Field,
+  m : Member,
+  global : Array[String],
+  diags : Array[@diag.Diag],
+) -> Bool {
+  let s = match m.value.value {
+    VStr(s) => s
+    _ => return true
+  }
+  let words : Array[String] = []
+  for w in global {
+    words.push(w)
+  }
+  match field.banned {
+    Some(bs) =>
+      for b in bs {
+        words.push(b)
+      }
+    None => ()
+  }
+  if words.length() == 0 {
+    return true
+  }
+  let mut ok = true
+  for w in words {
+    if s.contains(w) {
+      ok = false
+      diags.push(
+        @diag.Diag::error_at(
+          "C008",
+          "字段 \"" + field.name + "\" 命中禁用词 \"" + w + "\"（R7）",
+          m.value.pos,
+        ),
+      )
+    }
+  }
+  ok
+}
+
+///|
+/// 诊断信息里只放一行预览，太长会把人劝退。
+fn preview_of(s : String) -> String {
+  let limit = 30
+  if s.char_length() <= limit {
+    return s
+  }
+  let cs = s.to_array()
+  let buf = StringBuilder()
+  let mut i = 0
+  while i < limit && i < cs.length() {
+    buf.write_char(cs[i])
+    i = i + 1
+  }
+  buf.write_string("…")
+  buf.to_string()
+}
+
+///|
 /// 主入口：一条输出文本 → 体检报告。
 pub fn check(contract : @contract.Contract, output : String) -> Report {
   let diags : Array[@diag.Diag] = []
@@ -221,11 +331,31 @@ pub fn check(contract : @contract.Contract, output : String) -> Report {
       return { ok: false, passed: 0, failed: 1, diags, }
     }
   }
-  // R2 必需字段 / R3 类型 / R4 枚举 / R5 长度
+  // R2 必需字段 / R3 类型 / R4 枚举 / R5 长度 / R6 正则 / R7 禁用词
   let mut r2 = true
   let mut r3 = true
   let mut r4 = true
   let mut r5 = true
+  let mut r6 = true
+  let mut r7 = true
+  // 顶层 banned / pattern 落在 `*` 伪字段上，对所有字符串字段生效
+  let global_banned : Array[String] = []
+  let mut global_pattern : String? = None
+  for field in contract.fields {
+    if field.name == @contract.wildcard_name() {
+      match field.banned {
+        Some(bs) =>
+          for b in bs {
+            global_banned.push(b)
+          }
+        None => ()
+      }
+      match field.pattern {
+        Some(p) => global_pattern = Some(p)
+        None => ()
+      }
+    }
+  }
   for field in contract.fields {
     if field.name == @contract.wildcard_name() {
       continue
@@ -252,12 +382,87 @@ pub fn check(contract : @contract.Contract, output : String) -> Report {
           if !check_len_of(field, m, diags) {
             r5 = false
           }
+          if !check_pattern_of(field, m, diags) {
+            r6 = false
+          }
+          match global_pattern {
+            Some(gp) =>
+              match m.value.value {
+                VStr(s) =>
+                  match regex_search(gp, s) {
+                    Ok(true) => ()
+                    Ok(false) => {
+                      r6 = false
+                      diags.push(
+                        @diag.Diag::error_at(
+                          "C007",
+                          "字段 \"" +
+                          field.name +
+                          "\" 的值不匹配契约顶层的正则 /" +
+                          gp +
+                          "/（R6）",
+                          m.value.pos,
+                        ),
+                      )
+                    }
+                    Err(reason) => {
+                      r6 = false
+                      diags.push(
+                        @diag.Diag::error_at(
+                          "C011",
+                          "契约顶层的正则无法解析：" +
+                          reason +
+                          "（R6）",
+                          m.key_pos,
+                        ),
+                      )
+                    }
+                  }
+                _ => ()
+              }
+            None => ()
+          }
+          if !check_banned_of(field, m, global_banned, diags) {
+            r7 = false
+          }
         }
     }
   }
+  // R8：逐字快照。只归一化行尾（CRLF→LF、末尾换行不计），其余必须一字不差。
+  let mut r8 = true
+  match contract.snapshot {
+    Some(snap) =>
+      if !@snapshot.snapshot_equal(snap, output) {
+        r8 = false
+        let mut line = 1
+        let mut old = ""
+        let mut nw = ""
+        for e in @snapshot.diff_snapshot(snap, output) {
+          if e.kind == @snapshot.DiffKind::FirstDiff {
+            line = e.pos.line
+            old = e.old
+            nw = e.new
+          }
+        }
+        diags.push(
+          @diag.Diag::error_at(
+            "C009",
+            "输出与契约快照不一致：第 " +
+            line.to_string() +
+            " 行起不同；快照是 \"" +
+            preview_of(old) +
+            "\"，实际是 \"" +
+            preview_of(nw) +
+            "\"（R8）",
+            @diag.Pos::new(0, line, 1),
+          ),
+        )
+      }
+    None => ()
+  }
   let mut passed = 0
   let mut failed = 0
-  for ok in [r1, r2, r3, r4, r5] {
+  for ok in [r1, r2, r3, r4, r5, r6, r7, r8] {
     if ok {
       passed = passed + 1
     } else {
