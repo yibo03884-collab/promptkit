@@ -5,7 +5,21 @@
 ## 当前状态（一句话）
 
 **第一段（骨架）已完成并跑通：`moon test --target js` 47/47 绿，`moon run cmd/cli` 输出四组结论，
-R1–R5 全部实现，parser 带 line/column。第二段（修复 / 批量 / 最小收敛 / 快照）尚未开始。**
+R1–R5 全部实现，parser 带 line/column。已推到 <https://github.com/yibo03884-collab/promptkit>（7 个提交）。
+第二段（R6–R8 / 修复 / 批量 / 最小收敛）尚未开始。**
+
+### 仓库与推送方式（重要，后面每次提交都要用）
+
+- 远端：`https://github.com/yibo03884-collab/promptkit`（团队账号，public）。
+- **`git push` 在本机不通**：`github.com:443` 会被连接重置（`Recv failure: Connection was reset`）。
+  所以提交用 GitHub REST API 走：先把本地提交导出成 `manifest.json + blobs/`（PowerShell 调 git，
+  因为 node 里 spawn git 报 `EPERM`），再用 `downloads/push-via-api.js` 建 tree/commit 并更新 ref。
+- 脚本对每次提交都**强校验 tree sha**：远端建出来的 tree 必须等于本地 `git rev-parse <c>^{tree}`，不等就报错退出。
+- **GitHub 会重写 commit 对象**，所以远端 sha 与本地 sha 不同（本地 `24f99f7…`，远端 `d064d74…`）。
+  这不是内容不一致（tree sha 完全一致），只是字节层不同。因此**不要指望 `git push` 式的快进**，
+  每次发布走脚本的「追加」模式，远端历史保持只增不改。
+- 令牌需要 `repo` + `workflow` 两个 scope：仓库里有 `.github/workflows/stable_check.yml`，
+  少了 `workflow` 会让 `POST /git/trees` 直接返回 404（坑已踩过一次）。
 
 ## 第一段：骨架
 

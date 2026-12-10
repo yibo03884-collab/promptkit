@@ -38,12 +38,13 @@ promptkit —— 提示词契约与回归测试库
 | 栏位 | 内容 |
 |---|---|
 | 队伍名 | [待定] |
-| 队长 | [姓名] / GitHub: [ID] |
+| 队长 | [姓名] / GitHub: [`yibo03884-collab`](https://github.com/yibo03884-collab) |
 | 队员 | [无 / 姓名 + GitHub ID] |
-| 项目仓库 | https://github.com/[ID]/promptkit |
+| 项目仓库 | https://github.com/yibo03884-collab/promptkit |
 | 报名表单 | 飞书表格，官网「点击报名」按钮进入 |
 
 > ⚠️ 报名填的 GitHub 账号必须是最终领 Token 和持有仓库的那个账号，否则拿不到 300 元额度。
+> 当前仓库与令牌都挂在 `yibo03884-collab` 名下 —— 报名表必须填这个账号。
 
 ## 验收时要用什么证明
 
