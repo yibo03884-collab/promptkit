@@ -1,0 +1,182 @@
+# DESIGN.md —— promptkit 设计定稿
+
+> 本文件里的 **API 签名** 和 **契约格式** 是先定死的。要改，先问我。
+
+## 1. 项目结构
+
+```
+promptkit/
+├── AGENTS.md              # 协作规矩
+├── PROJECT.md             # 项目背景与赛事信息
+├── DESIGN.md              # 本文件：设计定稿
+├── PROGRESS.md            # 进度日志（每段追加）
+├── SUBMISSION.md          # 报名文案
+├── README.md              # 对外说明
+├── moon.mod.json
+├── src/
+│   ├── diag/              # 诊断：错误码、位置、人可读渲染
+│   ├── contract/          # 契约解析：.pcontract → Contract
+│   ├── check/             # 规则引擎：8 条可判定规则
+│   ├── repair/            # 自动修复
+│   ├── suite/             # 批量回归 + 收敛
+│   └── snapshot/          # 快照对比 + diff
+├── cmd/
+│   └── cli/               # 命令行入口
+├── web/                   # WASM demo（第三段才做）
+├── examples/
+│   ├── contract/          # 示例契约
+│   └── samples/           # 示例样本
+└── testdata/
+```
+
+## 2. 核心数据类型
+
+```moonbit
+pub struct Pos {
+  offset : Int      // 0-based 字符偏移
+  line   : Int      // 1-based
+  column : Int      // 1-based
+}
+
+pub enum Severity { Error; Warning; Info }
+
+pub struct Diag {
+  code    : String   // 如 "P001"、"C003"
+  msg     : String
+  pos     : Pos?
+  severity: Severity
+}
+
+pub struct Field {
+  name     : String
+  ty       : FieldType
+  required : Bool
+  default  : String?        // 修复时填的默认值
+  enumvals : Array[String]? // 枚举取值
+  minlen   : Int?
+  maxlen   : Int?
+  pattern  : String?        // 正则
+  banned   : Array[String]? // 禁用词
+}
+
+pub enum FieldType { TString; TNumber; TBool; TArray; TObject; TNull; TAny }
+
+pub struct Contract {
+  version  : String
+  fields   : Array[Field]
+  snapshot : String?        // 逐字快照
+  semantic : Array[SemanticStub]  // 第一版恒 returns Skipped
+}
+
+pub struct Report {
+  ok       : Bool
+  passed   : Int
+  failed   : Int
+  diags    : Array[Diag]
+}
+
+pub struct SuiteReport {
+  total    : Int
+  passed   : Int
+  passrate : Double
+  failures : Array[Failure]
+}
+
+pub struct Failure {
+  sample_id : String
+  diags     : Array[Diag]
+  minimal   : String?   // 收敛后的最短复现
+}
+
+pub struct RepairResult {
+  output   : String
+  applied  : Array[String]   // 做了哪些修复
+  leftover : Array[Diag]     // 修不了的
+}
+
+pub struct DiffEntry {
+  kind : DiffKind   // FirstDiff | Equal
+  pos  : Pos
+  old  : String
+  new  : String
+}
+```
+
+## 3. 对外 API（定死）
+
+```moonbit
+pub fn compile_contract(source : String) -> Result[Contract, Array[Diag]]
+pub fn check(contract : Contract, output : String) -> Report
+pub fn repair(contract : Contract, output : String) -> RepairResult
+pub fn run_suite(contract : Contract, samples : Array[Sample]) -> SuiteReport
+pub fn minimize(contract : Contract, failing : Sample) -> Sample
+pub fn diff_snapshot(old : String, new : String) -> Array[DiffEntry]
+```
+
+- 返回**数据结构**，不返回拼好的字符串。
+- 渲染成人可读文本是 CLI 那一层的事。
+
+## 4. 契约文件格式（第一版）
+
+`*.pcontract`，极简行式语法，不用 YAML（避免引依赖）：
+
+```
+# 注释行
+version 1
+field title    string required
+field views    number required min 0
+field tags     array  optional
+field kind     string required enum news,blog,docs
+field summary  string required minlen 50 maxlen 300
+banned 竞品A
+banned 竞品B
+pattern ^[\u4e00-\u9fa5].*
+snapshot "示例快照内容"
+```
+
+解析失败必须给出 `line` / `column` 和人能看懂的话。
+
+## 5. 第一版规则清单（8 条，一条不多一条不少）
+
+| 编号 | 规则 | 说明 |
+|---|---|---|
+| R1 | JSON 合法性 | 识别前后多余包裹（```json 围栏、说明文字） |
+| R2 | 必需字段 | required 的字段必须出现 |
+| R3 | 类型 | string / number / bool / array / object / null |
+| R4 | 枚举 | 取值在白名单内 |
+| R5 | 长度 | 字符数 minlen / maxlen |
+| R6 | 正则 | pattern 完全匹配 |
+| R7 | 禁用词 | 出现即失败 |
+| R8 | 快照 | 逐字对比，给出首个差异位置 |
+
+## 6. 自动修复能力（只做能确定修的）
+
+| 修复 | 例子 |
+|---|---|
+| 剥壳 | `` ```json {...} ``` `` → `{...}` |
+| 提取 JSON 片段 | 说明文字里夹着的 `{...}` 抽出来 |
+| 数字字符串转数字 | `"views": "12"` → `"views": 12` |
+| 统一引号 | 中文引号 → 英文引号（仅在 JSON 结构内） |
+| 补默认值 | 有 `default` 的缺失字段补上 |
+
+修不了的一律进 `leftover`，不许乱猜。
+
+## 7. 最小收敛策略
+
+以样本为单位，逐行删除后重跑：
+- 删除某行仍失败 → 保留删除
+- 删除某行后通过了 → 该行必须保留
+
+迭代到不再变化为止。这是经典的 delta debugging，简单可靠。
+
+## 8. 技术边界
+
+- **不联网**，不调用任何模型，不读环境变量里的密钥
+- **无第三方依赖**（除 MoonBit 标准库），自己写 lexer / parser
+- 不引入 JSON 库以外的任何生态依赖
+
+## 9. 待定（等我拍板，别自己定）
+
+- 包名与模块名最终叫什么
+- 仓库挂在哪个账号下
+- 是否需要 web demo（第三段再议）

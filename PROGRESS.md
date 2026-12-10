@@ -1,0 +1,135 @@
+# PROGRESS
+
+> 每段开工前先读这个文件。每段结束必须回来更新：做了什么、没做什么、下一步、卡在哪。
+
+## 当前状态（一句话）
+
+**第一段（骨架）已完成并跑通：`moon test --target js` 47/47 绿，`moon run cmd/cli` 输出四组结论，
+R1–R5 全部实现，parser 带 line/column。第二段（修复 / 批量 / 最小收敛 / 快照）尚未开始。**
+
+## 第一段：骨架
+
+### 本轮做了什么
+
+- 落地 DESIGN §1 的目录：`src/{diag,contract,check,repair,suite,snapshot}`、`cmd/cli`、
+  `examples/{contract,samples}`、`testdata/`。
+- `src/diag`：`Pos` / `Severity` / `Diag`（`render` 形如 `error[C003] 3:5 缺少必需字段 "title"`）/
+  `SourceMap`（字符偏移 → 1-based 行列，越界夹到末尾后一位）。
+- `src/contract`：`.pcontract` 解析器 `compile_contract`，18 个错误码 P001–P018，
+  **错误一次性收集后全返回**，每条带 line/column。
+- `src/check`：手写 JSON 解析器（严格模式 + 围栏/说明文字识别 + 代理对处理）+ 规则引擎 R1–R5。
+- `src/{repair,suite,snapshot}`：签名按 DESIGN 定死，实现是 `abort`（调用即炸，不假装成功）。
+- `cmd/cli`：`moon run cmd/cli --target js` 跑内置示例；带两个参数时吃「契约 + 输出」两段文本；
+  文本太脏（空格/引号/换行）时改用环境变量 `PK_CONTRACT` / `PK_OUTPUT`。
+- 测试 47 个，覆盖：行列映射与越界、中文按字符计列、每个 P 码一个反例、P004 的精确列号、
+  R1–R5 各自正反例、C004 的精确行列、多规则同时失败全部报出、`find_member` 重复键取第一个。
+- `examples/contract/news.pcontract` + `examples/samples/{good,missing_title,messy}.json`（三个样本已真跑，见下）。
+
+### 本轮没做什么（对，就是故意没做）
+
+- R6 正则 / R7 禁用词 / R8 快照 —— 第二段。
+- 自动修复五类、批量回归、delta debugging 最小收敛 —— 第二段。
+- WASM 浏览器 demo 页面 —— 第三段（展示）。
+- **CLI 自己读文件**：`moonbitlang/core` 没有 fs 包，而 `extern "js"` 在 wasm 后端是**硬错误**
+  （源码里直接 `extern "js" is unsupported in wasm backend`），且 `moon.pkg` 不支持按目标门控单个文件
+  （`supported_targets` 是 `moon.mod` 的模块级字段）。于是读文件放进 `tools/promptkit.mjs` 这层二十行 Node 壳，
+  MoonBit 侧只吃文本（参数 / `PK_CONTRACT` / `PK_OUTPUT`）。判定逻辑 100% 仍在库里。
+- CLI 新增了退出码约定：`0` 合规、`1` 有 Error、`2` 契约编不过。
+
+### 验证（真实输出）
+
+```
+$ moon check --target js
+Finished. moon: ran 2 tasks, now up to date        # 0 error 0 warning
+
+$ moon build                      # 默认 wasm 目标
+Artifacts:
+  promptkit/promptkit/cmd/cli  wasm  ...\_build\wasm\debug\build\cmd\cli\cli.wasm
+
+$ moon build --target js
+Artifacts:
+  promptkit/promptkit/cmd/cli  js  ...\_build\js\debug\build\cmd\cli\cli.js
+
+$ moon test --target js
+Total tests: 47, passed: 47, failed: 0.
+```
+
+`examples/` 里三个样本真跑（`PK_CONTRACT`/`PK_OUTPUT` 走环境变量，UTF-8 读文件）：
+
+```
+########## good.json           ── PASS  5/5 条规则通过
+########## missing_title.json  ── FAIL  4/5
+error[C003] 1:1 缺少必需字段 "title"（R2）
+########## messy.json          ── FAIL  1/5
+warning[C002] 3:1 输出被 ``` 代码围栏包裹，围栏内的 JSON 合法（R1）
+error[C004] 5:12 字段 "views" 期望 number，实际是 string（R3）
+error[C005] 7:11 字段 "kind" 的取值 "video" 不在白名单内（news/blog/docs）（R4）
+error[C006] 8:14 字段 "summary" 长度 1 小于 minlen 50（R5）
+```
+
+`moon run cmd/cli --target js` 实际打印：
+
+```
+契约 OK：version 1，5 个字段
+
+── good.json（完全合规）  PASS  5/5 条规则通过
+
+── missing.json（缺 title）  FAIL  4/5 条规则通过
+error[C003] 1:1 缺少必需字段 "title"（R2）
+
+── bad_type.json（views 是字符串）  FAIL  4/5 条规则通过
+error[C004] 1:23 字段 "views" 期望 number，实际是 string（R3）
+
+── fenced.json（包着 ```json 围栏）  WARN  4/5 条规则通过
+warning[C002] 3:1 输出被 ``` 代码围栏包裹，围栏内的 JSON 合法（R1）
+```
+
+### 两处偏离 DESIGN，需要拍板
+
+1. **`Sample` 类型 DESIGN §3 用了但 §2 没定义**：已补最小实现
+   `pub(all) struct Sample { id : String; text : String }`，放在 `src/contract`。
+2. **顶层 `banned` / `pattern` 没有落点**（§2 的 `Contract` 没有对应字段）：已实现成
+   **名字为 `"*"` 的伪字段**（`ty = TAny`, `required = false`），check 时整条跳过。
+   这样做的好处是不用改 `Contract` 的类型；坏处是 `contract.fields.length()` 会比“人写的字段数”多 1。
+
+另有两处小事：
+
+3. **`field views number required min 0` 里的 `min`/`max`**：语法接受、第一版不校验（规则清单里没有数值区间规则）。
+   字段还是 `Field` 现有那九个，没加新字段。
+4. **文件名是 `moon.mod` 而不是 DESIGN 写的 `moon.mod.json`**：`moon new` 生成的就是 `moon.mod`，本版本工具链认这个。
+
+### 卡在哪 / 待确认
+
+- **`_probe/` 探针包**：我装工具链时用来验证 MoonBit API 的临时包，现在还在仓库里。
+  按 AGENTS「删文件先问」，等你点头再删。
+- **`README.mbt.md`**：`moon new` 生成的占位文件，内容只有一个 `# username/hello`。
+  要不要删？也是「删文件先问」。
+- **Git 未提交**：第一段的小块（diag / contract / check / cli / 测试）合起来才算一个能跑通的块，
+  建议就作为**一个 commit**提交。要我提交吗？（没有你的话我不 commit。）
+- **GitHub 仓库名/账号**：SUBMISSION.md 要填，还没定。
+- **CLI 吃不了文件路径** → 已用 `tools/promptkit.mjs` 绕过（读文件在 Node 侧，判定在 MoonBit 侧）。
+  真要 moon 版 CLI 自己读文件，得宿主注入读文件函数（第三段做 wasm demo 时顺带）。
+
+### 踩过的两个坑（写下来省得再踩）
+
+1. **`moon run ... -- <文本>` 会把参数按空格拆开**：`moon run` 转发参数时用空格拼接命令行，
+   带空格的契约文本会被拆成好几个参数，CLI 拿到的就是残片。所以有了 `PK_CONTRACT`/`PK_OUTPUT` 这条路。
+2. **`@env.args()` 在 wasm/js 下形状不同**：wasm 是 `[exe, ...]`，js 是 `[node, cli.js, ...]`。
+   CLI 里用 `user_args()` 滤掉解释器和 `.js/.mjs/.cjs/.wasm` 脚本路径。
+   另外 PowerShell 5.1 `Get-Content -Raw` 默认按 GBK 读 UTF-8 文件，读示例文件必须显式 `-Encoding UTF8`。
+
+## 下一步（第二段，等你确认后开始）
+
+1. `src/check` 补 R6 正则 / R7 禁用词（正则引擎要自己写最小子集，或用 core 里的）。
+2. `src/repair`：五类修复（剥壳、提取 JSON 片段、数字字符串转数字、统一引号、补默认值），
+   每类都要「修好后 check 通过」的正例 + 「修不动，leftover 有条目」的反例。
+3. `src/suite`：`run_suite` 通过率 + `minimize` 逐行删除收敛。
+4. `src/snapshot`：逐字 diff + 首个差异位置。
+5. CLI 增加 `suite` / `repair` 子命令，喂 `examples/samples/` 全部样本。
+
+## 三句话复述（不看上文也能答）
+
+1. **项目是什么**：MoonBit 写的 LLM 输出契约 + 回归库——给模型输出定一份 `.pcontract`，
+   每条输出过一遍规则体检，给通过率、精确到字符的错误、自动修复和最小复现。
+2. **做到哪**：第一段骨架完成，R1–R5 可用，47 个测试全绿，CLI 能演示四种典型失败。
+3. **下一步**：第二段补 R6–R8、五类自动修复、批量回归与最小收敛。

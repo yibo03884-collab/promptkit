@@ -1,0 +1,11 @@
+# 新闻摘要类输出的契约：一条提示词要模型吐出什么形状
+version 1
+
+field title   string required
+field views   number required min 0
+field tags    array  optional
+field kind    string required enum news,blog,docs
+field summary string required minlen 50 maxlen 300
+
+banned 竞品A
+banned 竞品B

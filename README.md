@@ -1,0 +1,191 @@
+# promptkit
+
+**给 LLM 的输出定一份契约，然后每条输出都过一遍体检。**
+
+你让模型吐 JSON，它十次里有三次给你 ```json 围栏、少个字段、把数字写成字符串。
+promptkit 把「该长什么样」写成一份 `.pcontract` 契约，然后：
+
+- 告诉你这条输出**哪条规则没过**（精确到字符的行列）
+- 批量跑一组样本，给出**通过率**
+- 失败样本**收敛成最小复现**（第二段）
+- 能自动修的部分**自动修**（第二段）
+
+编译器用 [MoonBit](https://www.moonbitlang.com/) 写，编译到 **WASM（浏览器零上传）** 和 **JS（Node/CI）**。
+
+> 注意：**界面只是壳**。删掉 `cmd/`，`src/` 里的包照样能被别的项目 import 并跑通测试。
+> 判定逻辑全部返回数据结构（`Report` / `Diag`），拼字符串给人看是 CLI 的事。
+
+---
+
+## 五分钟跑起来
+
+### 0. 要什么
+
+- MoonBit 工具链（`moon` 在 PATH 上；没有就装：<https://www.moonbitlang.com/download/>）
+- Node.js（只在 `--target js` 时需要）
+
+```bash
+moon version   # 本项目在 moon 0.1.20261207 上验证通过
+```
+
+### 1. 跑测试（47 个用例，全绿才算好）
+
+```bash
+moon test --target js
+```
+
+预期最后一行：
+
+```
+Total tests: 47, passed: 47, failed: 0.
+```
+
+### 2. 看它跑一次
+
+```bash
+moon run cmd/cli --target js
+```
+
+不传参数 = 跑内置示例，你会看到四行结论：完全合规的过 5/5，
+缺字段的报 `error[C003]`，类型写错的报 `error[C004]`，被围栏包住的记一条 warning。
+
+### 3. 拿自己的文件检查一遍
+
+```bash
+moon build --target js
+node tools/promptkit.mjs examples/contract/news.pcontract examples/samples/messy.json
+```
+
+```
+── 本次检查  FAIL  1/5 条规则通过
+warning[C002] 3:1 输出被 ``` 代码围栏包裹，围栏内的 JSON 合法（R1）
+error[C004] 5:12 字段 "views" 期望 number，实际是 string（R3）
+error[C005] 7:11 字段 "kind" 的取值 "video" 不在白名单内（news/blog/docs）（R4）
+error[C006] 8:14 字段 "summary" 长度 1 小于 minlen 50（R5）
+```
+
+**退出码**（CI 直接用）：`0` 合规（最多只有 warning）／`1` 有 Error／`2` 契约本身编不过。
+
+> `tools/promptkit.mjs` 是二十行 Node 壳，只干一件事：读文件，然后把文本交给 MoonBit 编出来的 CLI。
+> 判定逻辑一行都不在 JS 里——`moonbitlang/core` 没有文件系统包，而 `extern "js"` 在 wasm 后端是硬错误，
+> 所以「读文件」只能放在壳里。想绕开壳也行，用环境变量直接喂：
+
+```powershell
+$env:PK_CONTRACT = Get-Content examples\contract\news.pcontract -Raw -Encoding UTF8
+$env:PK_OUTPUT   = Get-Content examples\samples\messy.json -Raw -Encoding UTF8
+moon run cmd/cli --target js
+```
+
+三个示例文件的实跑结果：
+
+| 样本 | 结果 | 诊断 |
+| --- | --- | --- |
+| `good.json` | PASS 5/5 · exit 0 | 无 |
+| `missing_title.json` | FAIL 4/5 · exit 1 | `C003 1:1 缺少必需字段 "title"（R2）` |
+| `messy.json` | FAIL 1/5 · exit 1 | `C002 3:1` 围栏 + `C004 5:12` 类型 + `C005 7:11` 枚举 + `C006 8:14` 长度 |
+
+---
+
+## 一份契约长什么样
+
+`examples/contract/news.pcontract`：
+
+```
+version 1
+
+field title   string required
+field views   number required min 0
+field tags    array  optional
+field kind    string required enum news,blog,docs
+field summary string required minlen 50 maxlen 300
+
+banned 竞品A
+banned 竞品B
+```
+
+行式语法，一行一条指令，`#` 后面是注释：
+
+| 指令 | 含义 |
+| --- | --- |
+| `version 1` | 必填，目前只认 1 |
+| `field <名字> <类型> required\|optional` | 声明一个字段 |
+| `  minlen N` / `  maxlen N` | 字符串长度上下限（按**字符**算，不是字节） |
+| `  enum a,b,c` | 只允许这几个取值 |
+| `  pattern <正则>` | R6，第二段实现 |
+| `  default <值>` | 第二段配合自动修复使用 |
+| `banned <词>` | 顶层禁用词（R7，第二段实现） |
+| `pattern <正则>` | 顶层正则（R6，第二段实现） |
+| `snapshot "<文本>"` | 逐字快照比对（R8，第二段实现） |
+| `semantic <名字> [参数...]` | 解析但**恒为 Skipped**——第一版不做语义判定 |
+
+解析失败会给你**行号、列号、以及人话**：
+
+```
+error[P004] 2:13 未知类型 "strng"，可用类型：string/number/bool/array/object/null/any
+```
+
+---
+
+## 库怎么用
+
+```moonbit
+// 1) 编译契约，失败时拿到一批带位置的诊断
+let contract = match @contract.compile_contract(source) {
+  Ok(c) => c
+  Err(diags) => { /* @diag.render_all(diags) 直接打印 */ }
+}
+
+// 2) 体检一条输出
+let report = @check.check(contract, llm_output)
+//    report.ok      —— 有没有 Error 级诊断
+//    report.passed  —— 通过的规则条数
+//    report.failed  —— 未通过的规则条数
+//    report.diags   —— 每条带 code / 人话 / 行列 / 严重度
+```
+
+`passed` / `failed` 数的是**规则条数**（第一段共 R1–R5 五条），不是样本条数。
+`ok` 只看有没有 Error——所以「被 ``` 围栏包住」这条只发 warning：R1 记一次失败，但输出本身仍是合法的，`ok` 为 `true`。
+
+### 规则清单
+
+| 编号 | 规则 | 状态 |
+| --- | --- | --- |
+| R1 | 输出是纯 JSON，顶层是对象（能识别围栏与前后说明文字） | ✅ 第一段 |
+| R2 | 必需字段都在 | ✅ 第一段 |
+| R3 | 字段类型对 | ✅ 第一段 |
+| R4 | 枚举取值在白名单内 | ✅ 第一段 |
+| R5 | 字符串长度在 minlen/maxlen 之间（按字符） | ✅ 第一段 |
+| R6 | 正则 pattern | 第二段 |
+| R7 | 禁用词 | 第二段 |
+| R8 | 逐字快照比对 | 第二段 |
+
+### 包结构
+
+```
+src/diag      位置、诊断、行列映射 → 所有人共用
+src/contract  .pcontract 解析器 + 契约数据结构
+src/check     手写 JSON 解析器 + 规则引擎 R1–R5
+src/repair    自动修复（第二段）
+src/suite     批量回归 + 最小收敛（第二段）
+src/snapshot  快照 diff（第二段）
+cmd/cli       命令行壳：只负责把结果拼成给人看的字
+```
+
+第二段的三个包现在**签名定死、实现是 `abort`**——调用会当场炸，不会假装成功。
+
+---
+
+## 开发
+
+```bash
+moon check --target js    # 编译检查
+moon test --target js     # 47 个用例
+moon fmt                  # 格式化
+moon info                 # 刷新各包 pkg.generated.mbti
+```
+
+交付标准与路线见 `PROJECT.md`，设计定稿见 `DESIGN.md`，做到哪了见 `PROGRESS.md`。
+
+## License
+
+Apache-2.0

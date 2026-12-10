@@ -1,0 +1,50 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "promptkit/promptkit/_probe"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn p_buf() -> String
+
+pub fn p_chars(String) -> Array[Char]
+
+pub fn p_equal(Fld, Fld) -> Bool
+
+pub fn p_mk() -> Fld
+
+pub fn p_parse_double(String) -> Double?
+
+pub fn p_parse_int(String) -> Int32?
+
+pub fn p_slice(String, Int32, Int32) -> String
+
+pub fn p_split_collect(String) -> Array[String]
+
+pub fn p_trim(String) -> String
+
+pub fn p_trim_chars(String) -> String
+
+pub fn p_while(String) -> Int32
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum FT {
+  TString
+  TNumber
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Fld {
+  name : String
+  ty : FT
+  required : Bool
+  maxlen : Int32?
+}
+
+// Type aliases
+
+// Traits
