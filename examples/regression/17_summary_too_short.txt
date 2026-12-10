@@ -1,0 +1,11 @@
+{
+  "product": "台灯",
+  "rating": 4,
+  "recommend": true,
+  "category": "家居",
+  "summary": "亮度够用，色温可调。",
+  "pros": [
+    "色温可调"
+  ],
+  "cons": []
+}

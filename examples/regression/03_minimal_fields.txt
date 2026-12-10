@@ -1,0 +1,9 @@
+{
+  "product": "羊毛围巾",
+  "rating": 4,
+  "recommend": true,
+  "category": "服饰",
+  "summary": "颜色比图片深一点，但质感很厚实，围两圈不勒脖子。洗过一次没有起球，也没有缩水，冬天通勤够用。",
+  "pros": [],
+  "cons": []
+}

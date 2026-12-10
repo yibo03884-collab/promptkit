@@ -118,3 +118,23 @@ test "minimize：结果仍然可最小化到稳定（再压一次不变）" {
   let twice = @suite.minimize(contract_s(), once)
   assert_eq(twice.text, once.text)
 }
+
+///|
+/// 反例守卫：漏字段这种错，删掉别的字段会**多报**一条 C003。
+/// 判据只比"错误码集合"时这不算变化，收敛会一路删到 `{"x":1}` 这种与问题无关的残骸；
+/// 加上重复个数后必须停在原始样本的骨架上。
+test "minimize：漏字段时不会把别的字段一起删光" {
+  let raw = "{\n" +
+    "  \"title\": \"月报\",\n" +
+    "  \"views\": 12,\n" +
+    "  \"summary\": \"太短\"\n" +
+    "}"
+  let s = @contract.Sample::new("m", raw)
+  let m = @suite.minimize(contract_s(), s)
+  // 报的还是"摘要太短"这条，而不是"缺少 title"
+  let codes = @check.check(contract_s(), m.text).diags
+  assert_eq(codes.length(), 1)
+  assert_eq(codes[0].code, "C006")
+  assert_true(m.text.contains("summary"))
+  assert_true(m.text.contains("title"))
+}

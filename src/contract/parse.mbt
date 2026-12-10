@@ -386,11 +386,25 @@ fn parse_global_banned(
 ) -> Unit {
   let kw_off = toks[0].1
   let text = rest_of_line(cs, kw_off + toks[0].0.length())
-  if text.length() == 0 {
-    st.err("P014", "banned 后面缺少禁用词", sm.pos_at(kw_off))
+  // 和字段级 `banned` 一致：一行可以写多个禁用词，逗号分隔。
+  let words : Array[String] = []
+  for part in text.split(",") {
+    let w = unquote(part.to_owned().trim().to_owned())
+    if w.length() > 0 {
+      words.push(w)
+    }
+  }
+  if words.length() == 0 {
+    st.err(
+      "P014",
+      "banned 后面缺少禁用词（逗号分隔）",
+      sm.pos_at(kw_off),
+    )
     return
   }
-  st.global_banned.push(unquote(text))
+  for w in words {
+    st.global_banned.push(w)
+  }
   match st.global_pos {
     None => st.global_pos = Some(sm.pos_at(kw_off))
     Some(_) => ()

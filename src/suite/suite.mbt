@@ -61,9 +61,15 @@ fn drop_at(lines : Array[String], idx : Int32) -> Array[String] {
 }
 
 ///|
-/// "还值得留着"的判据：仍然不合规，且**错误码集合与原样本一模一样**。
+/// "还值得留着"的判据：仍然不合规，且**诊断签名与原样本一模一样**。
 /// 只要求"还失败"是不够的——那会把样本删到空串或删成语法错误，得到的"最小复现"
-/// 报的不是原来的问题。要求错误码集合不变，最小复现才真的在说同一件事。
+/// 报的不是原来的问题。
+///
+/// 签名 = 全部诊断码排序后连重复一起保留（多重集），不是去重后的集合。
+/// 这一点是踩出来的：用去重集合时，把 `"product": "咖啡豆",` 删掉会多出一个
+/// `C003 缺少必需字段 "product"`，集合仍是 {C003}，于是收敛继续删，最后剩个
+/// `{"pros":[],"cons":[]}` —— 报的确实是 C003，但已经和"少写了 summary"无关了。
+/// 算上重复个数，删字段会立刻改变签名，收敛就停在该停的地方。
 fn still_interesting(
   contract : @contract.Contract,
   text : String,
@@ -78,7 +84,7 @@ fn still_interesting(
       return false
     }
   }
-  let now = code_set(contract, text)
+  let now = code_signature(contract, text)
   if now.length() != baseline.length() {
     return false
   }
@@ -93,19 +99,14 @@ fn still_interesting(
 }
 
 ///|
-/// 诊断码去重 + 排序，用来比较两次检查"报的是不是同一批问题"。
-fn code_set(contract : @contract.Contract, text : String) -> Array[String] {
+/// 诊断签名：全部诊断码排序，**保留重复**，用来比较两次检查"报的是不是同一批问题"。
+fn code_signature(
+  contract : @contract.Contract,
+  text : String,
+) -> Array[String] {
   let raw : Array[String] = []
   for d in @check.check(contract, text).diags {
-    let mut seen = false
-    for c in raw {
-      if c == d.code {
-        seen = true
-      }
-    }
-    if !seen {
-      raw.push(d.code)
-    }
+    raw.push(d.code)
   }
   // 插入排序：错误码就 C0xx / P0xx 这一小撮，不值得引入别的依赖
   let out : Array[String] = []
@@ -134,7 +135,7 @@ pub fn minimize(
   contract : @contract.Contract,
   failing : @contract.Sample,
 ) -> @contract.Sample {
-  let baseline = code_set(contract, failing.text)
+  let baseline = code_signature(contract, failing.text)
   if !still_interesting(contract, failing.text, baseline) {
     return failing
   }

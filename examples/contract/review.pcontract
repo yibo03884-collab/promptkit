@@ -1,0 +1,9 @@
+version 1
+field product string required pattern ^[一-龥A-Za-z0-9]
+field rating number required
+field recommend bool required
+field category string required enum 数码,家居,服饰,食品
+field summary string required minlen 40 maxlen 200
+field pros array optional
+field cons array optional
+banned 绝对,第一,100%

@@ -28,7 +28,7 @@ promptkit 把「该长什么样」写成一份 `.pcontract` 契约，然后：
 moon version   # 本项目在 moon 0.1.20261207 上验证通过
 ```
 
-### 1. 跑测试（112 个用例，全绿才算好）
+### 1. 跑测试（119 个用例，全绿才算好）
 
 ```bash
 moon test --target js
@@ -37,7 +37,7 @@ moon test --target js
 预期最后一行：
 
 ```
-Total tests: 112, passed: 112, failed: 0.
+Total tests: 119, passed: 119, failed: 0.
 ```
 
 ### 2. 看它跑一次
@@ -123,6 +123,31 @@ node tools/serve.mjs        # 打开 http://127.0.0.1:8787/web/index.html
 两个可直接分享的深链接：`?case=messy&run=1`（坏样本自动体检）、
 `?case=repair&run=1&fix=1`（自动修复后复检）。
 
+### 5. 批量跑一组样本，看通过率
+
+```bash
+node tools/promptkit.mjs --suite examples/regression examples/contract/review.pcontract
+```
+
+一个文件 = 一个样本，文件名就是样本 id：
+
+```
+── 批量回归：20 个样本
+  ✓ 01_airpods_ok.txt  8/8
+  …
+  ✗ 18_banned_word.txt  7/8
+通过率：13/20 = 65.0%
+
+失败样本：
+  ✗ 18_banned_word.txt（1 个问题）
+    error[C008] 6:14 字段 "summary" 命中禁用词 "绝对"（R7）
+    最小复现：{ … 只剩触发问题的那几行 … }
+```
+
+这 20 个样本是一份**电商评论摘要**场景的真实形态样本（围栏、类型错、枚举越界、摘要太短、
+说广告法禁用词、纯散文没 JSON …）。完整结果、每个失败样本破的是哪条规则、自动修复能救回多少，
+都在 [docs/regression-report.md](docs/regression-report.md)：13/20 直接过，修一遍能到 14/20。
+
 ---
 
 ## 一份契约长什么样
@@ -152,7 +177,7 @@ banned 竞品B
 | `  enum a,b,c` | 只允许这几个取值 |
 | `  pattern <正则>` | 该字段的字符串必须匹配此正则（R6）。必须是该字段最后一个修饰符 |
 | `  default <值>` | 第二段配合自动修复使用 |
-| `banned <词列表>` | 顶层禁用词，对所有字符串字段生效（R7） |
+| `banned a,b` | 顶层禁用词，对所有字符串字段生效（R7）；字段里也能写 `banned x,y` 只作用于该字段 |
 | `pattern <正则>` | 顶层正则，对所有字符串字段生效（R6） |
 | `snapshot "<文本>"` | 逐字快照比对（R8），多行用 `\n` |
 | `semantic <名字> [参数...]` | 解析但**恒为 Skipped**——第一版不做语义判定 |

@@ -388,3 +388,73 @@ error[C006] 8:14 字段 "summary" 长度 1 小于 minlen 50（R5）
 
 第三段（展示）到此可以收；剩下的是把「20 条真实样本的通过率报告」补上（SUBMISSION 验收项里那条），
 这属于新一轮工作量，等确认再开。
+---
+
+## 第四段 第 1 轮（2026-12-10）：20 条真实形态样本 + 通过率报告
+
+### 做了什么
+
+1. **场景**：电商评论摘要 → 结构化 JSON。新契约 `examples/contract/review.pcontract`
+   （8 个字段，R1–R7 全在用；R8 没开快照）。顶层 `banned 绝对,第一,100%`。
+2. **20 个样本**：`examples/regression/*.txt`，一个文件一段「模型原文」，覆盖围栏、
+   前后说明文字、两倍行距、小数评分、评分 0、空数组、纯散文、类型错、枚举越界、
+   摘要太短、命中禁用词、商品名前导空格。人工构造的固定样本，不联网、不调用模型。
+3. **CLI 批量模式**（新）：`PK_SUITE` 环境变量收一份 `[{"id","text"}]` JSON，
+   `cmd/cli/main.mbt` 新增 `samples_from_json` / `print_suite` / `percent_text`，
+   逐样本打 ✓/✗、末尾通过率与失败清单（含最小复现）。
+   `tools/promptkit.mjs` 新增 `--suite <样本目录> <契约>`：读目录、按文件名排序、拼 JSON 给 CLI。
+4. **报告**：`docs/regression-report.md`（场景、样本形态、完整输出、7 个失败各破哪条规则、
+   自动修复能救回多少、最小复现示例、复现命令）。
+
+### 真实输出
+
+```
+── 批量回归：20 个样本
+  ✓ 01_airpods_ok.txt  8/8
+  …
+  ✓ 12_whitespace_heavy.txt  8/8
+  ✓ 13_all_fields.txt  8/8
+  ✗ 14_missing_summary.txt  7/8
+  ✗ 15_rating_is_string.txt  7/8
+  ✗ 16_category_unknown.txt  7/8
+  ✗ 17_summary_too_short.txt  7/8
+  ✗ 18_banned_word.txt  7/8
+  ✗ 19_pattern_violation.txt  7/8
+  ✗ 20_prose_only.txt  0/1
+
+通过率：13/20 = 65.0%
+```
+
+单样本模式逐个跑一遍的统计：合规 13/20，自动修复能再救回 1 个（`"4.5"` → `4.5`），
+剩 6 个必须人改。`10_fenced_ok` 与 `11_trailing_text` 是「只报 warning、`ok` 仍为 true」，所以算过。
+
+### 这批样本当场抓出来的两个 bug
+
+1. **顶层 `banned` 不切逗号**。`parse_global_banned` 原来把整行当成一个词，
+   `banned 绝对,第一,100%` 于是变成"绝对,第一,100%"这一个怪词，什么都匹配不上 ——
+   R7 对这份契约完全失效（`18_banned_word` 一开始 8/8 通过）。改成和字段级一致：逗号切分 + trim + 丢空段。
+2. **最小复现收敛过头**。判据原来比"错误码去重集合"，删掉 `"product"` 会多报一条 C003，
+   集合仍是 `{C003}`，于是继续删，最后剩 `{"pros":[],"cons":[]}` —— 报的确实是 C003，
+   但已经跟"少写 summary"无关。改成比**多重集**（保留重复个数）：删字段立刻改变签名，收敛停在骨架。
+
+同时补了 7 个测试：`src/contract/parse_banned_test.mbt`（6 个：逗号切分、单词、多行累加、
+空格与空段、P014 两个反例）、`src/suite/suite_test.mbt` 里"漏字段时不会把别的字段一起删光"。
+
+### 测试
+
+```
+moon test --target js  → Total tests: 119, passed: 119, failed: 0.
+moon check --deny-warn --target js → 干净
+```
+
+### 踩坑
+
+- 禁用词 `第一` 与日常中文（"第一次用"）冲突：三个本该通过的样本被它判死。
+  这不是库的 bug，是**契约写得宽**的问题；样本改成"装机先烤了""建图一次就记住""开箱只冲了热水"，
+  同时把这件事写进报告（禁用词表的粒度是需要人决定的）。
+- PowerShell 里循环跑 20 次 CLI 取退出码，`$LASTEXITCODE` 要在 `node` 之后立刻读，不能先拼字符串。
+
+### 下一步
+
+第一版功能与展示都齐了。剩下是可选打磨：给 `--suite` 加 `--json` 输出（CI 消费）、
+把 20 样本接进 `moon test`（需要 fs，得走壳），以及 PR/issue 演示仓库协作流程。

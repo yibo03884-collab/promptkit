@@ -1,0 +1,11 @@
+{
+  "product": "电动牙刷",
+  "rating": 4,
+  "recommend": true,
+  "category": "数码",
+  "pros": [
+    "刷头软",
+    "续航久"
+  ],
+  "cons": []
+}
