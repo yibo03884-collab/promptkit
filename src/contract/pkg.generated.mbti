@@ -1,0 +1,74 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "promptkit/promptkit/src/contract"
+
+import {
+  "moonbitlang/core/debug",
+  "promptkit/promptkit/src/diag",
+}
+
+// Values
+pub fn compile_contract(String) -> Result[Contract, Array[@diag.Diag]]
+
+pub fn wildcard_name() -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Contract {
+  version : String
+  fields : Array[Field]
+  snapshot : String?
+  semantic : Array[SemanticStub]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Field {
+  name : String
+  ty : FieldType
+  required : Bool
+  default : String?
+  enumvals : Array[String]?
+  minlen : Int32?
+  maxlen : Int32?
+  pattern : String?
+  banned : Array[String]?
+}
+pub fn Field::new(String, FieldType, Bool) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FieldType {
+  TString
+  TNumber
+  TBool
+  TArray
+  TObject
+  TNull
+  TAny
+}
+pub fn FieldType::label(Self) -> String
+pub fn FieldType::parse(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Sample {
+  id : String
+  text : String
+}
+pub fn Sample::new(String, String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SemanticStatus {
+  Skipped
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SemanticStub {
+  name : String
+  args : Array[String]
+  status : SemanticStatus
+}
+pub fn SemanticStub::new(String, Array[String]) -> Self
+
+// Type aliases
+
+// Traits
