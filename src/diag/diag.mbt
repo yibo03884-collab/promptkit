@@ -168,3 +168,23 @@ pub fn SourceMap::pos_at(self : SourceMap, offset : Int32) -> Pos {
 pub fn SourceMap::len(self : SourceMap) -> Int32 {
   self.lines.length()
 }
+
+///|
+/// 把可能很长的原文裁剪到 limit 个字符，末尾标出原始长度。
+/// 错误信息里回显用户输入是必要的（不然不知道哪错了），但不能把 1 MB 的
+/// 一整行 JSON 原样塞进诊断——那样终端会被刷爆，人也读不出重点。
+pub fn clip(text : String, limit : Int32) -> String {
+  let n = text.char_length()
+  if n <= limit {
+    return text
+  }
+  let cs = text.to_array()
+  let buf = StringBuilder()
+  let mut i = 0
+  while i < limit && i < cs.length() {
+    buf.write_char(cs[i])
+    i = i + 1
+  }
+  buf.write_string("…（共 " + n.to_string() + " 字符，已截断）")
+  buf.to_string()
+}

@@ -53,6 +53,14 @@ priv struct Parser {
   mut err_code : String
   mut err_msg : String
   mut err_pos : @diag.Pos
+  mut depth : Int32
+}
+
+///|
+/// 嵌套层数上限。递归下降解析器没有上限就会被"一万层数组"直接爆栈——
+/// 真实模型偶尔会吐出这种畸形输出，体检工具不能跟着一起崩。
+fn max_json_depth() -> Int32 {
+  200
 }
 
 ///|
@@ -65,6 +73,7 @@ fn Parser::new(text : String) -> Parser {
     err_code: "C001",
     err_msg: "",
     err_pos: @diag.Pos::first(),
+    depth: 0,
   }
 }
 
@@ -151,20 +160,44 @@ fn Parser::parse_value(self : Parser) -> Node? {
     }
     Some(c) =>
       match c {
-        '{' => {
-          let members = self.parse_object()
-          match members {
-            Some(ms) => Some({ pos, value: VObj(ms), })
-            None => None
+        '{' =>
+          if self.depth >= max_json_depth() {
+            self.fail(
+              "C001",
+              "JSON 嵌套层数超过 " +
+              max_json_depth().to_string() +
+              " 层，疑似异常输出",
+              start,
+            )
+            None
+          } else {
+            self.depth = self.depth + 1
+            let members = self.parse_object()
+            self.depth = self.depth - 1
+            match members {
+              Some(ms) => Some({ pos, value: VObj(ms), })
+              None => None
+            }
           }
-        }
-        '[' => {
-          let items = self.parse_array()
-          match items {
-            Some(items) => Some({ pos, value: VArr(items), })
-            None => None
+        '[' =>
+          if self.depth >= max_json_depth() {
+            self.fail(
+              "C001",
+              "JSON 嵌套层数超过 " +
+              max_json_depth().to_string() +
+              " 层，疑似异常输出",
+              start,
+            )
+            None
+          } else {
+            self.depth = self.depth + 1
+            let items = self.parse_array()
+            self.depth = self.depth - 1
+            match items {
+              Some(items) => Some({ pos, value: VArr(items), })
+              None => None
+            }
           }
-        }
         '"' =>
           match self.parse_string() {
             Some(s) => Some({ pos, value: VStr(s), })

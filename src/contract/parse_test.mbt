@@ -204,3 +204,39 @@ test "错误一次性全部返回，不是遇到第一个就停" {
   assert_true(codes.contains("P004"))
   assert_true(codes.contains("P001"))
 }
+
+///|
+test "P001 不会把一整行超长内容原样回显" {
+  let huge = "{" + "\"k\":\"" + repeat_str("ä", 5000) + "\"}"
+  match @contract.compile_contract(huge) {
+    Ok(_) => abort("应报 P001")
+    Err(ds) => {
+      assert_eq(ds[0].code, "P001")
+      assert_true(ds[0].msg.char_length() < 120)
+      assert_true(ds[0].msg.contains("已截断"))
+    }
+  }
+}
+
+///|
+test "P004 的未知类型也裁剪" {
+  let src = "version 1\nfield a " + repeat_str("x", 300) + " required\n"
+  match @contract.compile_contract(src) {
+    Ok(_) => abort("应报 P004")
+    Err(ds) => {
+      assert_eq(ds[0].code, "P004")
+      assert_true(ds[0].msg.char_length() < 120)
+    }
+  }
+}
+
+///|
+fn repeat_str(s : String, n : Int32) -> String {
+  let buf = StringBuilder()
+  let mut i = 0
+  while i < n {
+    buf.write_string(s)
+    i = i + 1
+  }
+  buf.to_string()
+}

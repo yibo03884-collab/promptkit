@@ -116,3 +116,51 @@ test "边界：纯数字/纯字符串输出给 C010 而不是崩" {
   assert_false(r.ok)
   assert_true(codes_of(r).contains("C010"))
 }
+
+///|
+test "边界：一万层嵌套数组报 C001，而不是爆栈" {
+  let buf = StringBuilder()
+  buf.write_string("{\"title\":\"月报\",\"tags\":")
+  let mut i = 0
+  while i < 10000 {
+    buf.write_char('[')
+    i = i + 1
+  }
+  buf.write_char('1')
+  let mut j = 0
+  while j < 10000 {
+    buf.write_char(']')
+    j = j + 1
+  }
+  buf.write_char('}')
+  let r = @check.check(boundary_contract(), buf.to_string())
+  assert_false(r.ok)
+  assert_true(codes_of(r).contains("C001"))
+  let mut said_depth = false
+  for d in r.diags {
+    if d.msg.contains("嵌套层数") {
+      said_depth = true
+    }
+  }
+  assert_true(said_depth)
+}
+
+///|
+test "边界：一百层嵌套仍然正常解析" {
+  let buf = StringBuilder()
+  buf.write_string("{\"title\":\"月报\",\"tags\":")
+  let mut i = 0
+  while i < 100 {
+    buf.write_char('[')
+    i = i + 1
+  }
+  buf.write_char('1')
+  let mut j = 0
+  while j < 100 {
+    buf.write_char(']')
+    j = j + 1
+  }
+  buf.write_char('}')
+  let r = @check.check(boundary_contract(), buf.to_string())
+  assert_true(r.ok)
+}

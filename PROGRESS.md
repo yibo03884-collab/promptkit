@@ -264,3 +264,72 @@ CLI demo（`node tools/promptkit.mjs`）后半段：
 ### 下一步（第三段：展示）
 
 WASM 网页 demo / 更完整的示例集 / SUBMISSION 材料收尾。等确认再动。
+---
+
+## 第三段 第 1 轮（2026-12-10 晚）：自检 + 浏览器 demo
+
+### 自检发现并修掉的两个真问题
+
+1. **深嵌套直接爆栈**。手工喂 5000 层 `[[[…]]]` 时，`cli.js` 抛
+   `RangeError: Maximum call stack size exceeded` —— 递归下降解析器没有深度上限，
+   畸形输出能把体检工具本身弄崩。修法：`Parser` 加 `depth` 计数，`max_json_depth() = 200`，
+   超过就报 `C001 JSON 嵌套层数超过 200 层，疑似异常输出`。补了两个用例（100 层正常、10000 层报错不崩）。
+2. **错误信息把整行原文回显**。契约里塞一行 2 MB 的 JSON 时，`P001 未知指令 "…"`
+   会把整行 2 MB 全打出来，终端直接刷爆。修法：`@diag.clip(text, limit)` 裁剪到 24 字符
+   并标注「共 N 字符，已截断」，用在 P001 / P004 / P006 / P011 四处。补了两个用例。
+
+### 自检通过的部分
+
+```
+moon check --deny-warn --target js   → 0 error 0 warning
+moon check --deny-warn               → 0 error 0 warning（wasm 目标）
+moon test --target js                → 112 passed / 0 failed
+moon test --target wasm              → 112 passed / 0 failed
+moon test --target wasm-gc           → 112 passed / 0 failed
+moon test --target all               → 本机缺 C 编译器（no system C compiler found），CI 上有
+git status                           → 干净
+```
+
+性能：1.9 MB 的单对象输出（6 万个元素）整轮体检 0.59 秒（含 node 启动）。
+残留的 `abort(` 全部在测试文件里（断言用），没有生产代码残留。
+
+### 这轮新增：浏览器 demo
+
+- `web/index.html`：两块 textarea + 「体检 / 先试自动修复 / 换一组坏样本」+ 报告区。
+- `web/app.mjs`：给编译产物塞一个假的 `process`（`argv` 里不带参数 → 它读 `PK_CONTRACT` / `PK_OUTPUT`），
+  每次运行重新注入 `<script>`，把 `console.log` 收上来贴到 DOM。
+- `tools/serve.mjs`：二十几行静态服务器，只读仓库内文件，`../` 直接 403。
+
+关键事实（是这招能成立的原因）：`moon build --target js` 的产物里
+`require(` / `Buffer` / `module.exports` / `import` / `export` 出现次数 **全是 0**，
+所有 Node 依赖都包在 `typeof process !== "undefined"` 判断后面。
+
+### 一个坑：`@env.exit` 在 JS 后端是「先记退出码再 panic」
+
+`exit` 的实现是 `exit__internal(code); $panic();`，所以脚本跑完必定抛一个空错误。
+`web/app.mjs` 里必须把这个空错误当正常收尾：只有「一行输出都没有」时才算真失败。
+
+### 真实输出（HTTP + 沙箱里跑同一份产物）
+
+```
+index.html 200 3453 字节
+app.mjs    200 text/javascript; charset=utf-8
+cli.js     200 337540 字节
+
+--- 合规 | exit=0 | panic="" ---        ── 本次检查  PASS  8/8 条规则通过
+--- 坏样本 | exit=1 | panic="" ---      ── 本次检查  FAIL  6/8 条规则通过
+                                        warning[C002] 3:1 …（R1）
+                                        error[C004] 3:10 字段 "title" 期望 string，实际是 number（R3）
+--- 契约坏 | exit=2 | panic="" ---      契约解析失败：error[P004] 2:9 … / error[P010] 1:1 …
+```
+
+### 没做到的事（诚实记一笔）
+
+本机没有可控浏览器宿主（内置浏览器面板不可用、侧栏不接受 127.0.0.1），
+所以页面**没有做点按截图验证**，只做了三件事：HTTP 取页面与产物、`node --check` 两个 JS 文件、
+在 vm 沙箱里按页面的方式（假 process + 捕获 console.log）真跑一遍并核对退出码与文案。
+要人工确认就 `node tools/serve.mjs` 然后开浏览器点一下。
+
+### 下一步
+
+浏览器 demo 已可用；剩下展示层收尾：截图/动图进 README、SUBMISSION 补 demo 说明。等确认。

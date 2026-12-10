@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn clip(String, Int32) -> String
+
 pub fn count_of(Array[Diag], Severity) -> Int32
 
 pub fn has_error(Array[Diag]) -> Bool

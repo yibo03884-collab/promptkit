@@ -187,7 +187,7 @@ fn parse_field(
       st.err(
         "P004",
         "未知字段类型 \"" +
-        toks[2].0 +
+        @diag.clip(toks[2].0, 24) +
         "\"；可选 string/number/bool/array/object/null/any",
         sm.pos_at(toks[2].1),
       )
@@ -335,7 +335,11 @@ fn parse_field(
       _ => {
         st.err(
           "P006",
-          "字段 \"" + name + "\" 上有未知修饰符 \"" + tok + "\"",
+          "字段 \"" +
+          @diag.clip(name, 24) +
+          "\" 上有未知修饰符 \"" +
+          @diag.clip(tok, 24) +
+          "\"",
           sm.pos_at(tok_off),
         )
         idx = idx + 1
@@ -490,7 +494,7 @@ pub fn compile_contract(source : String) -> Result[Contract, Array[@diag.Diag]] 
           st.err(
             "P001",
             "未知指令 \"" +
-            kw +
+            @diag.clip(kw, 24) +
             "\"；支持 version/field/banned/pattern/snapshot/semantic",
             sm.pos_at(kw_off),
           )
@@ -509,7 +513,9 @@ pub fn compile_contract(source : String) -> Result[Contract, Array[@diag.Diag]] 
       if v != "1" {
         st.err(
           "P011",
-          "不支持的契约版本 \"" + v + "\"，第一版只支持 1",
+          "不支持的契约版本 \"" +
+          @diag.clip(v, 24) +
+          "\"，第一版只支持 1",
           @diag.Pos::first(),
         )
       }

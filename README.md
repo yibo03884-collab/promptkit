@@ -28,7 +28,7 @@ promptkit 把「该长什么样」写成一份 `.pcontract` 契约，然后：
 moon version   # 本项目在 moon 0.1.20261207 上验证通过
 ```
 
-### 1. 跑测试（47 个用例，全绿才算好）
+### 1. 跑测试（112 个用例，全绿才算好）
 
 ```bash
 moon test --target js
@@ -37,7 +37,7 @@ moon test --target js
 预期最后一行：
 
 ```
-Total tests: 47, passed: 47, failed: 0.
+Total tests: 112, passed: 112, failed: 0.
 ```
 
 ### 2. 看它跑一次
@@ -46,8 +46,9 @@ Total tests: 47, passed: 47, failed: 0.
 moon run cmd/cli --target js
 ```
 
-不传参数 = 跑内置示例，你会看到四行结论：完全合规的过 5/5，
-缺字段的报 `error[C003]`，类型写错的报 `error[C004]`，被围栏包住的记一条 warning。
+不传参数 = 跑内置示例，你会看到四组结论：完全合规的过 8/8，
+缺字段的报 `error[C003]`，类型写错的报 `error[C004]`，被围栏包住的记一条 warning，
+后面还会打印「自动修复」和「批量回归」两段。
 
 ### 3. 拿自己的文件检查一遍
 
@@ -57,7 +58,7 @@ node tools/promptkit.mjs examples/contract/news.pcontract examples/samples/messy
 ```
 
 ```
-── 本次检查  FAIL  1/5 条规则通过
+── 本次检查  FAIL  4/8 条规则通过
 warning[C002] 3:1 输出被 ``` 代码围栏包裹，围栏内的 JSON 合法（R1）
 error[C004] 5:12 字段 "views" 期望 number，实际是 string（R3）
 error[C005] 7:11 字段 "kind" 的取值 "video" 不在白名单内（news/blog/docs）（R4）
@@ -80,9 +81,23 @@ moon run cmd/cli --target js
 
 | 样本 | 结果 | 诊断 |
 | --- | --- | --- |
-| `good.json` | PASS 5/5 · exit 0 | 无 |
-| `missing_title.json` | FAIL 4/5 · exit 1 | `C003 1:1 缺少必需字段 "title"（R2）` |
-| `messy.json` | FAIL 1/5 · exit 1 | `C002 3:1` 围栏 + `C004 5:12` 类型 + `C005 7:11` 枚举 + `C006 8:14` 长度 |
+| `good.json` | PASS 8/8 · exit 0 | 无 |
+| `missing_title.json` | FAIL 7/8 · exit 1 | `C003 1:1 缺少必需字段 "title"（R2）` |
+| `messy.json` | FAIL 4/8 · exit 1 | `C002 3:1` 围栏 + `C004 5:12` 类型 + `C005 7:11` 枚举 + `C006 8:14` 长度 |
+
+### 4. 在浏览器里点一点（不联网、不上传）
+
+```bash
+moon build --target js      # 先生成 _build/js/.../cli.js
+node tools/serve.mjs        # 打开 http://127.0.0.1:8787/web/index.html
+```
+
+页面上左边写契约、右边贴模型原文，点「体检」就出报告。跑的还是**同一份 MoonBit 代码**——
+`moon build --target js` 的产物不依赖 `require` / `Buffer`，页面只是给它塞了个假的 `process`
+（`argv` + `PK_CONTRACT` / `PK_OUTPUT` 环境变量），然后把 `console.log` 收上来贴到 DOM 里。
+
+判定逻辑、错误码、退出码全在库里；`web/app.mjs` 与 `tools/serve.mjs` 一共两百行，只做搬运。
+`tools/serve.mjs` 是二十几行的静态服务器，只读仓库目录，连 `../` 都挡住了。
 
 ---
 
