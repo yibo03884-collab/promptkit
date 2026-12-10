@@ -63,7 +63,22 @@ warning[C002] 3:1 输出被 ``` 代码围栏包裹，围栏内的 JSON 合法（
 error[C004] 5:12 字段 "views" 期望 number，实际是 string（R3）
 error[C005] 7:11 字段 "kind" 的取值 "video" 不在白名单内（news/blog/docs）（R4）
 error[C006] 8:14 字段 "summary" 长度 1 小于 minlen 50（R5）
+
+── 自动修复
+  ✓ 剥掉代码围栏/前后说明文字，只留 JSON 片段
+  ✓ 字段 "views" 的数字字符串转成数字
+  修完还剩 2 个问题，修成这样（BEGIN）
+{
+  "title": "本月产品月报",
+  "views": 128,
+  "tags": ["月报"],
+  "kind": "video",
+  "summary": "短"
+}
+  （END）
 ```
+
+修完的文本夹在 `（BEGIN）` / `（END）` 之间单独成块——里面可能有换行，塞进一行既难读也没法被工具稳定取走。
 
 **退出码**（CI 直接用）：`0` 合规（最多只有 warning）／`1` 有 Error／`2` 契约本身编不过。
 
@@ -87,6 +102,8 @@ moon run cmd/cli --target js
 
 ### 4. 在浏览器里点一点（不联网、不上传）
 
+![浏览器 demo：一份同时包围栏、类型错、枚举错、长度错的输出，四条错误一次报全](docs/demo-check.png)
+
 ```bash
 moon build --target js      # 先生成 _build/js/.../cli.js
 node tools/serve.mjs        # 打开 http://127.0.0.1:8787/web/index.html
@@ -96,8 +113,15 @@ node tools/serve.mjs        # 打开 http://127.0.0.1:8787/web/index.html
 `moon build --target js` 的产物不依赖 `require` / `Buffer`，页面只是给它塞了个假的 `process`
 （`argv` + `PK_CONTRACT` / `PK_OUTPUT` 环境变量），然后把 `console.log` 收上来贴到 DOM 里。
 
-判定逻辑、错误码、退出码全在库里；`web/app.mjs` 与 `tools/serve.mjs` 一共两百行，只做搬运。
+点「先试自动修复」会拿报告里修复后的文本回填、再复检一次：
+
+![自动修复：剥掉围栏、把 "12" 转成数字，复检 PASS 8/8](docs/demo-repair.png)
+
+判定逻辑、错误码、退出码全在库里；`web/app.mjs` 与 `tools/serve.mjs` 一共两百多行，只做搬运。
 `tools/serve.mjs` 是二十几行的静态服务器，只读仓库目录，连 `../` 都挡住了。
+
+两个可直接分享的深链接：`?case=messy&run=1`（坏样本自动体检）、
+`?case=repair&run=1&fix=1`（自动修复后复检）。
 
 ---
 

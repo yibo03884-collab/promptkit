@@ -119,6 +119,9 @@ fn print_report(
 
 ///|
 /// 打印自动修复做了什么、还剩什么。合规的输出不打印，免得噪声。
+///
+/// 修完的文本用 `（BEGIN）` / `（END）` 包起来单独成块：里面可能有换行，
+/// 塞在一行里既难读也没法被工具稳定解析（web demo 靠这两个标记取文本）。
 fn print_repair(contract : @contract.Contract, output : String) -> Unit {
   let r = @repair.repair(contract, output)
   if r.applied.length() == 0 && r.leftover.length() == 0 {
@@ -134,11 +137,16 @@ fn print_repair(contract : @contract.Contract, output : String) -> Unit {
   }
   let after = @check.check(contract, r.output)
   if after.ok {
-    println("  修完合规：" + r.output)
+    println("  修完合规（BEGIN）")
   } else {
-    println("  修完还剩 " + after.diags.length().to_string() + " 个问题")
-    println("  修成这样：" + r.output)
+    println(
+      "  修完还剩 " +
+      after.diags.length().to_string() +
+      " 个问题，修成这样（BEGIN）",
+    )
   }
+  println(r.output)
+  println("  （END）")
   println("")
 }
 
@@ -283,6 +291,8 @@ fn main {
         }
         Ok(contract) => {
           let ok = print_report("本次检查", contract, output)
+          // 修复只是附加信息：合规的输出这里什么都不打印。
+          print_repair(contract, output)
           // 退出码：0 = 这份输出合规（最多只有 warning），1 = 有 Error。
           @env.exit(if ok { 0 } else { 1 })
         }

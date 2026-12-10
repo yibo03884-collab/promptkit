@@ -333,3 +333,58 @@ cli.js     200 337540 字节
 ### 下一步
 
 浏览器 demo 已可用；剩下展示层收尾：截图/动图进 README、SUBMISSION 补 demo 说明。等确认。
+---
+
+## 第三段 第 2 轮（2026-12-10 深夜）：截图、演示流程、两处演示层修补
+
+### 做了什么
+
+1. **真截图**：本机没有可控浏览器（内置面板 quarantined、侧栏不接受 127.0.0.1），
+   改用 Edge 无头模式 `--headless=new --screenshot` 出图（沙箱默认权限下 Edge 启动即崩，
+   要 `danger-full-access` 才行：crashpad `OpenProcess: 拒绝访问`）。
+   产出 `docs/demo-check.png`（1280×900，体检报告）与 `docs/demo-repair.png`（1280×700，修复后复检）。
+2. **深链接**：`?case=messy|repair&run=1[&fix=1]`，页面自己跑完并渲染，方便截图/分享。
+3. **README**：第 3 节示例输出补上修复段（BEGIN/END 块）、第 4 节插入两张截图与深链接说明。
+4. **SUBMISSION**：新增「现场演示怎么走（30 秒版）」五步，含两张图与「删掉界面库照样能用」的收尾。
+
+### 截图当场抓出的两个真问题
+
+1. **第二次跑同一个产物就崩**：`Uncaught SyntaxError: Identifier '$PanicError' has already been declared`。
+   原因是页面用「反复注入 `<script src>`」重启编译产物 —— 顶层 `class` 声明在同一页面不能重复声明。
+   修法：把产物源码 `fetch` 成字符串，每次 `new Function(src)()` 开新函数作用域执行。
+   这条只有在**连点两次**时才会暴露，纯 node 测试测不到，是截图的副产品。
+2. **「先试自动修复」拿不到用户输入的修复结果**：CLI 的单次检查模式原来只打印报告，
+   修复段只在 demo 模式打印内置样本。修法：单次检查模式也调 `print_repair`，
+   并把修完的文本用 `（BEGIN）` / `（END）` 包成独立块（里面有换行，塞一行既难读也没法被稳定解析），
+   `web/app.mjs` 的 `extractRepaired()` 按这两个标记取文本。
+
+### 真实输出
+
+单次检查模式（`PK_CONTRACT` / `PK_OUTPUT` 喂 examples/samples/messy.json）：
+
+```
+── 本次检查  FAIL  4/8 条规则通过
+warning[C002] 3:1 输出被 ``` 代码围栏包裹，围栏内的 JSON 合法（R1）
+error[C004] 5:12 字段 "views" 期望 number，实际是 string（R3）
+error[C005] 7:11 字段 "kind" 的取值 "video" 不在白名单内（news/blog/docs）（R4）
+error[C006] 8:14 字段 "summary" 长度 1 小于 minlen 50（R5）
+
+── 自动修复
+  ✓ 剥掉代码围栏/前后说明文字，只留 JSON 片段
+  ✓ 字段 "views" 的数字字符串转成数字
+  修完还剩 2 个问题，修成这样（BEGIN）
+{ … "views": 128, "kind": "video", "summary": "短" … }
+  （END）
+```
+
+截图里看到的页面结论：`FAIL 4/8`、`有 Error（退出码 1）`；修复后 `PASS 8/8`、`合规（退出码 0）`。
+
+### 没做的事
+
+- 没做动图（GIF）：两张静图已经能说清「报错 → 修好」两态，录屏收益不大。
+- 页面没有做移动端适配之外的额外打磨（窄屏会单列，已能用）。
+
+### 下一步
+
+第三段（展示）到此可以收；剩下的是把「20 条真实样本的通过率报告」补上（SUBMISSION 验收项里那条），
+这属于新一轮工作量，等确认再开。

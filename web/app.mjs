@@ -38,60 +38,83 @@ const MESSY_OUTPUT = `好的，这是结果：
 \`\`\`
 希望有帮助。`;
 
-// 每次运行都重新注入 <script>，让编译产物重新执行一遍。
-// cli.js 本身是自包含的（没有 require / import），只通过 process.env 取输入。
-function runOnce(contract, output) {
-  return new Promise((resolve) => {
-    const lines = [];
-    const realLog = console.log;
-    let exitCode = null;
-    let failure = null;
+// 能修好的那类：包围栏 + 数字写成字符串 + 缺一个带默认值的字段。
+const REPAIRABLE_OUTPUT = `接口返回如下：
+\`\`\`json
+{
+  "title": "月报",
+  "views": "12",
+  "tags": ["内部"],
+  "kind": "news",
+  "summary": "${"这是一段足够长的摘要，用来满足 minlen 50 的要求，说明这次回归测试确实跑到了长度规则。再补一点字，确保字符数超过五十个。"}"
+}
+\`\`\`
+以上。`;
 
-    console.log = (...args) => {
-      lines.push(args.map((a) => String(a)).join(" "));
-    };
+// 编译产物是一份自包含的普通脚本（没有 require / import），只通过 process.env 取输入。
+// 注意：不能用 <script> src=... 反复注入 —— 第二次会撞上
+// `Uncaught SyntaxError: Identifier '$PanicError' has already been declared`，
+// 因为顶层 class 声明不能被同页面重复声明。所以先把源码抓成字符串，每次用
+// new Function 开一个新的函数作用域来跑，天然互不干扰。
+let cliSource = null;
 
-    // 编译产物会检查 typeof process：给它一个假的就够了。
-    // argv 里不带用户参数，它就会去读 PK_CONTRACT / PK_OUTPUT。
-    globalThis.process = {
-      argv: ["promptkit-web", "cli.js"],
-      env: { PK_CONTRACT: contract, PK_OUTPUT: output },
-      exit: (code) => {
-        exitCode = code;
-      },
-      stdout: { write: (s) => lines.push(String(s)) },
-    };
+async function loadCliSource() {
+  if (cliSource) return cliSource;
+  const res = await fetch(CLI_URL);
+  if (!res.ok) {
+    throw new Error("找不到编译产物：先跑 `moon build --target js`，再用 tools/serve.mjs 打开这个页面。");
+  }
+  cliSource = await res.text();
+  return cliSource;
+}
 
-    // MoonBit 的 @env.exit 在 JS 后端是「先记退出码，再 panic」，
-    // 所以脚本跑完必定抛一个空错误 —— 那是正常收尾信号，不是失败。
-    const onError = (ev) => {
-      const msg = ev.message || String(ev.error || ev);
-      if (lines.length === 0 && msg) {
-        failure = msg;
-      }
-    };
-    window.addEventListener("error", onError);
+async function runOnce(contract, output) {
+  const lines = [];
+  const realLog = console.log;
+  let exitCode = null;
 
-    const script = document.createElement("script");
-    script.src = `${CLI_URL}?t=${Date.now()}`;
-    script.onload = () => {
-      console.log = realLog;
-      window.removeEventListener("error", onError);
-      script.remove();
-      resolve({ lines, exitCode, failure });
-    };
-    script.onerror = () => {
-      console.log = realLog;
-      window.removeEventListener("error", onError);
-      script.remove();
-      resolve({
-        lines,
-        exitCode: null,
-        failure: "加载编译产物失败：先在本目录跑 `moon build --target js`",
-      });
-    };
-    document.body.appendChild(script);
-  });
+  let src;
+  try {
+    src = await loadCliSource();
+  } catch (e) {
+    return { lines, exitCode: null, failure: e.message };
+  }
+
+  console.log = (...args) => {
+    lines.push(args.map((a) => String(a)).join(" "));
+  };
+
+  // 编译产物会检查 typeof process：给它一个假的就够了。
+  // argv 里不带用户参数，它就会去读 PK_CONTRACT / PK_OUTPUT。
+  const prevProcess = globalThis.process;
+  globalThis.process = {
+    argv: ["promptkit-web", "cli.js"],
+    env: { PK_CONTRACT: contract, PK_OUTPUT: output },
+    exit: (code) => {
+      exitCode = code;
+    },
+    stdout: { write: (s) => lines.push(String(s)) },
+  };
+
+  let failure = null;
+  try {
+    // MoonBit 的 @env.exit 是「先记退出码，再 $panic()」，
+    // 所以跑完必定抛一下 —— 那是正常收尾信号，不是失败。
+    new Function(src)();
+  } catch (e) {
+    if (lines.length === 0) {
+      failure = e && e.message ? e.message : String(e);
+    }
+  } finally {
+    console.log = realLog;
+    if (prevProcess === undefined) {
+      delete globalThis.process;
+    } else {
+      globalThis.process = prevProcess;
+    }
+  }
+
+  return { lines, exitCode, failure };
 }
 
 function verdictOf(exitCode) {
@@ -128,23 +151,31 @@ async function submit() {
 
 $run.addEventListener("click", submit);
 
-// 「先试自动修复」：把输出换成修完的文本，再跑一次体检。
-$fix.addEventListener("click", async () => {
+// 「先试自动修复」：从报告里取回修完的文本，换进输出框再复检一遍。
+// CLI 把修完的文本夹在「（BEGIN）」和「（END）」之间打印，里面可以有换行。
+function extractRepaired(text) {
+  const begin = text.indexOf("（BEGIN）");
+  if (begin < 0) return null;
+  const from = text.indexOf("\n", begin);
+  const end = text.indexOf("\n  （END）", from);
+  if (from < 0 || end < 0) return null;
+  return text.slice(from + 1, end);
+}
+
+async function doFix() {
   $hint.textContent = "正在调用 @repair.repair…";
-  const res = await runOnce($contract.value, $output.value);
-  const text = res.lines.join("\n");
-  const marker = "修完合规：";
-  const at = text.indexOf(marker);
-  if (at >= 0) {
-    $output.value = text.slice(at + marker.length).split("\n")[0];
-    $hint.textContent = "已换成修复后的文本，正在复检…";
-    await submit();
-    $hint.textContent = "";
-  } else {
-    $hint.textContent = "这份输出没有能自动修的地方（或者修完还不合规），看下面的报告。";
-    await submit();
+  const repaired = extractRepaired($report.textContent);
+  if (repaired === null) {
+    $hint.textContent = "先点「体检」，拿到报告后再试自动修复。";
+    return;
   }
-});
+  $output.value = repaired;
+  $hint.textContent = "已换成修复后的文本，正在复检…";
+  await submit();
+  $hint.textContent = "";
+}
+
+$fix.addEventListener("click", doFix);
 
 $sample.addEventListener("click", () => {
   $output.value = MESSY_OUTPUT;
@@ -154,6 +185,17 @@ $sample.addEventListener("click", () => {
 // 首屏就给一组能直接点的数据；顺带自检编译产物在不在。
 $contract.value = GOOD_CONTRACT;
 $output.value = GOOD_OUTPUT;
+
+// 深链接：?case=messy|repair&run=1[&fix=1]，用来截图 / 分享「长这样」。
+const params = new URLSearchParams(location.search);
+const kase = params.get("case");
+if (kase === "messy") {
+  $output.value = MESSY_OUTPUT;
+}
+if (kase === "repair") {
+  $output.value = REPAIRABLE_OUTPUT;
+}
+
 fetch(CLI_URL, { method: "HEAD" })
   .then((r) => {
     $hint.textContent = r.ok
@@ -162,4 +204,12 @@ fetch(CLI_URL, { method: "HEAD" })
   })
   .catch(() => {
     $hint.textContent = "找不到编译产物：先跑 `moon build --target js`，再用 tools/serve.mjs 打开这个页面。";
+  })
+  .finally(async () => {
+    if (params.get("run") === "1") {
+      await submit();
+    }
+    if (params.get("fix") === "1") {
+      await doFix();
+    }
   });
