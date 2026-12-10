@@ -1,0 +1,59 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "promptkit/promptkit/src/diag"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn count_of(Array[Diag], Severity) -> Int32
+
+pub fn has_error(Array[Diag]) -> Bool
+
+pub fn render_all(Array[Diag]) -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Diag {
+  code : String
+  msg : String
+  pos : Pos?
+  severity : Severity
+}
+pub fn Diag::error(String, String) -> Self
+pub fn Diag::error_at(String, String, Pos) -> Self
+pub fn Diag::info_at(String, String, Pos) -> Self
+pub fn Diag::render(Self) -> String
+pub fn Diag::warning(String, String) -> Self
+pub fn Diag::warning_at(String, String, Pos) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Pos {
+  offset : Int32
+  line : Int32
+  column : Int32
+}
+pub fn Pos::first() -> Self
+pub fn Pos::new(Int32, Int32, Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Severity {
+  Error
+  Warning
+  Info
+}
+pub fn Severity::label(Self) -> String
+
+pub(all) struct SourceMap {
+  lines : Array[Int32]
+  columns : Array[Int32]
+}
+pub fn SourceMap::len(Self) -> Int32
+pub fn SourceMap::new(String) -> Self
+pub fn SourceMap::pos_at(Self, Int32) -> Pos
+
+// Type aliases
+
+// Traits
