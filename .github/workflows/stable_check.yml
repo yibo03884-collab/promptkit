@@ -12,7 +12,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # 这个仓库的 macOS runner 每次都被 GitHub 直接 cancelled（不是测试失败），
+        # 一条 cancelled 的 job 会把整个 run 标成 failure，于是绿灯也看不见。
+        # 判定逻辑与平台无关（纯字符串处理），所以先在 Linux + Windows 上把关；
+        # 等 runner 额度可用了，把 macos-latest 加回来即可。
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     continue-on-error: false
     steps:
