@@ -1,0 +1,6 @@
+import {
+  "promptkit/promptkit/src/diag",
+  "promptkit/promptkit/src/contract",
+}
+
+pkgtype(kind: "library")

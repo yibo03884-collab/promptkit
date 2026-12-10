@@ -1,0 +1,25 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "promptkit/promptkit/src/repair"
+
+import {
+  "moonbitlang/core/debug",
+  "promptkit/promptkit/src/contract",
+  "promptkit/promptkit/src/diag",
+}
+
+// Values
+pub fn repair(@contract.Contract, String) -> RepairResult
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct RepairResult {
+  output : String
+  applied : Array[String]
+  leftover : Array[@diag.Diag]
+}
+
+// Type aliases
+
+// Traits

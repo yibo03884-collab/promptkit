@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "promptkit/promptkit/src/snapshot"
+
+import {
+  "moonbitlang/core/debug",
+  "promptkit/promptkit/src/diag",
+}
+
+// Values
+pub fn diff_snapshot(String, String) -> Array[DiffEntry]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct DiffEntry {
+  kind : DiffKind
+  pos : @diag.Pos
+  old : String
+  new : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DiffKind {
+  FirstDiff
+  Equal
+}
+
+// Type aliases
+
+// Traits

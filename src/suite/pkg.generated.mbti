@@ -1,0 +1,35 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "promptkit/promptkit/src/suite"
+
+import {
+  "moonbitlang/core/debug",
+  "promptkit/promptkit/src/contract",
+  "promptkit/promptkit/src/diag",
+}
+
+// Values
+pub fn minimize(@contract.Contract, @contract.Sample) -> @contract.Sample
+
+pub fn run_suite(@contract.Contract, Array[@contract.Sample]) -> SuiteReport
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Failure {
+  sample_id : String
+  diags : Array[@diag.Diag]
+  minimal : String?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SuiteReport {
+  total : Int32
+  passed : Int32
+  passrate : Double
+  failures : Array[Failure]
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,5 @@
+import {
+  "promptkit/promptkit/src/diag",
+}
+
+pkgtype(kind: "library")
