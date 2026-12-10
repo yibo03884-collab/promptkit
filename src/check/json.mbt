@@ -1,0 +1,646 @@
+// src/check/json.mbt —— 手写 JSON 解析器。
+//
+// 为什么不用现成库：DESIGN §8 要求自己写 parser，而且我们需要**每个值和每个键的字符位置**，
+// 现成库通常不给。位置信息是 promptkit 诊断能指到「第几行第几列」的基础。
+
+///|
+pub(all) enum Value {
+  VNull
+  VBool(Bool)
+  /// Double 值 + 原文（原文用于保留 1.0 和 1e3 这类写法）
+  VNum(Double, String)
+  VStr(String)
+  VArr(Array[Node])
+  VObj(Array[Member])
+}
+
+///|
+pub(all) struct Node {
+  pos : @diag.Pos
+  value : Value
+}
+
+///|
+pub(all) struct Member {
+  key : String
+  key_pos : @diag.Pos
+  value : Node
+}
+
+///|
+/// 输出被什么包裹着（R1 的判定结果）。
+pub(all) enum Wrap {
+  /// ```json ... ``` 代码围栏
+  Fenced
+  /// 前后夹着说明文字，JSON 是其中一段
+  Extracted
+}
+
+///|
+/// 解析成功的输出：值树 + 是否被包裹。
+pub(all) struct ParsedDoc {
+  node : Node
+  wrap : Wrap?
+}
+
+///|
+/// 解析器状态。错误只记第一条（JSON 一坏就没法继续往下读）。
+priv struct Parser {
+  cs : Array[Char]
+  sm : @diag.SourceMap
+  mut i : Int32
+  mut failed : Bool
+  mut err_code : String
+  mut err_msg : String
+  mut err_pos : @diag.Pos
+}
+
+///|
+fn Parser::new(text : String) -> Parser {
+  {
+    cs: text.to_array(),
+    sm: @diag.SourceMap::new(text),
+    i: 0,
+    failed: false,
+    err_code: "C001",
+    err_msg: "",
+    err_pos: @diag.Pos::first(),
+  }
+}
+
+///|
+fn Parser::fail(
+  self : Parser,
+  code : String,
+  msg : String,
+  offset : Int32,
+) -> Unit {
+  if !self.failed {
+    self.failed = true
+    self.err_code = code
+    self.err_msg = msg
+    self.err_pos = self.sm.pos_at(offset)
+  }
+}
+
+///|
+fn Parser::at_end(self : Parser) -> Bool {
+  self.i >= self.cs.length()
+}
+
+///|
+fn Parser::peek(self : Parser) -> Char? {
+  if self.i < self.cs.length() {
+    Some(self.cs[self.i])
+  } else {
+    None
+  }
+}
+
+///|
+fn Parser::skip_ws(self : Parser) -> Unit {
+  while self.i < self.cs.length() {
+    let c = self.cs[self.i]
+    if c == ' ' || c == '\t' || c == '\n' || c == '\r' {
+      self.i = self.i + 1
+    } else {
+      break
+    }
+  }
+}
+
+///|
+fn Parser::expect(self : Parser, c : Char) -> Bool {
+  match self.peek() {
+    Some(actual) =>
+      if actual == c {
+        self.i = self.i + 1
+        true
+      } else {
+        self.fail(
+          "C001",
+          "期望 '" +
+          c.to_string() +
+          "'，实际是 '" +
+          actual.to_string() +
+          "'",
+          self.i,
+        )
+        false
+      }
+    None => {
+      self.fail(
+        "C001",
+        "期望 '" + c.to_string() + "'，但输入已结束",
+        self.i,
+      )
+      false
+    }
+  }
+}
+
+///|
+fn Parser::parse_value(self : Parser) -> Node? {
+  self.skip_ws()
+  let start = self.i
+  let pos = self.sm.pos_at(start)
+  match self.peek() {
+    None => {
+      self.fail("C001", "期望一个 JSON 值，但输入已结束", start)
+      None
+    }
+    Some(c) =>
+      match c {
+        '{' => {
+          let members = self.parse_object()
+          match members {
+            Some(ms) => Some({ pos, value: VObj(ms), })
+            None => None
+          }
+        }
+        '[' => {
+          let items = self.parse_array()
+          match items {
+            Some(items) => Some({ pos, value: VArr(items), })
+            None => None
+          }
+        }
+        '"' =>
+          match self.parse_string() {
+            Some(s) => Some({ pos, value: VStr(s), })
+            None => None
+          }
+        't' =>
+          if self.consume_literal("true") {
+            Some({ pos, value: VBool(true), })
+          } else {
+            None
+          }
+        'f' =>
+          if self.consume_literal("false") {
+            Some({ pos, value: VBool(false), })
+          } else {
+            None
+          }
+        'n' =>
+          if self.consume_literal("null") {
+            Some({ pos, value: VNull, })
+          } else {
+            None
+          }
+        _ =>
+          match self.parse_number() {
+            Some(raw) => Some({ pos, value: VNum(parse_raw_double(raw), raw), })
+            None => None
+          }
+      }
+  }
+}
+
+///|
+fn parse_raw_double(raw : String) -> Double {
+  @string.parse_double(raw.exact_view()) catch {
+    _ => 0.0
+  }
+}
+
+///|
+fn Parser::consume_literal(self : Parser, lit : String) -> Bool {
+  let cs = lit.to_array()
+  let n = self.cs.length()
+  if self.i + cs.length() > n {
+    self.fail("C001", "期望 \"" + lit + "\"，但输入已结束", self.i)
+    return false
+  }
+  let mut k = 0
+  while k < cs.length() {
+    if self.cs[self.i + k] != cs[k] {
+      self.fail("C001", "期望 \"" + lit + "\"", self.i)
+      return false
+    }
+    k = k + 1
+  }
+  self.i = self.i + cs.length()
+  true
+}
+
+///|
+fn Parser::parse_object(self : Parser) -> Array[Member]? {
+  let open = self.i
+  if !self.expect('{') {
+    return None
+  }
+  let members : Array[Member] = []
+  self.skip_ws()
+  match self.peek() {
+    Some('}') => {
+      self.i = self.i + 1
+      return Some(members)
+    }
+    _ => ()
+  }
+  let mut looping = true
+  while looping {
+    self.skip_ws()
+    let key_pos = self.sm.pos_at(self.i)
+    let key = match self.parse_string() {
+      Some(k) => k
+      None => {
+        if !self.failed {
+          self.fail("C001", "对象的键必须是字符串", self.i)
+        }
+        return None
+      }
+    }
+    self.skip_ws()
+    if !self.expect(':') {
+      return None
+    }
+    let value = match self.parse_value() {
+      Some(v) => v
+      None => return None
+    }
+    members.push({ key, key_pos, value, })
+    self.skip_ws()
+    match self.peek() {
+      Some(',') => self.i = self.i + 1
+      Some('}') => {
+        self.i = self.i + 1
+        looping = false
+      }
+      Some(_) => {
+        self.fail("C001", "对象成员之间需要 ',' 或 '}'", self.i)
+        return None
+      }
+      None => {
+        self.fail("C001", "对象没有闭合（缺少 '}'）", open)
+        return None
+      }
+    }
+  }
+  Some(members)
+}
+
+///|
+fn Parser::parse_array(self : Parser) -> Array[Node]? {
+  let open = self.i
+  if !self.expect('[') {
+    return None
+  }
+  let items : Array[Node] = []
+  self.skip_ws()
+  match self.peek() {
+    Some(']') => {
+      self.i = self.i + 1
+      return Some(items)
+    }
+    _ => ()
+  }
+  let mut looping = true
+  while looping {
+    let item = match self.parse_value() {
+      Some(v) => v
+      None => return None
+    }
+    items.push(item)
+    self.skip_ws()
+    match self.peek() {
+      Some(',') => self.i = self.i + 1
+      Some(']') => {
+        self.i = self.i + 1
+        looping = false
+      }
+      Some(_) => {
+        self.fail("C001", "数组元素之间需要 ',' 或 ']'", self.i)
+        return None
+      }
+      None => {
+        self.fail("C001", "数组没有闭合（缺少 ']'）", open)
+        return None
+      }
+    }
+  }
+  Some(items)
+}
+
+///|
+fn Parser::parse_string(self : Parser) -> String? {
+  let open = self.i
+  if !self.expect('"') {
+    return None
+  }
+  let buf = StringBuilder()
+  while true {
+    if self.at_end() {
+      self.fail("C001", "字符串没有闭合（缺少 '\"'）", open)
+      return None
+    }
+    let c = self.cs[self.i]
+    if c == '"' {
+      self.i = self.i + 1
+      return Some(buf.to_string())
+    }
+    if c == '\n' {
+      self.fail(
+        "C001",
+        "字符串里不能直接出现换行（需要写成 \\n）",
+        self.i,
+      )
+      return None
+    }
+    if c == '\\' {
+      let esc_off = self.i
+      self.i = self.i + 1
+      if self.at_end() {
+        self.fail("C001", "转义符后输入已结束", esc_off)
+        return None
+      }
+      match self.cs[self.i] {
+        '"' => {
+          buf.write_char('"')
+          self.i = self.i + 1
+        }
+        '\\' => {
+          buf.write_char('\\')
+          self.i = self.i + 1
+        }
+        '/' => {
+          buf.write_char('/')
+          self.i = self.i + 1
+        }
+        'b' => {
+          buf.write_char('\u0008')
+          self.i = self.i + 1
+        }
+        'f' => {
+          buf.write_char('\u000C')
+          self.i = self.i + 1
+        }
+        'n' => {
+          buf.write_char('\n')
+          self.i = self.i + 1
+        }
+        'r' => {
+          buf.write_char('\r')
+          self.i = self.i + 1
+        }
+        't' => {
+          buf.write_char('\t')
+          self.i = self.i + 1
+        }
+        'u' => {
+          let code = self.parse_hex4()
+          match code {
+            Some(cp) =>
+              // 代理对：\uD83D\uDE00 这类
+              if cp >= 0xD800 && cp <= 0xDBFF {
+                let save = self.i
+                if self.i + 1 < self.cs.length() &&
+                  self.cs[self.i] == '\\' &&
+                  self.cs[self.i + 1] == 'u' {
+                  self.i = self.i + 2
+                  match self.parse_hex4_raw() {
+                    Some(low) =>
+                      if low >= 0xDC00 && low <= 0xDFFF {
+                        let combined = 0x10000 +
+                          ((cp - 0xD800) << 10) +
+                          (low - 0xDC00)
+                        buf.write_char(Int32::unsafe_to_char(combined))
+                      } else {
+                        buf.write_char('\uFFFD')
+                        buf.write_char(Int32::unsafe_to_char(low))
+                      }
+                    None => buf.write_char('\uFFFD')
+                  }
+                } else {
+                  self.i = save
+                  buf.write_char('\uFFFD')
+                }
+              } else if cp >= 0xDC00 && cp <= 0xDFFF {
+                buf.write_char('\uFFFD')
+              } else {
+                buf.write_char(Int32::unsafe_to_char(cp))
+              }
+            None => return None
+          }
+        }
+        other => {
+          self.fail("C001", "未知转义 \\" + other.to_string(), esc_off)
+          return None
+        }
+      }
+    } else {
+      buf.write_char(c)
+      self.i = self.i + 1
+    }
+  }
+  None
+}
+
+///|
+fn Parser::parse_hex4(self : Parser) -> Int32? {
+  // 当前位置是 'u'
+  let kw = self.i
+  self.i = self.i + 1
+  match self.parse_hex4_raw() {
+    Some(v) => Some(v)
+    None => {
+      if !self.failed {
+        self.fail("C001", "\\u 后面需要 4 位十六进制", kw)
+      }
+      None
+    }
+  }
+}
+
+///|
+fn Parser::parse_hex4_raw(self : Parser) -> Int32? {
+  let n = self.cs.length()
+  if self.i + 4 > n {
+    self.fail(
+      "C001",
+      "\\u 后面需要 4 位十六进制，输入提前结束",
+      self.i,
+    )
+    return None
+  }
+  let mut v = 0
+  let mut k = 0
+  while k < 4 {
+    let c = self.cs[self.i + k]
+    let d = if c >= '0' && c <= '9' {
+      c.to_int() - '0'.to_int()
+    } else if c >= 'a' && c <= 'f' {
+      c.to_int() - 'a'.to_int() + 10
+    } else if c >= 'A' && c <= 'F' {
+      c.to_int() - 'A'.to_int() + 10
+    } else {
+      -1
+    }
+    if d < 0 {
+      self.fail("C001", "\\u 后面需要 4 位十六进制", self.i)
+      return None
+    }
+    v = v * 16 + d
+    k = k + 1
+  }
+  self.i = self.i + 4
+  Some(v)
+}
+
+///|
+fn is_num_char(c : Char) -> Bool {
+  (c >= '0' && c <= '9') ||
+  c == '-' ||
+  c == '+' ||
+  c == '.' ||
+  c == 'e' ||
+  c == 'E'
+}
+
+///|
+fn Parser::parse_number(self : Parser) -> String? {
+  let start = self.i
+  let n = self.cs.length()
+  while self.i < n && is_num_char(self.cs[self.i]) {
+    self.i = self.i + 1
+  }
+  if self.i == start {
+    self.fail("C001", "这里需要一个 JSON 值", start)
+    return None
+  }
+  let raw = String::from_array(self.cs[start:self.i])
+  // 只做基本合法性检查：@string.parse_double 能解析就算数字
+  let ok = try {
+    let _ = @string.parse_double(raw.exact_view())
+    true
+  } catch {
+    _ => false
+  }
+  if !ok {
+    self.fail("C001", "数字写法不合法 \"" + raw + "\"", start)
+    return None
+  }
+  Some(raw)
+}
+
+///|
+/// 从 0 到结尾完整解析一份文本。多余的非空白字符会被判为错误。
+fn parse_whole(text : String) -> Result[Node, Array[@diag.Diag]] {
+  let p = Parser::new(text)
+  p.skip_ws()
+  if p.at_end() {
+    return Err([@diag.Diag::error("C001", "输出为空，里面没有 JSON")])
+  }
+  let node = match p.parse_value() {
+    Some(v) => v
+    None => return Err([@diag.Diag::error_at(p.err_code, p.err_msg, p.err_pos)])
+  }
+  p.skip_ws()
+  if !p.at_end() {
+    return Err([
+      @diag.Diag::error_at(
+        "C001",
+        "JSON 结束后还有多余内容（R1）",
+        p.sm.pos_at(p.i),
+      ),
+    ])
+  }
+  Ok(node)
+}
+
+///|
+/// 从 start 处开始解析一个值，允许后面还有别的东西（围栏 / 说明文字）。
+fn parse_prefix(
+  text : String,
+  start : Int32,
+) -> Result[Node, Array[@diag.Diag]] {
+  let p = Parser::new(text)
+  p.i = start
+  p.skip_ws()
+  if p.at_end() {
+    return Err([@diag.Diag::error("C001", "输出为空，里面没有 JSON")])
+  }
+  match p.parse_value() {
+    Some(v) => Ok(v)
+    None => Err([@diag.Diag::error_at(p.err_code, p.err_msg, p.err_pos)])
+  }
+}
+
+///|
+/// 找 ``` 围栏里正文的起始偏移。没找到返回 None。
+fn find_fence_start(cs : Array[Char]) -> Int32? {
+  let n = cs.length()
+  let mut i = 0
+  while i + 2 < n {
+    if cs[i] == '`' && cs[i + 1] == '`' && cs[i + 2] == '`' {
+      // 跳过 ``` 和可选的 json 标记，直到换行
+      let mut j = i + 3
+      while j < n && cs[j] != '\n' {
+        j = j + 1
+      }
+      if j >= n {
+        return None
+      }
+      return Some(j + 1)
+    }
+    i = i + 1
+  }
+  None
+}
+
+///|
+/// 找第一个 '{' 或 '[' 的位置（用于「说明文字里夹着 JSON」）。
+fn find_first_bracket(cs : Array[Char]) -> Int32? {
+  let mut i = 0
+  while i < cs.length() {
+    let c = cs[i]
+    if c == '{' || c == '[' {
+      return Some(i)
+    }
+    i = i + 1
+  }
+  None
+}
+
+///|
+/// R1 的入口：能解析就解析，能识别包裹就识别包裹，都不行就把最完整的错误报上去。
+pub fn parse_json_document(
+  text : String,
+) -> Result[ParsedDoc, Array[@diag.Diag]] {
+  let first_err = match parse_whole(text) {
+    Ok(node) => return Ok({ node, wrap: None, })
+    Err(e) => e
+  }
+  let cs = text.to_array()
+  match find_fence_start(cs) {
+    Some(start) =>
+      match parse_prefix(text, start) {
+        Ok(node) => return Ok({ node, wrap: Some(Wrap::Fenced), })
+        Err(_) => ()
+      }
+    None => ()
+  }
+  match find_first_bracket(cs) {
+    Some(start) =>
+      match parse_prefix(text, start) {
+        Ok(node) => return Ok({ node, wrap: Some(Wrap::Extracted), })
+        Err(_) => ()
+      }
+    None => ()
+  }
+  Err(first_err)
+}
+
+///|
+/// 值的中文类型名，报错时用。
+pub fn value_kind(value : Value) -> String {
+  match value {
+    VNull => "null"
+    VBool(_) => "bool"
+    VNum(_, _) => "number"
+    VStr(_) => "string"
+    VArr(_) => "array"
+    VObj(_) => "object"
+  }
+}

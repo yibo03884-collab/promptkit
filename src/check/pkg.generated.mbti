@@ -1,0 +1,65 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "promptkit/promptkit/src/check"
+
+import {
+  "moonbitlang/core/debug",
+  "promptkit/promptkit/src/contract",
+  "promptkit/promptkit/src/diag",
+}
+
+// Values
+pub fn check(@contract.Contract, String) -> Report
+
+pub fn find_member(Array[Member], String) -> Member?
+
+pub fn parse_json_document(String) -> Result[ParsedDoc, Array[@diag.Diag]]
+
+pub fn type_matches(@contract.FieldType, Value) -> Bool
+
+pub fn value_kind(Value) -> String
+
+// Errors
+
+// Types and methods
+pub(all) struct Member {
+  key : String
+  key_pos : @diag.Pos
+  value : Node
+}
+
+pub(all) struct Node {
+  pos : @diag.Pos
+  value : Value
+}
+
+pub(all) struct ParsedDoc {
+  node : Node
+  wrap : Wrap?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Report {
+  ok : Bool
+  passed : Int32
+  failed : Int32
+  diags : Array[@diag.Diag]
+}
+pub fn Report::success() -> Self
+
+pub(all) enum Value {
+  VNull
+  VBool(Bool)
+  VNum(Double, String)
+  VStr(String)
+  VArr(Array[Node])
+  VObj(Array[Member])
+}
+
+pub(all) enum Wrap {
+  Fenced
+  Extracted
+}
+
+// Type aliases
+
+// Traits
