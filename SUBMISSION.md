@@ -54,9 +54,12 @@ promptkit —— 提示词契约与回归测试库
 | 仓库公开、记录可追溯 | commit 历史 + Issue + PR |
 | 能跑 | `moon build`、`moon test` 的真实输出截图 |
 | README | 五分钟跑起来的步骤 |
-| 测试 | 每条规则至少 1 正 1 反，贴测试数 |
+| 测试 | 每条规则至少 1 正 1 反，贴测试数（当前 119 个） |
 | 真实可用 | 20 条真实形态样本跑出 **13/20 = 65%** 通过率，逐条列出破的规则与最小复现：[docs/regression-report.md](docs/regression-report.md) |
+| 体积与速度 | 同规则同样本下 JS vs WASM 的实测对比（编译 45/53 µs、批量回归 1.86/2.47 ms、产物 120/340 KB）：[docs/bench.md](docs/bench.md) |
+| 不装工具链也能验 | `npm pack` 出来的包自带构建产物 `dist/cli.js`，解压即跑（约 74 kB） |
 | 实际作用 | WASM demo 现场演示：改一个词，回归标红，指出哪条断言破了 |
+| 持续集成 | GitHub Actions 在 Linux + Windows 上跑 `moon check --deny-warn`、格式检查、`moon test --target all` |
 
 ## 现场演示怎么走（30 秒版）
 

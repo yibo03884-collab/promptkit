@@ -48,3 +48,13 @@ jobs:
       - name: moon test --release
         run: |
           moon test --target all --release
+
+      - name: 构建 release JS 产物
+        run: moon build --target js --release
+
+      # dist/cli.js 是提交进仓库的构建产物（给不装 MoonBit 的人用 npx 跑）。
+      # 这里比对它是否与最新构建一致。用 continue-on-error：不同工具链版本
+      # 可能产生不同字节，误报时不该把整个 CI 拦红，只提示去刷一次。
+      - name: dist 是否过期
+        continue-on-error: true
+        run: node tools/sync-dist.mjs --check

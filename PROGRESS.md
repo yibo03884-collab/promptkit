@@ -458,3 +458,37 @@ moon check --deny-warn --target js → 干净
 
 第一版功能与展示都齐了。剩下是可选打磨：给 `--suite` 加 `--json` 输出（CI 消费）、
 把 20 样本接进 `moon test`（需要 fs，得走壳），以及 PR/issue 演示仓库协作流程。
+## 第五段 · 体积/速度对比与「不装编译器也能跑」（2026-12-10）
+
+补的是 `PROJECT.md:100`（附 `npx` 用法）与 `PROJECT.md:102`（体积与速度对比）两条细项。
+
+### 做了什么
+
+- 新增 `cmd/perf`（可执行包，只打印 `key=value`，不碰文件、不做判定）：
+  计时放在 MoonBit 程序内部（`@bench.monotonic_clock_start/end`），排除宿主启动开销。
+  负载一 = 契约编译 301 次取平均；负载二 = 20 样本批量回归（含 7 条失败样本的最小收敛）连跑 200 轮取平均。
+- 实测（各起 5 个进程取中位）：契约编译 JS 53 µs / WASM 45 µs；批量回归 JS 1.861 ms / WASM 2.471 ms；
+  产物 `cli.js` 340,367 B / `cli.wasm` 120,353 B。两个后端 checksum 都是 6413，证明做的是同一份活。
+  结果与读法写进 `docs/bench.md`，README 加第 7 节。
+- 新增 `package.json` + `dist/cli.js`（release 构建产物提交进仓库）+ `tools/sync-dist.mjs`：
+  `npm pack` 出来的包 73.7 kB / 32 文件，**解压后无 `_build`、无 `moon` 也能跑出完整报告**（已实测）。
+- `tools/promptkit.mjs` 的产物查找顺序改为 `dist/cli.js` → `_build/js/release` → `_build/js/debug`。
+- CI 增加两步：`moon build --target js --release` + `node tools/sync-dist.mjs --check`
+  （`continue-on-error`，因为不同工具链版本可能产生不同字节，误报不该把 CI 拦红）。
+- `SUBMISSION.md` 验收表补三行（体积与速度、不装工具链也能验、持续集成），测试数改成 119。
+
+### 没做 / 不确定
+
+- `npx github:yibo03884-collab/promptkit --demo` **没在本机验证**（github.com:443 不稳定，`npx` 卡在联网解析）。
+  已验证的是等价路径「`npm pack` → 解压 → 直接跑 bin」，包内自带 `dist/cli.js`。README 里已如实标注。
+- `dist/cli.js` 提交进仓库意味着「代码改了但忘了刷」会有一致性风险，靠 `sync-dist.mjs --check` 兜。
+
+### 踩坑
+
+- `@bench.monotonic_clock_end` 在这个工具链上返回**微秒**而不是秒：标定方法是 `PK_ITER=300` 时
+  raw 合计 555,538、整进程墙钟 641 ms（减去 node 启动即吻合）；若按秒解释，编译一份 8 字段契约要 42 分钟。
+- 包名叫 `cmd/bench` 会和 `moonbitlang/core/bench` 的隐式别名 `@bench` 撞车（`Blackbox tests implicitly
+  import … as @bench`），改目录名 `cmd/perf` 解决。
+- `@string.parse_int` 是 raise 函数，不能在普通 `fn` 里直接 `match`，要 `try { … } catch { … }`。
+- `npm` 默认缓存 `D:\tools\.npm-cache` 在沙箱外，`npm pack` 报 `EPERM`；用 `npm_config_cache` 指到
+  `D:\workspace\default-workspace\downloads\npm-cache` 才行。

@@ -9,7 +9,7 @@
 //   node tools/promptkit.mjs --suite examples/regression examples/contract/review.pcontract
 //   node tools/promptkit.mjs --demo
 //
-// 前置：moon build --target js  （生成 _build/js/debug/build/cmd/cli/cli.js）
+// 前置：moon build --target js --release（生成 _build/js/release/build/cmd/cli/cli.js；debug 产物也认）
 //
 // 退出码：0 合规 / 1 有 Error（批量模式下 = 有样本没通过）/ 2 契约或输入读不了
 
@@ -22,8 +22,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, "..");
 
 const candidates = [
-  join(root, "_build/js/debug/build/cmd/cli/cli.js"),
+  join(root, "dist/cli.js"),
   join(root, "_build/js/release/build/cmd/cli/cli.js"),
+  join(root, "_build/js/debug/build/cmd/cli/cli.js"),
 ];
 
 const cli = candidates.find((p) => existsSync(p));

@@ -148,6 +148,51 @@ node tools/promptkit.mjs --suite examples/regression examples/contract/review.pc
 说广告法禁用词、纯散文没 JSON …）。完整结果、每个失败样本破的是哪条规则、自动修复能救回多少，
 都在 [docs/regression-report.md](docs/regression-report.md)：13/20 直接过，修一遍能到 14/20。
 
+### 6. 不装 MoonBit 也能跑（`npx` / 打包）
+
+仓库里躺着一份 release 构建产物 `dist/cli.js`（**同一份 MoonBit 代码编出来的**，只是省掉装编译器）：
+
+```bash
+npm pack                                        # 打出 promptkit-cli-0.1.0.tgz（约 74 kB）
+tar -xzf promptkit-cli-0.1.0.tgz -C /tmp/pk      # 解压即用，不需要 moon
+node /tmp/pk/package/tools/promptkit.mjs --demo
+```
+
+装了 MoonBit 的话，从仓库直接跑：
+
+```bash
+npx --yes github:yibo03884-collab/promptkit --demo
+```
+
+> 诚实标注：`npx github:` 这条路径**没在这台机器上验证过**（github.com:443 直连不稳定）。
+> 已验证的是「`npm pack` → 解压 → 直接跑 bin」这条等价路径：包内自带 `dist/cli.js`，
+> 解压后无 `_build`、无 `moon` 也能跑出完整报告。`npx` 安装后执行的正是同一个 bin。
+
+`dist/cli.js` 会过期，所以有两个配套命令：
+
+```bash
+node tools/sync-dist.mjs          # 用最新 release 构建刷新 dist/cli.js
+node tools/sync-dist.mjs --check  # 只比对，不一致就 exit 1（CI 里跑，防止忘了刷）
+```
+
+CI 的 `moon test` 之后会跑一次 `--check`：改了 MoonBit 代码却忘了刷 `dist` 时它会给出提示
+（`continue-on-error`，因为不同工具链版本可能产生不同字节，误报不该把 CI 拦红）。
+
+### 7. 体积与速度：JS 版 vs WASM 版
+
+同一份代码、同一契约、同一批样本，只换后端（完整方法与原始采样见 [docs/bench.md](docs/bench.md)）：
+
+| 指标 | JS（node） | WASM（moonrun） | 谁占优 |
+| --- | --- | --- | --- |
+| 契约编译（8 字段，单次平均） | 53 µs | **45 µs** | WASM 1.18× |
+| 20 样本批量回归（每轮） | **1.861 ms** | 2.471 ms | JS 1.33× |
+| `cli.js` / `cli.wasm` | 340,367 B | **120,353 B** | WASM 小 2.83× |
+
+计时在 MoonBit 程序内部用 `@bench.monotonic_clock_start/end` 做，排除宿主启动
+（node ~40–70 ms、moonrun 更贵），否则量到的只是谁起得快。
+读法：体积上 WASM 明显赢，批量回归上 node 跑 JS 产物更快——但那是宿主差异，不代表浏览器里 WASM 慢。
+两边一次性批量回归都在 3 ms 以内，选型看部署形态就够。
+
 ---
 
 ## 一份契约长什么样
