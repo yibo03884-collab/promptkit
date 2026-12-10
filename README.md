@@ -141,6 +141,21 @@ let report = @check.check(contract, llm_output)
 //    report.passed  —— 通过的规则条数
 //    report.failed  —— 未通过的规则条数
 //    report.diags   —— 每条带 code / 人话 / 行列 / 严重度
+
+// 3) 不合规就先试着自动修
+let fixed = @repair.repair(contract, llm_output)
+//    fixed.output    —— 修完的文本
+//    fixed.applied   —— 修了哪几处（人话，直接可以回给用户）
+//    fixed.leftover  —— 修不动的诊断
+
+// 4) 一批样本跑回归，失败样本自动压到最短复现
+let suite = @suite.run_suite(contract, samples)   // Array[@contract.Sample]
+//    suite.total / suite.passed / suite.passrate（0.0–1.0）
+//    suite.failures[i].diags    —— 这个样本的问题
+//    suite.failures[i].minimal  —— 最小复现文本
+
+// 5) 只要最小复现的话
+let m = @suite.minimize(contract, failing_sample)
 ```
 
 `passed` / `failed` 数的是**规则条数**（当前共 R1–R8 八条），不是样本条数。
@@ -165,13 +180,13 @@ let report = @check.check(contract, llm_output)
 src/diag      位置、诊断、行列映射 → 所有人共用
 src/contract  .pcontract 解析器 + 契约数据结构
 src/check     手写 JSON 解析器 + 规则引擎 R1–R8 + 自带正则引擎
-src/repair    自动修复（第二段）
-src/suite     批量回归 + 最小收敛（第二段）
-src/snapshot  快照 diff（第二段）
+src/repair    五类自动修复（剥壳 / 统一引号 / 数字字符串 / 补默认值）
+src/suite     批量回归通过率 + delta debugging 最小复现
+src/snapshot  快照逐行 diff（R8 用）
 cmd/cli       命令行壳：只负责把结果拼成给人看的字
 ```
 
-第二段的三个包现在**签名定死、实现是 `abort`**——调用会当场炸，不会假装成功。
+第一版的功能已经全了：检查、修复、回归、最小化四件事都能用。语义判定（`semantic`）按设计留空，恒返回 `Skipped`。
 
 ---
 
@@ -179,7 +194,7 @@ cmd/cli       命令行壳：只负责把结果拼成给人看的字
 
 ```bash
 moon check --target js    # 编译检查
-moon test --target js     # 47 个用例
+moon test --target js     # 108 个用例
 moon fmt                  # 格式化
 moon info                 # 刷新各包 pkg.generated.mbti
 ```

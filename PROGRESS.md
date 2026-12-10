@@ -204,3 +204,63 @@ error[C008] 1:29 字段 "summary" 命中禁用词 "内部资料"（R7）
 ### 下一步
 
 `repair` 五类修复 → `suite` 批量回归 → `minimize` 最小收敛 → testdata 边界用例。
+---
+
+## 第二段 第 3 轮（2026-12-10 晚）：repair / suite / minimize 实装，第二段收口
+
+### 这轮做了什么
+
+- `src/repair/repair.mbt`：五类自动修复全部实装。每修一处都重新解析再找下一处，避免位置偏移算错。
+  - 剥壳/提取：`parse_json_document` 认出片段后，用 `scan_value_end` 切出 JSON 本体
+  - 统一引号：单引号 `'`、中文引号 `“ ”` → `"`，只在原样解析不通时尝试，改完重新解析验证
+  - 数字字符串转数字：契约要 `number`、值是 `"12"` 才转；`"12px"` 这种不动
+  - 补默认值：契约有 `default` 且字段缺失时插进去，按字段类型渲染（string 加引号，number/bool 裸写）
+  - `leftover` = 修完再跑一遍 check 剩下的诊断
+- `src/suite/suite.mbt`：`run_suite` 算通过率 + 失败清单（每个失败样本带 `minimal`）；`minimize` 是逐行删的 delta debugging。
+- `cmd/cli/main.mbt`：demo 增加「自动修复」与「批量回归」两段输出；单次检查时也会顺带打印修复建议。
+- `src/check/boundary_test.mbt`：11 个边界用例（BOM、CRLF、转义反斜杠、emoji 代理对、深层嵌套、值里含 ```、```markdown 围栏、1000 项数组、空对象、未闭合字符串、纯数字输出）。
+
+### 一处设计判断（重要）
+
+`minimize` 的"还值得留着"判据不是"还失败就行"，而是**错误码集合与原样本一模一样**。
+理由：只要求"还失败"的话，删到空串也是失败、删成语法错误也是失败，最小复现会退化成
+一段和原问题无关的垃圾。加上错误码集合约束后，最小复现说的还是同一件事（比如始终是 C006）。
+
+### 真实输出
+
+```
+moon check --deny-warn --target js   → 0 error 0 warning
+moon test --target js                → Total tests: 108, passed: 108, failed: 0.
+```
+
+CLI demo（`node tools/promptkit.mjs`）后半段：
+
+```
+── 自动修复
+  ✓ 剥掉代码围栏/前后说明文字，只留 JSON 片段
+  修完合规：{"title":"月报","views":12,"tags":["内部"],"kind":"news","summary":"…"}
+
+── 自动修复
+  ✓ 字段 "views" 的数字字符串转成数字
+  修完合规：{"title":"月报","views":12,"tags":[],"kind":"news","summary":"…"}
+
+── 批量回归：2/3 通过
+  ✗ missing.json（1 个问题）
+    最小复现：{"views":12,"tags":[],"kind":"news","summary":"…"}
+```
+
+### 没做的事
+
+- 没有接 `moon test --target all` 的 wasm/c 后端（本机没有 C 编译器，CI 上有）。
+- 没有做 DESIGN 里明确排除的语义判定、条件分支、循环、网络请求。
+- `testdata/` 仍是空目录（边界样本改成内联在 `boundary_test.mbt`，比放在文件里更好跑）。
+
+### 踩坑
+
+- `guard` 在 MoonBit 里是关键字，不能当变量名（`let mut guard = 0` 直接 parse error）。改成 `rounds`。
+- `@check.parse_json_document` 的 `ParsedDoc` 只有节点位置、没有结束位置，修复切片段得自己写
+  `scan_value_end` 扫括号配对（认字符串与转义）。
+
+### 下一步（第三段：展示）
+
+WASM 网页 demo / 更完整的示例集 / SUBMISSION 材料收尾。等确认再动。

@@ -1,4 +1,4 @@
-// src/suite —— 批量回归 + 最小收敛（DESIGN §7）。第二段实现。
+// src/suite —— 批量回归 + 最小收敛（DESIGN §7）。
 
 ///|
 #derive(Debug, Eq)
@@ -18,23 +18,166 @@ pub(all) struct SuiteReport {
 }
 
 ///|
-/// 第二段实现：对每个样本跑 check，汇总通过率与失败样本。
-pub fn run_suite(
-  contract : @contract.Contract,
-  samples : Array[@contract.Sample],
-) -> SuiteReport {
-  let _ = contract
-  let _ = samples
-  abort("run_suite 尚未实现：第二段（DESIGN §7）")
+fn split_lines(s : String) -> Array[String] {
+  let out : Array[String] = []
+  let buf = StringBuilder()
+  for c in s.to_array() {
+    if c == '\n' {
+      out.push(buf.to_string())
+      buf.reset()
+    } else {
+      buf.write_char(c)
+    }
+  }
+  out.push(buf.to_string())
+  out
 }
 
 ///|
-/// 第二段实现：delta debugging，逐行删除后重跑，收敛到最短复现。
+fn join_lines(lines : Array[String]) -> String {
+  let buf = StringBuilder()
+  let mut i = 0
+  while i < lines.length() {
+    if i > 0 {
+      buf.write_char('\n')
+    }
+    buf.write_string(lines[i])
+    i = i + 1
+  }
+  buf.to_string()
+}
+
+///|
+fn drop_at(lines : Array[String], idx : Int32) -> Array[String] {
+  let out : Array[String] = []
+  let mut i = 0
+  while i < lines.length() {
+    if i != idx {
+      out.push(lines[i])
+    }
+    i = i + 1
+  }
+  out
+}
+
+///|
+/// "还值得留着"的判据：仍然不合规，且**错误码集合与原样本一模一样**。
+/// 只要求"还失败"是不够的——那会把样本删到空串或删成语法错误，得到的"最小复现"
+/// 报的不是原来的问题。要求错误码集合不变，最小复现才真的在说同一件事。
+fn still_interesting(
+  contract : @contract.Contract,
+  text : String,
+  baseline : Array[String],
+) -> Bool {
+  let r = @check.check(contract, text)
+  if r.ok {
+    return false
+  }
+  for d in r.diags {
+    if d.code == "C001" || d.code == "C010" {
+      return false
+    }
+  }
+  let now = code_set(contract, text)
+  if now.length() != baseline.length() {
+    return false
+  }
+  let mut i = 0
+  while i < baseline.length() {
+    if baseline[i] != now[i] {
+      return false
+    }
+    i = i + 1
+  }
+  true
+}
+
+///|
+/// 诊断码去重 + 排序，用来比较两次检查"报的是不是同一批问题"。
+fn code_set(contract : @contract.Contract, text : String) -> Array[String] {
+  let raw : Array[String] = []
+  for d in @check.check(contract, text).diags {
+    let mut seen = false
+    for c in raw {
+      if c == d.code {
+        seen = true
+      }
+    }
+    if !seen {
+      raw.push(d.code)
+    }
+  }
+  // 插入排序：错误码就 C0xx / P0xx 这一小撮，不值得引入别的依赖
+  let out : Array[String] = []
+  for c in raw {
+    let mut k = 0
+    let mut placed = false
+    while k < out.length() {
+      if out[k] > c {
+        out.insert(k, c)
+        placed = true
+        break
+      }
+      k = k + 1
+    }
+    if !placed {
+      out.push(c)
+    }
+  }
+  out
+}
+
+///|
+/// delta debugging 的最简版：逐行删，删完还"值得留着"就留下这个删除结果，
+/// 一轮删不干净就再来一轮，直到一轮下来一处也删不动。
 pub fn minimize(
   contract : @contract.Contract,
   failing : @contract.Sample,
 ) -> @contract.Sample {
-  let _ = contract
-  let _ = failing
-  abort("minimize 尚未实现：第二段（DESIGN §7）")
+  let baseline = code_set(contract, failing.text)
+  if !still_interesting(contract, failing.text, baseline) {
+    return failing
+  }
+  let mut cur = split_lines(failing.text)
+  let mut changed = true
+  while changed {
+    changed = false
+    let mut i = 0
+    while i < cur.length() {
+      let cand = drop_at(cur, i)
+      if still_interesting(contract, join_lines(cand), baseline) {
+        cur = cand
+        changed = true
+      } else {
+        i = i + 1
+      }
+    }
+  }
+  { id: failing.id, text: join_lines(cur), }
+}
+
+///|
+/// 对每个样本跑 check，汇总通过率与失败清单；失败样本顺手做一次最小收敛。
+pub fn run_suite(
+  contract : @contract.Contract,
+  samples : Array[@contract.Sample],
+) -> SuiteReport {
+  let total = samples.length()
+  let mut passed = 0
+  let failures : Array[Failure] = []
+  for s in samples {
+    let r = @check.check(contract, s.text)
+    if r.ok {
+      passed = passed + 1
+    } else {
+      let m = minimize(contract, s)
+      failures.push({ sample_id: s.id, diags: r.diags, minimal: Some(m.text), })
+    }
+  }
+  let passrate = if total == 0 {
+    0.0
+  } else {
+    passed.to_double() / total.to_double()
+  }
+  { total, passed, passrate, failures, }
 }

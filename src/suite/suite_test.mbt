@@ -1,0 +1,120 @@
+// src/suite/suite_test.mbt —— 批量回归与最小收敛的正反用例。
+
+///|
+fn contract_s() -> @contract.Contract {
+  let src = "version 1\n" +
+    "field title string required\n" +
+    "field summary string required minlen 10\n"
+  match @contract.compile_contract(src) {
+    Ok(c) => c
+    Err(ds) => abort("契约应解析成功：" + @diag.render_all(ds))
+  }
+}
+
+///|
+fn good_text() -> String {
+  "{\"title\":\"月报\",\"summary\":\"这是一份足够长的摘要内容\"}"
+}
+
+///|
+test "空样本集：total 0，通过率 0，不炸" {
+  let r = @suite.run_suite(contract_s(), [])
+  assert_eq(r.total, 0)
+  assert_eq(r.passed, 0)
+  assert_eq(r.passrate, 0.0)
+  assert_eq(r.failures.length(), 0)
+}
+
+///|
+test "全部通过：通过率 1.0，没有失败条目" {
+  let samples : Array[@contract.Sample] = [
+    @contract.Sample::new("a", good_text()),
+    @contract.Sample::new("b", good_text()),
+  ]
+  let r = @suite.run_suite(contract_s(), samples)
+  assert_eq(r.total, 2)
+  assert_eq(r.passed, 2)
+  assert_eq(r.passrate, 1.0)
+  assert_eq(r.failures.length(), 0)
+}
+
+///|
+test "混合样本：算得出 0.6 的通过率，失败样本带诊断" {
+  let samples : Array[@contract.Sample] = [
+    @contract.Sample::new("good1", good_text()),
+    @contract.Sample::new("good2", good_text()),
+    @contract.Sample::new("good3", good_text()),
+    @contract.Sample::new(
+      "bad1", "{\"title\":\"月报\",\"summary\":\"太短\"}",
+    ),
+    @contract.Sample::new(
+      "bad2", "{\"summary\":\"这是一份足够长的摘要内容\"}",
+    ),
+  ]
+  let r = @suite.run_suite(contract_s(), samples)
+  assert_eq(r.total, 5)
+  assert_eq(r.passed, 3)
+  assert_true(r.passrate > 0.59 && r.passrate < 0.61)
+  assert_eq(r.failures.length(), 2)
+  assert_eq(r.failures[0].sample_id, "bad1")
+  assert_eq(r.failures[1].sample_id, "bad2")
+  assert_true(r.failures[0].diags.length() > 0)
+}
+
+///|
+test "失败样本会带上最小复现" {
+  let samples : Array[@contract.Sample] = [
+    @contract.Sample::new(
+      "bad", "{\"title\":\"月报\",\"summary\":\"太短\"}",
+    ),
+  ]
+  let r = @suite.run_suite(contract_s(), samples)
+  assert_eq(r.failures.length(), 1)
+  match r.failures[0].minimal {
+    Some(m) => {
+      assert_true(m.length() > 0)
+      // 最小复现自己也得是"还不合规但语法没塌"的
+      assert_false(@check.check(contract_s(), m).ok)
+      assert_true(m.contains("title") || m.contains("summary"))
+    }
+    None => abort("失败样本应带上最小复现")
+  }
+}
+
+///|
+test "minimize：多行样本能删掉无用字段" {
+  let messy = "{\n" +
+    "  \"title\": \"月报\",\n" +
+    "  \"unused_a\": 1,\n" +
+    "  \"unused_b\": [1,2,3],\n" +
+    "  \"summary\": \"太短\"\n" +
+    "}"
+  let s = @contract.Sample::new("m", messy)
+  let m = @suite.minimize(contract_s(), s)
+  assert_true(m.text.length() < messy.length())
+  assert_true(m.text.contains("summary"))
+  assert_false(@check.check(contract_s(), m.text).ok)
+}
+
+///|
+test "minimize：本来就通过的样本原样返回" {
+  let s = @contract.Sample::new("ok", good_text())
+  let m = @suite.minimize(contract_s(), s)
+  assert_eq(m.text, good_text())
+}
+
+///|
+test "minimize：JSON 语法就坏掉的样本不会被压成空串" {
+  let s = @contract.Sample::new("broken", "{\n \"title\": \n")
+  let m = @suite.minimize(contract_s(), s)
+  assert_eq(m.text, "{\n \"title\": \n")
+}
+
+///|
+test "minimize：结果仍然可最小化到稳定（再压一次不变）" {
+  let messy = "{\n\"title\": \"月报\",\n\"x\": 1,\n\"summary\": \"太短\"\n}"
+  let s = @contract.Sample::new("m", messy)
+  let once = @suite.minimize(contract_s(), s)
+  let twice = @suite.minimize(contract_s(), once)
+  assert_eq(twice.text, once.text)
+}

@@ -118,6 +118,31 @@ fn print_report(
 }
 
 ///|
+/// 打印自动修复做了什么、还剩什么。合规的输出不打印，免得噪声。
+fn print_repair(contract : @contract.Contract, output : String) -> Unit {
+  let r = @repair.repair(contract, output)
+  if r.applied.length() == 0 && r.leftover.length() == 0 {
+    return
+  }
+  println("── 自动修复")
+  if r.applied.length() == 0 {
+    println("  没有能自动修的地方")
+  } else {
+    for a in r.applied {
+      println("  ✓ " + a)
+    }
+  }
+  let after = @check.check(contract, r.output)
+  if after.ok {
+    println("  修完合规：" + r.output)
+  } else {
+    println("  修完还剩 " + after.diags.length().to_string() + " 个问题")
+    println("  修成这样：" + r.output)
+  }
+  println("")
+}
+
+///|
 fn run_demo() -> Unit {
   let source = demo_contract_source()
   match @contract.compile_contract(source) {
@@ -157,6 +182,36 @@ fn run_demo() -> Unit {
         contract,
         demo_fenced(),
       )
+      print_repair(contract, demo_fenced())
+      print_repair(contract, demo_bad_type())
+      // 批量回归：三个样本里两个合规，一个坏
+      let samples : Array[@contract.Sample] = [
+        @contract.Sample::new("good.json", demo_good()),
+        @contract.Sample::new("missing.json", demo_missing()),
+        @contract.Sample::new("good2.json", demo_good()),
+      ]
+      let suite = @suite.run_suite(contract, samples)
+      println(
+        "── 批量回归：" +
+        suite.passed.to_string() +
+        "/" +
+        suite.total.to_string() +
+        " 通过",
+      )
+      for f in suite.failures {
+        println(
+          "  ✗ " +
+          f.sample_id +
+          "（" +
+          f.diags.length().to_string() +
+          " 个问题）",
+        )
+        match f.minimal {
+          Some(m) => println("    最小复现：" + m)
+          None => ()
+        }
+      }
+      println("")
       ignore(contract)
     }
   }
