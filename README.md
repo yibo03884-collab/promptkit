@@ -109,6 +109,9 @@ moon build --target js      # 先生成 _build/js/.../cli.js
 node tools/serve.mjs        # 打开 http://127.0.0.1:8787/web/index.html
 ```
 
+页面找产物时按 `dist/cli.js` → `_build/js/release/…` → `_build/js/debug/…` 的顺序试第一个能取到的，
+所以「只跑了 `--release`」或者「压根没装 MoonBit、仓库自带 `dist/cli.js`」这两种情况也能直接点开。
+
 页面上左边写契约、右边贴模型原文，点「体检」就出报告。跑的还是**同一份 MoonBit 代码**——
 `moon build --target js` 的产物不依赖 `require` / `Buffer`，页面只是给它塞了个假的 `process`
 （`argv` + `PK_CONTRACT` / `PK_OUTPUT` 环境变量），然后把 `console.log` 收上来贴到 DOM 里。

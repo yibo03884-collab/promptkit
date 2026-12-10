@@ -492,3 +492,39 @@ moon check --deny-warn --target js → 干净
 - `@string.parse_int` 是 raise 函数，不能在普通 `fn` 里直接 `match`，要 `try { … } catch { … }`。
 - `npm` 默认缓存 `D:\tools\.npm-cache` 在沙箱外，`npm pack` 报 `EPERM`；用 `npm_config_cache` 指到
   `D:\workspace\default-workspace\downloads\npm-cache` 才行。
+## 第六段 · 独立方法复核（2026-12-10）
+
+用户要求「别信自己的结论，换不同方法再验」。这段不算新功能，只做交叉验证，方法互不重叠。
+
+### 用了哪几种方法，各自结论
+
+| 方法 | 做法 | 结果 |
+|---|---|---|
+| 远端真实性 | 拉 GitHub 的 `main` commit 与 tree，跟本地 `HEAD^{tree}` 逐 blob 比 sha | tree 都是 `27e215b295974d76a76f78f00d2cdd1c26c41be4`，92 个 blob sha 全一致 |
+| 干净检出重建 | `git archive HEAD` 导出 92 个文件到空目录（无 `_build`、无未跟踪文件），从零构建 | `moon build` Finished，`moon test --target js` 119/119 |
+| 双后端对拍 | 同一批 20 样本分别用 `cli.js` 与 `cli.wasm` 跑完整批量回归，比 stdout | 两次输出 2462 字符，sha256 都是 `CFA0CC2E…477A3`，逐字节相同 |
+| 独立实现交叉验证 | 用 Python 标准库另写一份规则判定（自己解析 `.pcontract`、自己抠 JSON），跑同样 20 个样本 | 20/20 逐条结论一致（PASS 13 / FAIL 7，且失败规则归属也一致） |
+| 变异测试 | 对干净副本做 5 处语义变异，看测试会不会红 | 全部被杀：minlen 失效挂 5 个、`C004` 改名挂 5 个、通过率分子 +1 挂 2 个、`P009` 改名挂 1 个、maxlen 失效挂 1 个；还原后 119/119 |
+| 黑盒契约测试 | 只通过 `cli.js` + 环境变量驱动，不 import 库，断言错误码/退出码/修复块 | 63 条断言全过（首轮 4 条失败是我夹具写错：`summary` 只有 1 字符却期望只报 R2，库报 C006 是对的） |
+| 随机化不变式 | 随机破坏样本 200 例，检查退出码集合、`exit 0 ⟺ 无 error`、修复块可解析 | I1/I2/I3 各 0 违反。I3 首版写强了（修复是尽力而为，允许留问题），改判据后 0 |
+| 文档一致性 | 报告里列的失败样本 vs 实跑；dist 是否引用宿主 API；`serve.mjs` 目录穿越；`npm pack` 体积 | 7 个失败样本全对上；dist 里 `require(` 0 次、`ArrayBuffer` 里的 "Buffer" 不算 Node Buffer；四种穿越写法全 403；包 74,840 B / 32 文件 |
+
+### 这轮真改了一处代码
+
+`web/app.mjs` 原来把产物路径写死成 `_build/js/debug/…/cli.js`，只跑了 `--release` 或只用仓库自带
+`dist/cli.js` 的人打开页面会看到「找不到编译产物」。改成按 `dist/cli.js` → `release` → `debug`
+顺序找第一个能取的，并把打开页面时的探测也换成同一套候选。
+
+验证方式：从 `git archive` 出来的干净目录（没有 `_build`、只有 `dist`）起 `tools/serve.mjs`，
+用 Edge 无头截 `?case=messy&run=1` —— 报告正常渲染，`FAIL 4/8`，退出码 1。截图见了才算数。
+
+### 没做的
+
+- Linux/macOS 本地跑不了，跨平台只有 GitHub Actions 那两行绿（ubuntu + windows）能作证。
+- `npx github:` 仍未验证（`github.com:443` 在这台机器上不稳）。
+
+### 教训
+
+- 先入为主地把「不变式」写得比设计还强，会把自己的实现判成错（I3 那 34 条「违反」全是这个）。
+  复核时先确认「期望」本身对不对，再怀疑代码。
+- 黑盒脚本首轮 4 条失败同样是夹具问题：断言「只报一条错误」却给了会触发两条错误的输入。

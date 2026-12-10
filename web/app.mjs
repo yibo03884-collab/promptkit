@@ -1,7 +1,15 @@
 // web/app.mjs —— 页面这边只做三件事：抓输入、喂给编译出来的 cli.js、把输出贴回 DOM。
 // 判定逻辑一行都没写在这里，全在 MoonBit 库里。
 
-const CLI_URL = "../_build/js/debug/build/cmd/cli/cli.js";
+// 产物可能在三个位置：仓库自带的 dist（release）、release 构建、debug 构建。
+// 按顺序找第一个能取到的 —— 只跑了 `moon build --target js --release` 的人不该看到 404。
+const CLI_URLS = [
+  "../dist/cli.js",
+  "../_build/js/release/build/cmd/cli/cli.js",
+  "../_build/js/debug/build/cmd/cli/cli.js",
+];
+
+let cliUrl = null;
 
 const $contract = document.getElementById("contract");
 const $output = document.getElementById("output");
@@ -60,12 +68,30 @@ let cliSource = null;
 
 async function loadCliSource() {
   if (cliSource) return cliSource;
-  const res = await fetch(CLI_URL);
-  if (!res.ok) {
-    throw new Error("找不到编译产物：先跑 `moon build --target js`，再用 tools/serve.mjs 打开这个页面。");
+  for (const url of CLI_URLS) {
+    const res = await fetch(url);
+    if (res.ok) {
+      cliSource = await res.text();
+      cliUrl = url;
+      return cliSource;
+    }
   }
-  cliSource = await res.text();
-  return cliSource;
+  throw new Error(
+    "找不到编译产物：先跑 `moon build --target js`（或 `moon build --target js --release`），再用 tools/serve.mjs 打开这个页面。",
+  );
+}
+
+// 页面打开时探一次：三个候选路径里任意一个取得到就不提示。
+async function preflight() {
+  for (const url of CLI_URLS) {
+    try {
+      const res = await fetch(url, { method: "HEAD" });
+      if (res.ok) return true;
+    } catch {
+      // 单个候选失败不算错，继续试下一个
+    }
+  }
+  return false;
 }
 
 async function runOnce(contract, output) {
@@ -196,14 +222,11 @@ if (kase === "repair") {
   $output.value = REPAIRABLE_OUTPUT;
 }
 
-fetch(CLI_URL, { method: "HEAD" })
-  .then((r) => {
-    $hint.textContent = r.ok
+preflight()
+  .then((found) => {
+    $hint.textContent = found
       ? ""
       : "找不到编译产物：先跑 `moon build --target js`，再用 tools/serve.mjs 打开这个页面。";
-  })
-  .catch(() => {
-    $hint.textContent = "找不到编译产物：先跑 `moon build --target js`，再用 tools/serve.mjs 打开这个页面。";
   })
   .finally(async () => {
     if (params.get("run") === "1") {
