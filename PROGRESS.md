@@ -555,4 +555,11 @@ moon check --deny-warn --target js → 干净
 
 - `node tools/promptkit.mjs --suite ...` 仍 13/20；`node --check dist/cli.js` 通过
 - `npm pack` 36 文件，tar 内含 `package/NOTICE`、`package/LICENSE`、`package/third_party/moonbit-core/{NOTICE,LICENSE,README.md}`、`package/dist/cli.js`
-- 待补：moon test、CI、远端 tree 核对（提交后填）
+- `moon check --deny-warn --target js` Finished 0 error；`moon test --target js` 119/119
+- 远端 main `a0fa2bd`（本地 `8fce50c`），tree `e2e63f9…` 与本地一致；GitHub Actions `a0fa2bd` 双平台 success
+- 下一步（要用户做）：在赛事群公布的截止时间前到飞书报名表点「修改」→ 重新提交；可回复那封初审邮件说明已补 NOTICE
+
+### 教训
+
+- `dist/cli.js` 不是「我的代码的编译产物」，而是「整个 MoonBit 标准库 + 我的代码」的编译产物；
+  只要分发编译产物，上游 NOTICE 就必须跟着走（Apache-2.0 §4(d)），哪怕自己仓库是 Apache-2.0。
