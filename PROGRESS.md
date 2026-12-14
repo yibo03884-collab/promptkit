@@ -528,3 +528,31 @@ moon check --deny-warn --target js → 干净
 - 先入为主地把「不变式」写得比设计还强，会把自己的实现判成错（I3 那 34 条「违反」全是这个）。
   复核时先确认「期望」本身对不对，再怀疑代码。
 - 黑盒脚本首轮 4 条失败同样是夹具问题：断言「只报一条错误」却给了会触发两条错误的输入。
+## 第七段 · 初审驳回与合规修复（2026-12-14）
+
+**驳回理由（原文）**：分发的 `dist/cli.js` 未附所含 MoonBit 标准库的适用 NOTICE 声明。
+`package.json` 明确把该产物纳入发布，产物内含 `core/internal/strconv` 的 Eisel-Lemire 数值转换实现；
+提交中没有上游归属声明，未满足 Apache-2.0 第 4(d) 条。
+（邮件还写明：可在赛事群公布的报名截止时间前修改报名表并提交最新信息，会重新审核。）
+
+### 根因
+
+`dist/cli.js` 是 `moon build --target js --release` 的**完整**输出，把标准库 `moonbitlang/core`
+（Apache-2.0，`1.0.0-rc2+ca74ebe6d`，随 `moon 0.1.20261207`）也编了进去；
+标准库里 `internal/strconv/strconv_eisel_lemire*.mbt` 等文件移植自 Go / musl / fdlibm / FreeBSD / V8，
+它们的归属声明只在上游 `NOTICE` 里。此前仓库只有自己的 `LICENSE`，没有把上游 NOTICE 带进分发物。
+
+### 改了什么
+
+- 新增 `NOTICE`（根）：本项目声明 + 上游 `moonbitlang/core` NOTICE 全文（逐字，182 行）
+- 新增 `third_party/moonbit-core/NOTICE`、`LICENSE`（上游逐字副本）、`README.md`（版本/来源/移植清单/复核方法）
+- `package.json` `files` 增加 `NOTICE`、`third_party/moonbit-core/`
+- `tools/sync-dist.mjs`：给 `dist/cli.js` 前置一段 banner 注释（指向上述 NOTICE），`--check` 比对含 banner 的产物
+- `LICENSE` 附录占位符 `[yyyy] [name of copyright owner]` 填成 `Copyright 2026 promptkit contributors`
+- `README.md` License 段、`SUBMISSION.md` 验收表补充说明；npm 包体积由 74 kB/32 文件变为约 80 kB/36 文件
+
+### 验证
+
+- `node tools/promptkit.mjs --suite ...` 仍 13/20；`node --check dist/cli.js` 通过
+- `npm pack` 36 文件，tar 内含 `package/NOTICE`、`package/LICENSE`、`package/third_party/moonbit-core/{NOTICE,LICENSE,README.md}`、`package/dist/cli.js`
+- 待补：moon test、CI、远端 tree 核对（提交后填）

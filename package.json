@@ -8,6 +8,8 @@
     "promptkit": "tools/promptkit.mjs"
   },
   "files": [
+    "NOTICE",
+    "third_party/moonbit-core/",
     "tools/promptkit.mjs",
     "tools/serve.mjs",
     "dist/cli.js",

@@ -156,7 +156,7 @@ node tools/promptkit.mjs --suite examples/regression examples/contract/review.pc
 仓库里躺着一份 release 构建产物 `dist/cli.js`（**同一份 MoonBit 代码编出来的**，只是省掉装编译器）：
 
 ```bash
-npm pack                                        # 打出 promptkit-cli-0.1.0.tgz（约 74 kB）
+npm pack                                        # 打出 promptkit-cli-0.1.0.tgz（约 80 kB，36 个文件，含 NOTICE 与 third_party/）
 tar -xzf promptkit-cli-0.1.0.tgz -C /tmp/pk      # 解压即用，不需要 moon
 node /tmp/pk/package/tools/promptkit.mjs --demo
 ```
@@ -315,7 +315,18 @@ moon info                 # 刷新各包 pkg.generated.mbti
 
 ## License
 
-Apache-2.0
+Apache-2.0（`LICENSE`）。
+
+`dist/cli.js` 是 `moon build --target js --release` 的完整输出，里面编进了 MoonBit 标准库
+`moonbitlang/core`（Apache-2.0）的代码，其中包括源自 Go 的 `internal/strconv` Eisel-Lemire 数值转换，
+以及 musl / fdlibm / FreeBSD / V8 的若干算法。按 Apache-2.0 第 4(d) 条随附的上游归属声明见：
+
+- 仓库根 [`NOTICE`](NOTICE)：本项目声明 + 上游 `moonbitlang/core` NOTICE 全文（逐字）
+- [`third_party/moonbit-core/NOTICE`](third_party/moonbit-core/NOTICE) 与 [`LICENSE`](third_party/moonbit-core/LICENSE)：上游逐字副本
+- [`third_party/moonbit-core/README.md`](third_party/moonbit-core/README.md)：上游版本、来源与复核方法
+
+`NOTICE` 与 `third_party/moonbit-core/` 都在 `package.json` 的 `files` 里，随 npm 包一起分发；
+`dist/cli.js` 文件头也有一段指向它们的 banner。
 
 ## 正则子集（R6）
 

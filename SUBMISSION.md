@@ -57,7 +57,8 @@ promptkit —— 提示词契约与回归测试库
 | 测试 | 每条规则至少 1 正 1 反，贴测试数（当前 119 个） |
 | 真实可用 | 20 条真实形态样本跑出 **13/20 = 65%** 通过率，逐条列出破的规则与最小复现：[docs/regression-report.md](docs/regression-report.md) |
 | 体积与速度 | 同规则同样本下 JS vs WASM 的实测对比（编译 45/53 µs、批量回归 1.86/2.47 ms、产物 120/340 KB）：[docs/bench.md](docs/bench.md) |
-| 不装工具链也能验 | `npm pack` 出来的包自带构建产物 `dist/cli.js`，解压即跑（约 74 kB） |
+| 不装工具链也能验 | `npm pack` 出来的包自带构建产物 `dist/cli.js`，解压即跑（约 80 kB，含 `NOTICE` 与 `third_party/moonbit-core/` 上游归属声明） |
+| 开源合规 | `dist/cli.js` 内编入的 MoonBit 标准库（含 Go 源的 Eisel-Lemire strconv）归属声明：根 `NOTICE` + `third_party/moonbit-core/{NOTICE,LICENSE}`，均进 npm 包，`dist/cli.js` 文件头有 banner |
 | 实际作用 | WASM demo 现场演示：改一个词，回归标红，指出哪条断言破了 |
 | 持续集成 | GitHub Actions 在 Linux + Windows 上跑 `moon check --deny-warn`、格式检查、`moon test --target all` |
 
