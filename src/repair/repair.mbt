@@ -167,18 +167,99 @@ fn replace_range(
 }
 
 ///|
+/// Refuse a proposed edit if it introduces any error not already present.
+/// Compare diagnostics as multisets so two equal errors count twice.
+fn safe_edit(
+  contract : @contract.Contract,
+  source : String,
+  candidate : String,
+) -> Bool {
+  let after = @check.check(contract, candidate)
+  if after.ok {
+    return true
+  }
+  let available : Map[String, Int32] = Map([])
+  for d in @check.check(contract, source).diags {
+    if d.severity is Error {
+      let key = d.code + "|" + d.msg
+      available[key] = available.get(key).unwrap_or(0) + 1
+    }
+  }
+  for d in after.diags {
+    if d.severity is Error {
+      let key = d.code + "|" + d.msg
+      let count = available.get(key).unwrap_or(0)
+      if count == 0 {
+        return false
+      }
+      available[key] = count - 1
+    }
+  }
+  true
+}
+
+///|
+/// Converting long numeric identifiers to IEEE-754 can discard information.
+fn safe_number(s : String) -> Bool {
+  if !@check.is_json_number(s) {
+    return false
+  }
+  let doc = match @check.parse_json_document(s) {
+    Ok(d) => d
+    Err(_) => return false
+  }
+  if doc.node.value is VNum(n, _) {
+    if n > 9007199254740991.0 || n < -9007199254740991.0 {
+      return false
+    }
+    let mut nonzero = false
+    for ch in s {
+      if ch == 'E' || ch == 'e' {
+        break
+      }
+      if ch >= '1' && ch <= '9' {
+        nonzero = true
+      }
+    }
+    return n != 0.0 || !nonzero
+  }
+  false
+}
+
+///|
 /// 自动修复入口。修完的输出自己再跑一遍 check 就知道还剩什么问题。
 pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
   let applied : Array[String] = []
   let before = @check.check(contract, output)
   for d in before.diags {
-    if d.code == "C013" {
+    if d.code == "C013" || d.code == "C014" || d.code == "C011" {
       return { output, applied, leftover: before.diags, }
     }
   }
   let mut text = output
 
-  // 1. 剥壳 / 提取片段
+  // 1. 统一引号（只在原样解析不通时尝试）
+  match @check.parse_json_document(text) {
+    Ok(_) => ()
+    Err(_) => {
+      let fixed = normalize_quotes(text)
+      match @check.parse_json_document(fixed) {
+        Ok(_) => {
+          let normalized = @check.check(contract, fixed)
+          for d in normalized.diags {
+            if d.code == "C013" || d.code == "C014" {
+              return { output, applied, leftover: before.diags, }
+            }
+          }
+          text = fixed
+          applied.push("把单引号/中文引号统一成 JSON 双引号")
+        }
+        Err(_) => ()
+      }
+    }
+  }
+
+  // 2. 剥壳 / 提取片段
   match @check.parse_json_document(text) {
     Ok(doc) =>
       match doc.wrap {
@@ -191,7 +272,9 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
           if suffix.contains("{") || suffix.contains("[") {
             return { output, applied, leftover: before.diags, }
           }
-          if inner != text && inner.length() > 0 {
+          if inner != text &&
+            inner.length() > 0 &&
+            safe_edit(contract, text, inner) {
             text = inner
             applied.push(
               "剥掉代码围栏/前后说明文字，只留 JSON 片段",
@@ -201,21 +284,6 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
         None => ()
       }
     Err(_) => ()
-  }
-
-  // 2. 统一引号（只在原样解析不通时尝试）
-  match @check.parse_json_document(text) {
-    Ok(_) => ()
-    Err(_) => {
-      let fixed = normalize_quotes(text)
-      match @check.parse_json_document(fixed) {
-        Ok(_) => {
-          text = fixed
-          applied.push("把单引号/中文引号统一成 JSON 双引号")
-        }
-        Err(_) => ()
-      }
-    }
   }
 
   // 3+4. 数字字符串转数字、补默认值：每次改一处，改完重新解析
@@ -243,12 +311,12 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
         Some(m) =>
           match m.value.value {
             VStr(s) =>
-              if @check.is_json_number(s) {
+              if safe_number(s) {
                 let cs = text.to_array()
                 let start = m.value.pos.offset
                 let end = scan_string_end(cs, start)
                 let candidate = replace_range(text, start, end, s)
-                if @check.parse_json_document(candidate) is Err(_) {
+                if !safe_edit(contract, text, candidate) {
                   continue
                 }
                 text = candidate
@@ -287,6 +355,9 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
       }
       let close_pos = end - 1
       let sep = if members.length() > 0 { ", " } else { "" }
+      if field.ty is TNumber && !safe_number(dflt) {
+        continue
+      }
       let literal = render_default(field, dflt)
       match @check.parse_json_document(literal) {
         Ok(v) =>
@@ -297,7 +368,7 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
       }
       let insert = sep + @json.to_json(field.name).stringify() + ": " + literal
       let candidate = replace_range(text, close_pos, close_pos, insert)
-      if @check.parse_json_document(candidate) is Err(_) {
+      if !safe_edit(contract, text, candidate) {
         continue
       }
       text = candidate

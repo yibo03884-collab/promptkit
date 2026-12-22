@@ -138,3 +138,34 @@ test "minimize：漏字段时不会把别的字段一起删光" {
   assert_true(m.text.contains("summary"))
   assert_true(m.text.contains("title"))
 }
+
+///|
+test "compact JSON shrinks without rewriting escaped values" {
+  let raw = "{\"title\":\"😀\\\"ok\",\"summary\":\"短\",\"extra\":[1,{\"key\":\"value\"}]}"
+  let r = @suite.minimize(contract_s(), @contract.Sample::new("id", raw))
+  assert_eq(r.text, "{\"title\":\"😀\\\"ok\",\"summary\":\"短\"}")
+  assert_eq(r.id, "id")
+}
+
+///|
+test "nested pointer failure keeps its index and numeric spelling" {
+  let c = match
+    @contract.compile_contract(
+      "version 1\nfield /rows/1/cost number required min 0",
+    ) {
+    Ok(c) => c
+    Err(_) => abort("contract")
+  }
+  let text = "{\"rows\":[true,{\"other\":false,\"cost\":-1.50e2},null],\"unused\":\"abc\"}"
+  let r = @suite.minimize(c, @contract.Sample::new("id", text))
+  assert_eq(r.text, "{\"rows\":[true,{\"cost\":-1.50e2}]}")
+  assert_eq(@check.check(c, r.text).diags[0].code, "C012")
+}
+
+///|
+test "shrinking a wrapped failure preserves the wrapper warning" {
+  let text = "Result: {\"title\":\"abc\",\"summary\":\"短\",\"extra\":123} done"
+  let r = @suite.minimize(contract_s(), @contract.Sample::new("id", text))
+  assert_eq(r.text, "Result: {\"title\":\"abc\",\"summary\":\"短\"} done")
+  assert_eq(@check.check(contract_s(), r.text).diags.length(), 2)
+}

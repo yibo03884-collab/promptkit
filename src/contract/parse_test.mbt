@@ -240,3 +240,21 @@ fn repeat_str(s : String, n : Int32) -> String {
   }
   buf.to_string()
 }
+
+///|
+test "reject conflicting modifiers and equivalent pointer aliases" {
+  for
+    clause in [
+      "x number required optional", "x string optional enum a enum b", "x string required minlen 4 minlen 1",
+      "x string optional default a default b", "x number required\nfield /x number optional",
+      "a/b string optional\nfield /a~1b string optional",
+    ] {
+    assert_true(
+      @contract.compile_contract("version 1\nfield " + clause) is Err(_),
+    )
+  }
+  assert_true(
+    @contract.compile_contract("version 1 extra\nfield x number optional")
+    is Err(_),
+  )
+}

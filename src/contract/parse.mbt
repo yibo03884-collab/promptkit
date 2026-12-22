@@ -158,6 +158,9 @@ fn parse_version(
     st.err("P003", "version 后面缺少版本号", sm.pos_at(kw_off))
     return
   }
+  if toks.length() > 2 {
+    st.err("P006", "version 只接受一个参数", sm.pos_at(toks[2].1))
+  }
   if st.seen_version {
     st.err("P002", "version 重复声明", sm.pos_at(kw_off))
     return
@@ -197,10 +200,15 @@ fn parse_field(
       return
     }
   }
-  if st.field_names.contains(name) {
+  let canonical = if name.has_prefix("/") {
+    name
+  } else {
+    "/" + name.replace_all(old="~", new="~0").replace_all(old="/", new="~1")
+  }
+  if st.field_names.contains(canonical) {
     st.err("P009", "字段 \"" + name + "\" 重复声明", sm.pos_at(name_off))
   }
-  st.field_names.push(name)
+  st.field_names.push(canonical)
   let mut required = false
   let mut has_marker = false
   if name == "*" {
@@ -224,9 +232,19 @@ fn parse_field(
   let mut pattern : String? = None
   let mut default_val : String? = None
   let mut banned : Array[String]? = None
+  let modifiers : Map[String, Bool] = Map([])
   let mut idx = 3
   while idx < toks.length() {
     let (tok, tok_off) = toks[idx]
+    let modifier = if tok == "optional" || tok == "required" {
+      "presence"
+    } else {
+      tok
+    }
+    if modifiers.contains(modifier) {
+      st.err("P006", "重复或冲突的修饰符 " + tok, sm.pos_at(tok_off))
+    }
+    modifiers[modifier] = true
     match tok {
       "required" => {
         required = true
@@ -254,14 +272,8 @@ fn parse_field(
             sm.pos_at(tok_off),
           )
         } else if tok == "min" {
-          if minimum is Some(_) {
-            st.err("P007", "重复的 min", sm.pos_at(tok_off))
-          }
           minimum = Some(v)
         } else {
-          if maximum is Some(_) {
-            st.err("P007", "重复的 max", sm.pos_at(tok_off))
-          }
           maximum = Some(v)
         }
         idx += 1

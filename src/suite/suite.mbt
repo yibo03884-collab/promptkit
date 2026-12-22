@@ -84,7 +84,7 @@ fn still_interesting(
       return false
     }
   }
-  let now = code_signature(contract, text)
+  let now = code_signature(r)
   if now.length() != baseline.length() {
     return false
   }
@@ -100,32 +100,13 @@ fn still_interesting(
 
 ///|
 /// 诊断签名：全部诊断码和消息排序，**保留重复**，用来比较两次检查"报的是不是同一批问题"。
-fn code_signature(
-  contract : @contract.Contract,
-  text : String,
-) -> Array[String] {
+fn code_signature(report : @check.Report) -> Array[String] {
   let raw : Array[String] = []
-  for d in @check.check(contract, text).diags {
-    raw.push(d.code + "|" + d.msg)
+  for d in report.diags {
+    raw.push(d.severity.label() + "|" + d.code + "|" + d.msg)
   }
-  // 插入排序：错误码就 C0xx / P0xx 这一小撮，不值得引入别的依赖
-  let out : Array[String] = []
-  for c in raw {
-    let mut k = 0
-    let mut placed = false
-    while k < out.length() {
-      if out[k] > c {
-        out.insert(k, c)
-        placed = true
-        break
-      }
-      k = k + 1
-    }
-    if !placed {
-      out.push(c)
-    }
-  }
-  out
+  raw.sort()
+  raw
 }
 
 ///|
@@ -135,10 +116,17 @@ pub fn minimize(
   contract : @contract.Contract,
   failing : @contract.Sample,
 ) -> @contract.Sample {
-  let baseline = code_signature(contract, failing.text)
-  if !still_interesting(contract, failing.text, baseline) {
+  let initial = @check.check(contract, failing.text)
+  if initial.ok {
     return failing
   }
+  for d in initial.diags {
+    if ["C001", "C010", "C011", "C013", "C014"].contains(d.code) {
+      return failing
+    }
+  }
+  let baseline = code_signature(initial)
+
   let mut cur = split_lines(failing.text)
   let mut changed = true
   while changed {
@@ -154,7 +142,8 @@ pub fn minimize(
       }
     }
   }
-  { id: failing.id, text: join_lines(cur), }
+  let reduced = reduce_structure(contract, join_lines(cur), baseline)
+  { id: failing.id, text: reduced, }
 }
 
 ///|

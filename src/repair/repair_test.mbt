@@ -173,3 +173,67 @@ test "nested numeric repairs are idempotent" {
   assert_eq(fix.output, "{\"x\":[12]}")
   assert_eq(@repair.repair(c, fix.output).applied.length(), 0)
 }
+
+///|
+fn trusted_contract(rule : String) -> @contract.Contract {
+  match @contract.compile_contract("version 1\nfield " + rule) {
+    Ok(c) => c
+    Err(_) => abort("bad test fixture")
+  }
+}
+
+///|
+test "never convert a passing object into a failing one" {
+  for
+    rule in [
+      "x string optional enum live,test default invalid", "x number optional min 0 default -1",
+      "x string optional default abc\nbanned abc", "x string optional default abc\nsnapshot \"{}\"",
+    ] {
+    let c = trusted_contract(rule)
+    assert_true(@check.check(c, "{}").ok)
+    let r = @repair.repair(c, "{}")
+    assert_eq(r.output, "{}")
+    assert_eq(r.applied.length(), 0)
+  }
+}
+
+///|
+test "numeric fixes refuse new errors, overflow, unsafe integers and underflow" {
+  let c = trusted_contract("x number required min 0")
+  for raw in ["-1", "1e500", "9007199254740993", "1e-999"] {
+    let s = "{\"x\":\"" + raw + "\"}"
+    assert_eq(@repair.repair(c, s).output, s)
+  }
+  for raw in ["0", "2.50", "1e3", "9007199254740991"] {
+    let s = "{\"x\":\"" + raw + "\"}"
+    assert_eq(@repair.repair(c, s).output, "{\"x\":" + raw + "}")
+  }
+}
+
+///|
+test "normalization and extraction reach a fixed point together" {
+  let fence = "```"
+  let c = trusted_contract("x number required")
+  let r = @repair.repair(c, fence + "json\n{'x':'1'}\n" + fence)
+  assert_eq(r.output, "{\"x\":1}")
+  assert_eq(@repair.repair(c, r.output).applied.length(), 0)
+}
+
+///|
+test "ambiguous containers are neither accepted nor extracted" {
+  let c = trusted_contract("x number required")
+  let a = "{\"x\":1}"
+  let b = "{\"x\":2}"
+  let fence = "```json\n" + b + "\n```"
+  for
+    s in [
+      a + " or " + b,
+      a + "\n" + fence,
+      fence + " then " + a,
+      fence + "\n" + fence,
+    ] {
+    assert_eq(@check.check(c, s).diags[0].code, "C014")
+    assert_eq(@repair.repair(c, s).output, s)
+  }
+  assert_true(@check.check(c, "Result: {\"x\":1,\"note\":\"[]{}\"} done").ok)
+}

@@ -651,15 +651,34 @@ fn parse_prefix(
   }
   match p.parse_value() {
     Some(v) => {
-      p.skip_ws()
-      if p.peek() is Some(c) && (c == '{' || c == '[') {
-        return Err([
-          @diag.Diag::error_at(
-            "C014",
-            "同一输出包含多个 JSON 值",
-            p.sm.pos_at(p.i),
-          ),
-        ])
+      // A fenced block is not authoritative if another object precedes it.
+      // Only inspect material outside the parsed span. Braces in quoted values
+      // and nested objects are part of the candidate, not separate answers.
+      let end = p.i
+      for i, ch in p.cs {
+        if (i < start || i >= end) && (ch == '{' || ch == '[') {
+          p.i = i
+          p.failed = false
+          p.depth = 0
+          if p.parse_value() is Some(_) && (i >= end || p.i <= start) {
+            return Err([
+              @diag.Diag::error_at(
+                "C014",
+                "同一输出包含多个 JSON 值",
+                p.sm.pos_at(i),
+              ),
+            ])
+          }
+          // Stop after a malformed extra container instead of accepting
+          // a possibly truncated second answer.
+          return Err([
+            @diag.Diag::error_at(
+              "C014",
+              "JSON 之外还有未能确认的结构片段",
+              p.sm.pos_at(i),
+            ),
+          ])
+        }
       }
       Ok(v)
     }
@@ -717,7 +736,7 @@ pub fn parse_json_document(
     Some(start) =>
       match parse_prefix(text, start) {
         Ok(node) => return Ok({ node, wrap: Some(Wrap::Fenced), })
-        Err(_) => ()
+        Err(ds) => if ds[0].code == "C014" { return Err(ds) }
       }
     None => ()
   }
