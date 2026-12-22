@@ -6,7 +6,7 @@
 //   field <name> <type> [required|optional] [minlen N] [maxlen N] [enum a,b,c] [pattern <正则>] [default <值>]
 //   field <name> number ... [min N] [max N]   # 闭区间
 //   banned <文本>        # 顶层：对所有 string 字段生效（落到 "*" 伪字段）
-//   pattern <正则>       # 顶层：对所有 string 字段生效，字段自己写了 pattern 则字段优先
+//   pattern <正则>       # 顶层：对所有 string 字段生效，与字段 pattern 共同生效
 //   snapshot "<逐字快照>"
 //   semantic <名字> [参数...]   # 第一版只登记，恒 Skipped
 

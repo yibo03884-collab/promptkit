@@ -1,4 +1,4 @@
-// Spin up a separate local MoonBit module, importing promptkit only via moon.mod.
+// Spin up a separate local MoonBit module, importing promptkit via a local moon.work workspace.
 import {mkdtempSync,writeFileSync,rmSync,mkdirSync,cpSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";

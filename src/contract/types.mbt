@@ -1,6 +1,6 @@
 // src/contract —— 契约的数据模型与 .pcontract 解析。
 //
-// 这里定义的 struct / enum 与 DESIGN.md §2 逐字对应，不改签名。
+// Field 的数值边界见 DESIGN.md 0.2.0 增补。
 
 ///|
 /// 字段的 JSON 类型约束。
