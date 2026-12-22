@@ -3,6 +3,15 @@ import {checkOrders,ordersText,reconcileOrders,replaceOrderAmount,orderDifferenc
 import {selectedSamples} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
+$("openReview").onclick=()=>{
+  const page=$("reviewPage");
+  if(!page.hasAttribute("srcdoc") && !page.hasAttribute("src")){
+    if(embedded)page.srcdoc=embedded.review.replace("__PROMPTKIT_WASM__",embedded.wasm);
+    else page.src="../docs/review-run.html";
+  }
+  $("reviewDialog").showModal();
+};
+$("closeReview").onclick=()=>$("reviewDialog").close();
 const bytes=embedded ? Uint8Array.from(atob(embedded.wasm),c=>c.charCodeAt(0)) :
   await fetch("../dist/promptkit.wasm").then(r=>{if(!r.ok)throw Error("Wasm 未加载");return r.arrayBuffer()});
 const workerURL=embedded?URL.createObjectURL(new Blob([embedded.worker],{type:"text/javascript"})):new URL("./worker.mjs",import.meta.url);

@@ -1,6 +1,9 @@
 import {readFileSync,writeFileSync} from "node:fs";
+import {renderReview} from "../examples/review-run/render.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+// Insert the shared Wasm only when the user opens the replay.
 const bundle={
+  review:renderReview("__PROMPTKIT_WASM__"),
   wasm:readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)).toString("base64"),
   worker:read("web/engine.mjs").replaceAll("export function ","function ")+"\n"+read("web/worker.mjs").replace(/^import .*\n/,""),
   license:["NOTICE","LICENSE","third_party/moonbit-core/LICENSE"].map(read).join("\n\n")

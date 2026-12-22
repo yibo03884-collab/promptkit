@@ -4,6 +4,10 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## Try a rating correction offline
+
+Download the [standalone replay](docs/review-run.html) with **Download raw file** and open it locally. Click **按原评分复查** to check the original ratings, then **试改为 3.5 分** to change review 09 on a copy. The detailed prompt now passes 10 of 20 checks instead of 9, while three regressions remain. The saved records and original totals stay intact. The same demo opens from **体验评分复查** in the [workbench](dist/promptkit.html).
+
 ## A recorded model run
 
 Two prompts produced 40 local Qwen replies on 20 fictional product reviews. The longer prompt removed the formatting wrappers, yet three previously passing summaries became too short. Review 09 passed both checks despite a changed rating. Download the [offline replay](docs/review-run.html) or inspect [the prompts and unedited response text](examples/review-run/).

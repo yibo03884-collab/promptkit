@@ -94,10 +94,23 @@ button[aria-pressed=true]{background:#e8efff;color:#164acb}
 #pairs th,#pairs td{padding:10px 4px}#pairs td button{padding:6px}
 #pairs .pairScroll table{table-layout:fixed}#pairs .pairScroll th:last-child{width:30%}
 #pairs .pairScroll th:first-child{width:18%}}
+#openReview{color:#154aba;font-weight:600;background:#eff5ff;border-color:#ccdcff}
+#reviewDialog{border:none;border-radius:16px;width:min(1100px,96vw);max-width:100%;height:94vh;height:94dvh;max-height:100%;padding:0;background:#f3f6fa}
+#reviewDialog::backdrop{background:#0a1e3a99}
+#reviewDialog .row{background:white;padding:8px 16px;border-bottom:1px solid #dde4ed}
+#reviewDialog[open]{display:flex;flex-direction:column}
+body:has(#reviewDialog[open]){overflow:hidden}
+#reviewPage{flex:1;min-height:0;width:100%;border:0}
+@media(max-width:810px){#reviewDialog{width:100%;height:100vh;height:100dvh;border-radius:0}#runtime{display:none}}
 </style></head>
 <body><header><div class="wrap"><div class="brand"><span class="mark">{✓}</span>promptkit</div>
 <nav><button id="reconcile" class="active">原单核对</button><button id="orders">订单检查</button><button id="batch">版本对比</button><button id="single">单条检查</button></nav>
+<button id="openReview" aria-haspopup="dialog">体验评分复查</button>
 <span id="runtime" class="badge">本机处理，不上传</span></div></header>
+<dialog id="reviewDialog" aria-label="评分复查演示">
+<div class="row"><strong>评分复查 · 本机演示</strong><button id="closeReview" autofocus>返回工作台</button></div>
+<iframe title="评分复查" sandbox="allow-scripts" id="reviewPage"></iframe>
+</dialog>
 <main class="wrap">
 <section id="pairs">
 <div class="title"><div><h1>AI 有没有抄错金额？</h1>
@@ -175,6 +188,6 @@ button[aria-pressed=true]{background:#e8efff;color:#164acb}
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.6 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.7 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

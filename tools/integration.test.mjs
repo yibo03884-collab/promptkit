@@ -4,6 +4,8 @@ import {spawnSync} from "node:child_process";
 import {mkdtempSync,writeFileSync,readFileSync,mkdirSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {trialRating} from "../examples/review-run/trial.mjs";
+import {renderReview} from "../examples/review-run/render.mjs";
 import {createEngine,compare,summary} from "../web/engine.mjs";
 
 import {checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
@@ -384,4 +386,39 @@ test("reference shrinking supports scalar boundaries and respects preview limits
   }
   assert.throws(()=>engine.evaluate(example,"{}"),/参考答案无效/);
   assert.equal(engine.evaluate(example,ref).diagnostics.length,1);
+});
+
+test("rating trial changes one reply on a copy, retaining the reference and the saved run",()=>{
+  const read=name=>readFileSync("examples/review-run/"+name+".jsonl","utf8");
+  const a=parseJsonl(read("a")), b=parseJsonl(read("b")), refs=parseJsonl(read("ratings"));
+  const original=JSON.stringify([[...a],[...b],[...refs]]);
+  const validator=createEngine(bytes);
+  assert.ok(validator.compile(readFileSync("examples/contract/review.pcontract","utf8")).ok);
+  const saved=compare(validator,a,b,true,refs);
+  const trial=trialRating(validator,a,b,refs,"09",3.5);
+  assert.equal(trial.after.passed,10);
+  assert.deepEqual(trial.regressions,["01","05","18"]);
+  assert.deepEqual(trial.before,saved.before);
+  assert.equal(trial.after.results.find(r=>r.id==="09").ok,true);
+  for(const [i,row] of saved.after.results.entries()){
+    if(row.id!=="09")assert.deepEqual(trial.after.results[i],row);
+  }
+  assert.equal(trialRating(validator,a,b,refs,"09",4).after.passed,9);
+  assert.deepEqual(trialRating(validator,a,b,refs,"09",3),saved);
+  assert.equal(JSON.stringify([[...a],[...b],[...refs]]),original);
+  assert.equal(saved.after.passed,9);
+});
+test("rating trial refuses non-finite values and unrelated number rewrites",()=>{
+  const base=new Map([["09",'{"rating":3,"id":9007199254740993}']]);
+  assert.throws(()=>trialRating(engine,base,base,new Map(),"09",NaN),/数字评分/);
+  assert.throws(()=>trialRating(engine,base,base,new Map(),"09",3.5),/不适合/);
+});
+test("workbench contains the standalone review offline with one shared Wasm payload",()=>{
+  const html=readFileSync("dist/promptkit.html","utf8");
+  const report=readFileSync("docs/review-run.html","utf8");
+  const data=JSON.parse(html.match(/^globalThis\.promptkitBundle=(.+);$/m)[1]);
+  assert.equal(data.review.replace("__PROMPTKIT_WASM__",data.wasm),report);
+  assert.equal(renderReview(data.wasm),report);
+  assert.equal(html.split(data.wasm).length,2);
+  assert.match(html,/sandbox="allow-scripts"/);
 });

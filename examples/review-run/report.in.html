@@ -20,6 +20,10 @@ pre{font:14px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere
 footer{margin-top:16px}#all{display:flex;gap:8px;flex-wrap:wrap}#all button{padding:5px 10px}
 #focus{margin:12px 0;background:#fff9f2;border:1px solid #efcfac;border-radius:14px;padding:14px 18px}
 #focus strong{display:block;font-size:21px}#focus details{margin-top:4px}#focus pre{margin-bottom:0;background:white}
+#trial{border-top:1px solid #efcfac;margin-top:12px;padding-top:12px}
+#trial button{background:#184fc1;color:white;border:0;font-weight:600}
+#trialResult:not(:empty){margin-top:10px;color:#006746;font-weight:600}
+#trialResult.error{color:#ac3427}
 @media(max-width:620px){.tiles{gap:6px}.card{font-size:13px;padding:10px 8px}.card b{font-size:20px}.pair{grid-template-columns:1fr}section,details.outer{padding:14px}header{gap:0}main{margin-top:12px}nav button{flex:auto;padding:8px}button.primary{width:100%}}
 </style></head>
 <body><main>
@@ -28,7 +32,7 @@ footer{margin-top:16px}#all{display:flex;gap:8px;flex-wrap:wrap}#all button{padd
 <div class="line"><p id="scope">现在只检查格式。点按钮，按原评论的评分重新核对 40 条回复。</p>
 <button id="refToggle" class="primary" aria-pressed="false">按原评分复查</button></div>
 <div id="focus" hidden aria-live="polite"></div>
-<p>让同一个模型用两种提示词整理相同的商品评论。打开这页时，promptkit 会重新检查保存的 40 条回复。</p>
+<p class="hint">下方统计来自模型的 40 条原始回复。试改只用副本，不会改变原始记录。</p>
 <div class="tiles">
 <div class="card">简短提示词通过<b id="scoreA">…</b></div>
 <div class="card">详细提示词通过<b id="scoreB">…</b></div>
@@ -106,6 +110,34 @@ function start(){
         put(focus,"div","从 "+Array.from(source.get(id)).length+" 个字符中，提取出 "+Array.from(excerpt).length+" 个字符就能复现评分错误。","hint");
         const snippet=put(focus,"details","");
         put(snippet,"summary","查看评分摘录");put(snippet,"pre",excerpt);
+        if(id==="09" && source===b){
+          const trial=put(focus,"div","","line");
+          trial.id="trial";
+          const controls=put(trial,"div","","line");
+          const label="试改为 "+rating+" 分";
+          const change=put(controls,"button",label);
+          change.id="trialButton";
+          put(controls,"span","仅改副本，重新核对全部回复","hint");
+          const outcome=put(focus,"div","");
+          outcome.id="trialResult";
+          outcome.setAttribute("role","status");
+          change.onclick=()=>{
+            if(outcome.textContent){
+              outcome.replaceChildren();change.textContent=label;return;
+            }
+            try{
+              const test=trialRating(engine,a,b,refs,id,rating);
+              const row=test.after.results.find(row=>row.id===id);
+              outcome.className=row.ok?"":"error";
+              put(outcome,"div","副本 · 第 "+id+" 条"+(row.ok?"通过":"仍未通过")+"，详细提示词通过 "+r.after.passed+" → "+test.after.passed+" 条，新增失败 "+r.regressions.length+" → "+test.regressions.length+" 条。");
+              if(test.regressions.length)put(outcome,"div","还需核对第 "+test.regressions.join("、")+" 条。","hint");
+              change.textContent="撤销试改";
+            }catch{
+              outcome.className="error";outcome.textContent="试改未完成，请重新打开演示。";
+              change.textContent="返回";
+            }
+          };
+        }
         focus.hidden=false;
       }
       put(card,"p",value.summary);
