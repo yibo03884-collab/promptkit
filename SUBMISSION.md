@@ -4,6 +4,8 @@
 
 **项目仓库**　https://github.com/yibo03884-collab/promptkit
 
+**0.2.1 代码与演示**　[开发分支](https://github.com/yibo03884-collab/promptkit/tree/feature/acceptance) · [离线网页](dist/promptkit.html)
+
 **版本与许可**　0.2.1 · Apache-2.0
 
 ## 问题
@@ -17,7 +19,7 @@
 ## 技术与验证
 
 - JSON Pointer 定位嵌套对象和数组。正则使用 Thompson NFA，重复分组通过状态去重处理。缩减过程保留诊断码、消息与重复次数。对 160 条构造的单行 JSON，结构缩减后总字节数从 14,925 降至 4,105，全部保留原诊断。
-- JS、Wasm、Wasm-GC 的调试版和发布版均通过 142 项测试。另有 12 项集成测试和独立 MoonBit 模块接入验证。
+- [Windows 和 Linux](https://github.com/yibo03884-collab/promptkit/actions/runs/51065073613) 上的 JS、Wasm、Wasm-GC、Native 调试版和发布版均通过 142 项测试。另有 12 项集成测试和独立 MoonBit 模块接入验证。
 - 从公开的 Hermes 合成训练集提取 500 条工具调用，另构造 500 条错误变体。对非空函数名及参数对象的结构检查与 JSON.parse 加 Ajv 判定一致。另加围栏的 100 条示例均准确还原。详见 [验证记录](docs/validation.md)。
 
 ## 演示与归属

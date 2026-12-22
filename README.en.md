@@ -4,6 +4,10 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## Open the standalone demo
+
+[Download the single HTML file](dist/promptkit.html) using GitHub’s **Download raw file** button, then open it in a modern browser. The demo includes four paired examples, the WebAssembly engine and attribution notices. No development tools are required.
+
 ## Run
 
 Use Node.js 18 or later from the repository root. No model, network connection, or package installation is needed.
@@ -40,6 +44,7 @@ moon test --target js
 moon build --target js --release
 moon build cmd/browser --target wasm --release
 node tools/sync-dist.mjs --check
+node tools/offline.mjs --check
 node --test tools/integration.test.mjs
 node tools/consumer.mjs
 ```

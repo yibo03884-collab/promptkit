@@ -7,6 +7,9 @@ on:
       - feature/acceptance
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     name: check (${{ matrix.os }})
@@ -54,6 +57,7 @@ jobs:
         run: |
           node --test tools/integration.test.mjs
           node tools/consumer.mjs
+          node tools/offline.mjs --check
 
       - name: Build browser module
         run: moon build cmd/browser --target wasm --release
@@ -66,6 +70,5 @@ jobs:
           node tools/sync-dist.mjs
           node --test tools/integration.test.mjs
 
-      - name: Flag byte differences across toolchain versions
-        continue-on-error: true
+      - name: Verify reproducible distribution
         run: git diff --exit-code -- dist/

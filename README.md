@@ -6,7 +6,11 @@
 
 ![四条示例订单的通过率从 50% 上升到 75%，第四条却出现新的类型错误](docs/compare.png)
 
-## 一分钟体验
+## 双击体验
+
+[打开离线版文件](dist/promptkit.html)，点 GitHub 右上方的 **Download raw file**，下载后双击即可使用。页面内置四组订单示例，不需要安装开发工具。也可以从源码压缩包中直接打开 dist/promptkit.html。
+
+## 在本机启动网页
 
 从仓库根目录运行，只需要 Node.js 18 或更新版本。无需安装包或配置模型密钥。
 
@@ -102,11 +106,12 @@ moon test --target wasm-gc
 moon build --target js --release
 moon build cmd/browser --target wasm --release
 node tools/sync-dist.mjs --check
+node tools/offline.mjs --check
 node --test tools/integration.test.mjs
 node tools/consumer.mjs
 ```
 
-修改代码后先重建两个目标，再运行不带 --check 的同步命令并检查差异。跨工具链版本可能有字节差异。独立接入示例 [consumer.mjs](tools/consumer.mjs) 仅复制源码库及模块清单，创建第二个 MoonBit 模块并实际导入测试。
+修改代码后先重建两个目标，再依次运行 `node tools/sync-dist.mjs` 和 `node tools/offline.mjs dist/promptkit.html` 并检查差异。跨工具链版本可能有字节差异。独立接入示例 [consumer.mjs](tools/consumer.mjs) 仅复制源码库及模块清单，创建第二个 MoonBit 模块并实际导入测试。
 
 ## 许可证
 

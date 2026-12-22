@@ -47,7 +47,13 @@ if (!existsSync(built)) {
   process.exit(2);
 }
 
-const compiled = readFileSync(built);
+// This compiler emits 1e+012 on Windows and 1e+12 on Linux in its
+// powers-of-ten table. Only canonicalize those literals in that declaration.
+// Leave strings, other constants and the rest of the generated JS untouched.
+const compiled = Buffer.from(readFileSync(built, "utf8").replace(
+  /^var _M0FPC28internal7strconv5table = \[[0-9, e+]+\];$/gm,
+  line => line.replace(/\b1e\+0(1[2-9]|2[0-2])\b/g, "1e+$1"),
+));
 const fresh = Buffer.concat([Buffer.from(BANNER, "utf8"), compiled]);
 const wasm = join(root, "_build/wasm/release/build/cmd/browser/browser.wasm");
 if (!existsSync(wasm)) throw Error("Run moon build cmd/browser --target wasm --release");

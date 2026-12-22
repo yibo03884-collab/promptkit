@@ -22,6 +22,7 @@
     "README.md",
     "web/",
     "dist/promptkit.wasm",
+    "dist/promptkit.html",
     "examples/compare/",
     "README.en.md",
     "docs/compare.png",
@@ -32,8 +33,8 @@
     "DESIGN.md"
   ],
   "scripts": {
-    "sync-dist": "node tools/sync-dist.mjs",
-    "check-dist": "node tools/sync-dist.mjs --check",
+    "sync-dist": "node tools/sync-dist.mjs && node tools/offline.mjs dist/promptkit.html",
+    "check-dist": "node tools/sync-dist.mjs --check && node tools/offline.mjs --check",
     "demo": "node tools/promptkit.mjs --demo",
     "suite": "node tools/promptkit.mjs --suite examples/regression examples/contract/review.pcontract",
     "compare": "node tools/promptkit.mjs --compare examples/compare/v1 examples/compare/v2 examples/compare/receipt.pcontract",

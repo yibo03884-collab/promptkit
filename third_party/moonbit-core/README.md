@@ -6,13 +6,13 @@
 | 版本 | `1.0.0-rc2+ca74ebe6d`（随 MoonBit 工具链 `moon 0.1.20261207` 安装，见上游 `moon.mod` 与 `moon version`） |
 | 来源 | <https://github.com/moonbitlang/core> |
 | 许可证 | Apache-2.0（`LICENSE` 为上游许可证逐字副本，`NOTICE` 为上游 NOTICE 逐字副本） |
-| 本仓库改了什么 | 无。只做了编译（MoonBit → JavaScript / WebAssembly），源码未改 |
+| 本仓库改了什么 | 上游源码未改。构建后统一 JS 十次幂常量表中指数的前导零，详见 [验证记录](../../docs/validation.md) |
 
 浏览器和 Node 文件检查使用的 `dist/promptkit.wasm` 同样编入了 MoonBit 标准库。发布时随附根目录和此目录的声明与许可证。
 
 ## 为什么这里要放一份上游声明
 
-`dist/cli.js` 是 `moon build --target js --release` 的**完整输出**，里面既编进了本项目的代码，也编进了它调用的标准库代码。
+`dist/cli.js` 是 `moon build --target js --release` 的发布版本，里面既编进了本项目的代码，也编进了它调用的标准库代码。
 标准库里有若干移植自第三方的实现，它们的归属声明原本只写在标准库源码的 `NOTICE` 里，并不会随 `dist/cli.js` 一起走：
 
 - `core/internal/strconv/strconv_eisel_lemire*.mbt` —— Eisel-Lemire 十进制↔浮点转换，改编自 Go 1.26.2 的 `internal/strconv/atofeisel.go` 与 `pow10tab.go`（BSD-3-Clause，Copyright 2009 The Go Authors）
