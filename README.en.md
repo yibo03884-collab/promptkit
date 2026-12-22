@@ -24,7 +24,16 @@ node tools/promptkit.mjs --suite examples/regression examples/contract/review.pc
 node tools/promptkit.mjs --compare examples/compare/v1 examples/compare/v2 examples/compare/receipt.pcontract --json
 ```
 
-Single and suite modes fail on any error. Comparison fails only for a pass that became a failure. Both directories must contain the same nonempty set of visible filenames. The last two examples intentionally return 1. Add --strict to catch newly introduced errors in samples that already failed. It compares the multiset of error codes and messages, ignoring positions. Use --summary for aggregate counts without names, messages or output text. The browser exports this compact report by default. Invalid input paths, pairing errors and invalid contracts return 2.
+Single and suite modes fail on any error. Comparison fails only for a pass that became a failure. Directory pairs must contain the same nonempty set of visible filenames. The last two examples intentionally return 1. Add --strict to catch newly introduced errors in samples that already failed. It compares the multiset of error codes and messages, ignoring positions. Use --summary for aggregate counts without names, messages or output text. The browser exports this compact report by default. Invalid input paths, pairing errors and invalid contracts return 2.
+
+## One file per version
+
+Pass a UTF-8 .jsonl file in place of either directory in --compare or the directory in --suite. The browser accepts one .jsonl file per version. Try [v1](examples/compare/v1.jsonl) and [v2](examples/compare/v2.jsonl) with the default contract. The second file is reversed to demonstrate pairing by exact ID.
+
+    {"id":"order-01.json","text":"{\"amount\":9}"}
+    {"id":"order-02.json","text":"unfinished reply\n{"}
+
+Each line needs a unique nonblank string id without control characters and a string text containing the raw reply. Empty or malformed replies are evaluated. Blank lines, invalid records, duplicate IDs and unmatched IDs stop the run. In a mixed comparison, IDs must match filenames including extensions.
 
 ## Contracts
 

@@ -6,6 +6,8 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createEngine,compare,summary} from "../web/engine.mjs";
 
+import {parseJsonl,selectedSamples} from "../web/samples.mjs";
+
 const bytes=readFileSync("dist/promptkit.wasm");
 const engine=createEngine(bytes);
 function cli(status,...args) {
@@ -137,4 +139,51 @@ test("safe suggestions never break an accepted record and converge on replay",()
     assert.equal(r.repair.output.includes("invalid"),false);
     assert.equal(engine.evaluate(r.repair.output).repair.output,r.repair.output);
   }
+});
+
+test("reordered JSONL, directories and mixed input give the same comparison",()=>{
+  const a="examples/compare/v1", b="examples/compare/v2", contract="examples/compare/receipt.pcontract";
+  const expected=cli(1,"--compare",a,b,contract);
+  assert.deepEqual(cli(1,"--compare",a+".jsonl",b+".jsonl",contract),expected);
+  assert.deepEqual(cli(1,"--compare",a,b+".jsonl",contract),expected);
+  assert.deepEqual(cli(1,"--suite",a+".jsonl",contract),cli(1,"--suite",a,contract));
+});
+test("JSONL keeps raw replies including empty, multiline and malformed outputs",()=>{
+  const entries=[["__proto__",""],["编号🙂","坏\n{json"],["x.jsonl",'{"a":1,"a":2}']];
+  const source="\ufeff"+entries.map(([id,text])=>JSON.stringify({id,text})).join("\r\n")+"\r\n";
+  assert.deepEqual([...selectedSamples(new Map([["one.JSONL",source]]))],entries);
+  assert.throws(()=>selectedSamples(new Map([["one.jsonl",source],["one.txt",""]])),/单独/);
+  assert.deepEqual([...selectedSamples(new Map([["one.txt",source]]))],[["one.txt",source]]);
+  assert.ok(engine.compile("version 1\nfield a number required").ok);
+  assert.deepEqual(compare(engine,parseJsonl(source),parseJsonl(source)).unchangedFailures,entries.map(x=>x[0]));
+});
+test("invalid JSONL fails before evaluation and summary does not disclose contents",()=>{
+  assert.throws(()=>parseJsonl("\ufeff"),/为空/);
+  const row='{"id":"private-42","text":"secret"}';
+  for(const bad of ["",row,"null","{","[]",'{"id":3,"text":"ok"}','{"id":" ","text":"ok"}',
+    '{"id":"x\\n","text":"ok"}','{"id":"x","text":{}}','{"id":"x"}']){
+    assert.throws(()=>parseJsonl(row+"\n"+bad+"\n"),/第 2 行/);
+  }
+  const dir=mkdtempSync(join(tmpdir(),"pk-jsonl-"));
+  try{
+    const path=join(dir,"private-42.jsonl"),rule="examples/compare/receipt.pcontract";
+    writeFileSync(path,row);
+    assert.equal(cli(1,"--summary","--suite",path,rule).total,1);
+    assert.ok(!JSON.stringify(cli(2,"--summary","--compare",path,"examples/compare/v1.jsonl",rule)).includes("private-42"));
+    writeFileSync(path,row+"\n"+row);
+    assert.match(cli(2,"--suite",path,rule).message,/第 2 行.*重复/);
+    assert.deepEqual(cli(2,"--summary","--suite",path,rule),{ok:false,mode:"error",message:"输入或运行错误"});
+  }finally{rmSync(dir,{recursive:true,force:true})}
+});
+test("1000 JSONL pairs retain regressions and new errors in already failing rows",()=>{
+  assert.ok(engine.compile("version 1\nfield a number required\nfield b string required").ok);
+  const batch=next=>Array.from({length:1000},(_,i)=>{
+    const item=[{a:1,b:"ok"}, {b:"ok"}, {}, {a:1,b:"ok"}][i%4];
+    if(next && i%4<3)delete item.b;
+    if(next && i%4===2)Object.assign(item,{a:1,b:"ok"});
+    return JSON.stringify({id:String(i),text:JSON.stringify(item)});
+  });
+  const report=summary(compare(engine,parseJsonl(batch(false).join("\n")),parseJsonl(batch(true).reverse().join("\n")),true));
+  assert.deepEqual([report.before.passed,report.after.passed,report.regressions,report.improvements,
+    report.persistent,report.changedFailures,report.ok],[500,500,250,250,250,250,false]);
 });

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-import {readFileSync, readdirSync} from "node:fs";
+import {readFileSync, readdirSync, statSync} from "node:fs";
 import {join} from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {parseJsonl} from "../web/samples.mjs";
 import {createEngine, suite, compare, summary} from "../web/engine.mjs";
 
 const args = process.argv.slice(2);
@@ -12,12 +13,18 @@ const json = args.includes("--json") || brief;
 const argv = args.filter(a=>!["--json","--summary","--strict"].includes(a));
 const help = [
   "promptkit [--json | --summary] <contract> <output>",
-  "promptkit [--json | --summary] --suite <directory> <contract>",
+  "promptkit [--json | --summary] --suite <directory|file.jsonl> <contract>",
   "promptkit [--json | --summary] --compare [--strict] <before> <after> <contract>",
+  "  before/after: directory or .jsonl file with string fields id and text",
   "promptkit --demo",
 ].join("\n");
 const file = path=>readFileSync(path,"utf8");
-function directory(dir) {
+function batchInput(dir) {
+  const stat=statSync(dir);
+  if(!stat.isDirectory()){
+    if(stat.isFile() && /\.jsonl$/i.test(dir))return parseJsonl(file(dir));
+    throw Error("批量输入需要目录或 .jsonl 文件");
+  }
   const ids = readdirSync(dir,{withFileTypes:true})
     .filter(e=>e.isFile() && !e.name.startsWith(".")).map(e=>e.name).sort();
   return new Map(ids.map(id=>[id,file(join(dir,id))]));
@@ -54,7 +61,7 @@ function main(){
   }
   let data;
   if (mode==="compare") {
-    data=compare(engine,directory(argv[1]),directory(argv[2]),strict);
+    data=compare(engine,batchInput(argv[1]),batchInput(argv[2]),strict);
     if (!json) {
       console.log("通过 "+data.before.passed+"/"+data.before.total+" → "+data.after.passed+"/"+data.after.total);
       console.log("改善 "+data.improvements.length+" · 新增失败 "+data.regressions.length+" · 持续失败 "+data.unchangedFailures.length);
@@ -64,7 +71,7 @@ function main(){
       for(const entry of data.newErrors) console.log(entry.id+" · 新错误\n"+diagnostics(entry.diagnostics));
     }
   } else if (mode==="suite") {
-    const s=suite(engine,directory(argv[1]));
+    const s=suite(engine,batchInput(argv[1]));
     data={ok:s.passed===s.total,...s};
     if (!json) {
       for (const r of s.results) {

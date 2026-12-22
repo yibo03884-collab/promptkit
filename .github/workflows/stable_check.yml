@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/acceptance
+      - feature/jsonl
   pull_request:
 
 permissions:

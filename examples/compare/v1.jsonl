@@ -1,0 +1,4 @@
+{"id":"order-01.json","text":"{\n  \"order\": {\n    \"id\": \"A01\",\n    \"total\": 89\n  },\n  \"status\": \"paid\"\n}\n"}
+{"id":"order-02.json","text":"{\n  \"order\": {\n    \"id\": \"A02\",\n    \"total\": \"36\"\n  },\n  \"status\": \"paid\"\n}\n"}
+{"id":"order-03.json","text":"{\n  \"order\": {\n    \"id\": \"A03\",\n    \"total\": -20\n  },\n  \"status\": \"paid\"\n}\n"}
+{"id":"order-04.json","text":"{\n  \"order\": {\n    \"id\": \"A04\",\n    \"total\": 5\n  },\n  \"status\": \"paid\"\n}\n"}

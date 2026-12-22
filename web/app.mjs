@@ -1,3 +1,4 @@
+import {selectedSamples} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
 const bytes=embedded ? Uint8Array.from(atob(embedded.wasm),c=>c.charCodeAt(0)) :
@@ -20,7 +21,7 @@ function mode(value){
   $("one").hidden=batch;$("comparison").hidden=!batch;
   $("batch").classList.toggle("active",batch);$("single").classList.toggle("active",!batch);
   $("heading").textContent=batch?"输出质量对比":"单条输出检查";
-  $("subtitle").textContent=batch?"逐个比较同名样本，找出新版引入的错误。":"编辑契约和输出，检查错误位置并预览修复建议。";
+  $("subtitle").textContent=batch?"按文件名或 ID 配对，找出新版引入的错误。":"编辑契约和输出，检查错误位置并预览修复建议。";
   $("run").textContent=batch?"运行对比":"开始检查";
 }
 function add(parent,tag,txt,cls=""){
@@ -119,7 +120,7 @@ async function files(id) {
   const list=[...$(id).files];
   const map=new Map(await Promise.all(list.map(async f=>[f.name,await f.text()])));
   if(list.length!==map.size)throw Error("同一版本不能出现重复文件名");
-  return map;
+  return selectedSamples(map);
 }
 async function run(){
   clear();const token=revision;
@@ -127,7 +128,8 @@ async function run(){
   const data={bytes,batch,strict:$("strict").checked,rule:$(batch?"batchrule":"contract").value,text:$("output").value};
   try{
     if(batch) {
-      const [a,b]=await Promise.all([files("before"),files("after")]);
+      const load=(id,label)=>files(id).catch(e=>{throw Error(label+" · "+e.message)});
+      const [a,b]=await Promise.all([load("before","原版本"),load("after","新版本")]);
       if(token!==revision)return;
       const demo=!a.size&&!b.size;
       data.before=lastBefore=demo?samples([89,"36",-20,5]):a;

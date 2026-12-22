@@ -1,6 +1,6 @@
 # promptkit
 
-**新版的输出通过率提高了，哪些原本正确的样本却出错了？** promptkit 在本机检查两组已经生成的模型输出，逐个对比同名文件，定位新错误并给出可复查的修复建议。
+**新版的输出通过率提高了，哪些原本正确的样本却出错了？** promptkit 在本机检查两组已经生成的模型输出，按文件名或样本 ID 逐一对比，定位新错误并给出可复查的修复建议。
 
 [English](README.en.md) · [验证数据](docs/validation.md) · [项目说明](SUBMISSION.md) · [设计](DESIGN.md)
 
@@ -41,9 +41,22 @@ node tools/promptkit.mjs --compare examples/compare/v1 examples/compare/v2 examp
 | --suite | 所有样本通过 | 至少一条失败。示例故意保留 7 个失败 |
 | --compare | 没有从通过变成失败的样本 | 有新增失败。示例故意引入 04 的错误 |
 
-退出 2 表示用法、文件读取、契约或样本配对有问题。目录只取非隐藏的普通文件，不递归。两组必须非空且文件名完全一致。对比依据是通过状态变化，两个版本都失败的样本归入持续失败，即使错误类型不同。需要阻止任何失败时用 --suite。
+退出 2 表示用法、文件读取、契约或样本配对有问题。目录只取非隐藏的普通文件，不递归。两组必须非空，文件名或样本 ID 集合必须一致。对比依据是通过状态变化，两个版本都失败的样本归入持续失败，即使错误类型不同。需要阻止任何失败时用 --suite。
 
 三种文件模式均支持 --json。报告包含位置、诊断、建议修复及复查结果。比较报告还含 before、after、regressions、improvements、unchangedFailures 和通过率差值 delta。**完整报告可能含输入内容。** 网页默认导出「仅统计」，CLI 使用 --summary 输出同类汇总，只保留数量、错误码分布、通过状态等信息，不含文件名、诊断消息或样本原文。修复和缩减后的文本也可能保留敏感信息，不能用于匿名化。
+
+### 每个版本只用一个文件
+
+批量检查和版本对比都支持 UTF-8 的 .jsonl 文件。网页中展开「样本、契约与严格模式」，原版本选 [v1.jsonl](examples/compare/v1.jsonl)，新版本选 [v2.jsonl](examples/compare/v2.jsonl)，点击「运行对比」。新版特意倒序排列，仍能找到第 04 号订单。
+
+    node tools/promptkit.mjs --compare examples/compare/v1.jsonl examples/compare/v2.jsonl examples/compare/receipt.pcontract --summary
+
+每行写一个 JSON 对象，id 是不含控制字符的非空字符串，text 是模型原始输出字符串。把原始文本放在 text 里，空回复、换行和损坏的 JSON 都能原样接受检查。
+
+    {"id":"04","text":"{\"order\":{\"id\":\"A04\",\"total\":5},\"status\":\"paid\"}"}
+    {"id":"05","text":"回复被截断了\n{"}
+
+按 id 精确匹配，忽略行序。空行、重复编号、缺失配对或格式错误会中止检查。可将一个目录与一个 JSONL 文件对比，此时 id 必须包含对应文件的扩展名。只检查一批数据时，用 --suite 传入 JSONL 路径和契约路径。
 
 ### 发现持续失败样本里的新问题
 

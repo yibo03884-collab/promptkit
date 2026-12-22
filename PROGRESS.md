@@ -4,7 +4,7 @@
 
 ## 当前状态 · 2026-12-22
 
-0.2.1 已完成本地验证。详见末尾第十段、[验证记录](docs/validation.md) 和 [使用说明](README.md)。早期章节中的部署、测试数和报名状态仅供追溯。
+0.2.2 已完成本机批量输入验证。详见末尾第十一段、[验证记录](docs/validation.md) 和 [使用说明](README.md)。早期章节中的部署、测试数和报名状态仅供追溯。
 
 ## 早期开发记录
 
@@ -585,3 +585,9 @@ moon check --deny-warn --target js → 干净
 已将 0.2.1 上传至 feature/acceptance 并保留 main。首次 CI 在 [Windows 与 Linux](https://github.com/yibo03884-collab/promptkit/actions/runs/51065073613) 跑通四种目标的全部调试与发布测试，包括本机缺少编译器的 Native。复查发现 Linux 的 JS 常量表有 11 字节格式差异，现已固定指数格式，并将构建差异改为强制检查。
 
 仓库和 npm 打包清单内都包含可双击的 dist/promptkit.html。更新页面或引擎后运行 npm run sync-dist，再运行 npm run check-dist。后续仍需实际用户试用和赛事方反馈。
+
+## 第十一段 · 0.2.2 批量输入
+
+命令行、网页与离线版现在都可以按 JSONL 的 id 配对。两组示例中第二组顺序相反，目录和 JSONL 的完整对比报告一致。新增 1,000 组人工样本，验证通过率相同时仍能发现新增失败。详见[验证记录](docs/validation.md)。
+
+本机 JS、Wasm、Wasm-GC 调试版和发布版各通过 142 项测试，16 项 Node 集成测试、独立模块接入及发布文件一致性检查通过。离线网页用模拟 DOM 和内嵌的真实 WebAssembly 复查了导入、筛选、查看原文和重复编号报错。Edge 启动权限审核超时，尚未在真实浏览器复查这个版本。原 0.2.1 的双平台 CI 结果不计入本版。下一步核实本版远端检查，继续收集使用反馈。

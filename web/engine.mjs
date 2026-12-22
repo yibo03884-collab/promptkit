@@ -20,7 +20,6 @@ export function suite(engine, samples) {
   return {total, passed, passRate:passed/total, results};
 }
 
-// Pair by exact filename. Disappearing failures cannot silently improve the score.
 function additions(prior,current) {
   const counts=new Map();
   const key=d=>JSON.stringify([d.code,d.message]);
@@ -36,7 +35,7 @@ function additions(prior,current) {
 export function compare(engine, base, next, strict=false) {
   const missing = [...base.keys()].filter(id=>!next.has(id));
   const added = [...next.keys()].filter(id=>!base.has(id));
-  if (missing.length || added.length) throw Error("两组文件必须同名。缺少 " + JSON.stringify(missing) + "，新增 " + JSON.stringify(added));
+  if (missing.length || added.length) throw Error("两组样本的文件名或 ID 必须一致。缺少 " + JSON.stringify(missing) + "，新增 " + JSON.stringify(added));
   const before = suite(engine,base);
   const after = suite(engine,new Map([...base.keys()].map(id=>[id,next.get(id)])));
   const regressions = [], improvements = [], unchangedFailures = [], newErrors = [];
