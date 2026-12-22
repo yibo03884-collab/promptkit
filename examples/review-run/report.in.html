@@ -12,7 +12,7 @@ section,details.outer{margin-top:16px}.tiles,.pair{display:grid;gap:14px;margin-
 .red{color:#ac3427}.green{color:#006746}.muted{color:#54677d}
 button,select{font:inherit;color:inherit;background:white;border:1px solid #c9d5e7;padding:9px 13px;cursor:pointer;border-radius:9px}
 button.primary{color:white;border-color:#1e56cd;background:#1e56cd;font-weight:600}button:hover,select:hover{border-color:#1e56cd}
-nav{justify-content:flex-start}button[aria-pressed=true]{border-color:#2258cc;background:#edf3ff;color:#14449f}
+nav{justify-content:flex-start}button:not(.primary)[aria-pressed=true]{border-color:#2258cc;background:#edf3ff;color:#14449f}
 blockquote{padding:13px 16px;margin:14px 0;border-left:4px solid #5584e8;background:#f4f7fc}
 .box{border:1px solid #dfe5ef;border-radius:12px;padding:15px;min-width:0}
 .box p{margin:8px 0 2px}summary{cursor:pointer;font-weight:600}details{margin-top:12px}
@@ -22,7 +22,9 @@ footer{margin-top:16px}#all{display:flex;gap:8px;flex-wrap:wrap}#all button{padd
 </style></head>
 <body><main>
 <header><strong><span>{✓}</span> promptkit</strong><small>模型实测 · 20 条模拟评论 · 40 条模型回复</small></header>
-<h1>把要求写得更详细，AI 就能做得更好吗？</h1>
+<h1>AI 把 3.5 分写成 3 分，怎么查出来？</h1>
+<div class="line"><p id="scope">现在只检查格式。点按钮，按原评论的评分重新核对 40 条回复。</p>
+<button id="refToggle" class="primary" aria-pressed="false">按原评分复查</button></div>
 <p>让同一个模型用两种提示词整理相同的商品评论。打开这页时，promptkit 会重新检查保存的 40 条回复。</p>
 <div class="tiles">
 <div class="card">简短提示词通过<b id="scoreA">…</b></div>
@@ -30,9 +32,9 @@ footer{margin-top:16px}#all{display:flex;gap:8px;flex-wrap:wrap}#all button{padd
 <div class="card">原本通过又出错<b id="lost" class="red">…</b></div>
 </div>
 <section>
-<div class="line"><h2 id="verdict" aria-live="polite">正在本机复查…</h2><button id="next" class="primary">看下一处新增问题 →</button></div>
+<div class="line"><h2 id="verdict" aria-live="polite">正在本机复查…</h2><button id="next">看下一处新增问题 →</button></div>
 <p class="hint" id="counts"></p>
-<nav><button id="bad">看新增问题</button><button id="good">看改善的例子</button><button id="limit">看工具的局限</button></nav>
+<nav><button id="bad">看新增问题</button><button id="good">看改善的例子</button><button id="limit">看评分差异</button></nav>
 <div id="story" aria-live="polite">
 <blockquote id="example"></blockquote>
 <div class="pair" id="replies"></div>
@@ -43,7 +45,7 @@ footer{margin-top:16px}#all{display:flex;gap:8px;flex-wrap:wrap}#all button{padd
 <details class="outer"><summary>查看两种提示词和检查标准</summary>
 <p>每次都从独立对话开始，用户提示词末尾接“评论：”和同一条评论。</p>
 <div id="rules"></div></details>
-<footer>本次使用 Qwen2.5-0.5B-Instruct Q4_K_M 本地生成回复。评论由项目为测试编写，未使用客户数据。通过仅代表符合所列结构规则。样本数量有限，无法推断其他任务或模型的表现。
+<footer>本次使用 Qwen2.5-0.5B-Instruct Q4_K_M 本地生成回复。评论由项目为测试编写，未使用客户数据。评分来自按编号整理的原评论。工具只核对指定字段和规则。样本数量有限，无法推断其他任务或模型的表现。
 <details><summary>开源许可</summary><pre id="licenses"></pre></details></footer>
 </main>
 <script type="module">
@@ -56,12 +58,22 @@ function start(){
   const engine=createEngine(Uint8Array.from(atob(runData.wasm),x=>x.charCodeAt(0)));
   if(!engine.compile(runData.rule).ok)throw Error("无法加载检查标准");
   const a=parseJsonl(runData.original),b=parseJsonl(runData.changed);
-  const r=compare(engine,a,b,true);
+  const refs=parseJsonl(runData.references);
+  const baseline=compare(engine,a,b,true);
+  let r=baseline,withReference=false;
+  function refresh(){
+  $("refToggle").textContent=withReference?"只检查格式":"按原评分复查";
+  $("refToggle").setAttribute("aria-pressed",String(withReference));
+  $("scope").textContent=withReference?"已逐条核对原评分。新发现第 09 条评分抄错。":"现在只检查格式。点按钮，按原评论的评分重新核对 40 条回复。";
   const score=s=>s.passed+" / "+s.total;
   $("scoreA").textContent=score(r.before);$("scoreB").textContent=score(r.after);
   $("lost").textContent=r.regressions.length+" 条";
   $("verdict").textContent="这组测试中，详细提示词通过的条数"+(r.delta<0?"更少":r.delta>0?"更多":"相同");
   $("counts").textContent="有 "+r.improvements.length+" 条改善，"+r.regressions.length+" 条从通过变成失败，另有 "+r.unchangedFailures.length+" 条两次都没通过。";
+  for(const el of $("all").children){
+    el.className=r.regressions.includes(el.textContent)?"red":r.improvements.includes(el.textContent)?"green":"muted";
+  }
+  }
   const cases=[["系统提示",runData.system],["简短提示词",runData.prompts.a],["详细提示词",runData.prompts.b],["检查标准",runData.rule]];
   for(const [label,content] of cases){put($("rules"),"b",label);put($("rules"),"pre",content)}
   $("licenses").textContent=runData.license;
@@ -69,27 +81,31 @@ function start(){
   function show(id){
     selected=id;
     const i=+id-1;
+    const rating=JSON.parse(refs.get(id)).rating;
     $("example").textContent="评论 "+id+"　"+runData.reviews[i];
+    if(withReference)$("example").textContent+="　｜　参考评分 "+rating+" 分";
     $("replies").replaceChildren();
     for(const [name,source,suite] of [["简短提示词",a,r.before],["详细提示词",b,r.after]]){
       const item=suite.results.find(row=>row.id===id);
       const card=put($("replies"),"div","","box");
       const headline=put(card,"div","","line");
       put(headline,"b",name);put(headline,"b",item.ok?"✓ 通过":"× 未通过",item.ok?"green":"red");
-      const value=JSON.parse(item.repair.output);
+      // Use the saved reply for display, not a suggested repair.
+      const value=JSON.parse(source.get(id).replace(/^\x60{3}json\s*|\s*\x60{3}$/g,""));
       put(card,"p",value.summary);
-      put(card,"div","摘要 "+Array.from(value.summary).length+" 字 · 评分 "+value.rating+" · 类目 "+value.category,"hint");
-      for(const d of item.diagnostics.filter(d=>d.severity==="error"))put(card,"p",d.code==="C006"?"摘要少于规定的 40 字。":d.message,"red");
+      put(card,"div","摘要 "+Array.from(value.summary).length+" 字 · 评分 "+JSON.stringify(value.rating)+" · 类目 "+value.category,"hint");
+      for(const d of item.diagnostics.filter(d=>d.severity==="error"))put(card,"p",d.code==="C006"?"摘要少于规定的 40 字。":d.code==="C017"?"原评分是 "+rating+"，AI 写成了 "+JSON.stringify(value.rating)+"。":d.message,"red");
       const details=put(card,"details","");put(details,"summary","查看模型原文和检查记录");
       put(details,"pre",source.get(id));
       for(const d of item.diagnostics)put(details,"p",d.code+" "+d.message,"hint");
     }
-    $("explain").textContent=id==="09"?"原评论打了 3.5 分，第二次只写了 3 分。两次都通过了，因为这里只规定评分必须是数字。要查出这个差异，还得对照原文。":
+    $("explain").textContent=id==="09"?
+      (withReference?"原评论是 3.5 分，详细提示词的回复写成了 3 分。工具标出错误，保留回复原文。":"两次都通过了格式检查。对照上面的原评论，第二份回复却少了 0.5 分。点「按原评分复查」再看。"):
       r.regressions.includes(id)?"新回复的格式更简洁，但摘要太短。这一条原本可以通过，现在需要修改。":
       r.improvements.includes(id)?"这一次摘要达到 40 字，满足了原先没有达到的要求。":
-      "本次只检查规定的格式、字段、长度和禁用词。即使通过，仍需核对评分、分类和内容。";
+      "只有提供参考值的字段才能做逐项核对。商品分类和摘要是否符合原意仍需人工判断。";
     for(const el of $("all").children)el.setAttribute("aria-pressed",String(el.textContent===id));
-    for(const [key,active] of [["bad",r.regressions.includes(id)],["good",r.improvements.includes(id)],["limit",id==="09"]])$(key).setAttribute("aria-pressed",String(active));
+    for(const [key,active] of [["bad",id!=="09"&&r.regressions.includes(id)],["good",r.improvements.includes(id)],["limit",id==="09"]])$(key).setAttribute("aria-pressed",String(active));
   }
   for(const id of a.keys()){
     const btn=put($("all"),"button",id,r.regressions.includes(id)?"red":r.improvements.includes(id)?"green":"muted");
@@ -97,7 +113,12 @@ function start(){
   }
   $("next").onclick=()=>show(r.regressions[(r.regressions.indexOf(selected)+1)%r.regressions.length]);
   $("bad").onclick=()=>show(r.regressions[0]);$("good").onclick=()=>show(r.improvements[0]);$("limit").onclick=()=>show("09");
-  show(r.regressions[0]);
+  $("refToggle").onclick=()=>{
+    withReference=!withReference;
+    r=withReference?compare(engine,a,b,true,refs):baseline;
+    refresh();show("09");
+  };
+  refresh();show("09");
 }
 try{start()}catch(e){$("verdict").textContent="复查失败，请重新打开完整的离线文件。";console.error(e)}
 </script></body></html>

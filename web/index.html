@@ -161,16 +161,20 @@ button[aria-pressed=true]{background:#e8efff;color:#164acb}
 <label id="selection"><input type="checkbox" id="strict">严格模式 · 原先就失败的样本出现新错误时也拦截</label><p class="muted card">两边各选一个 .jsonl 文件，或各选一组同名文本文件。两边都留空时演示四组模拟订单。</p>
 <details class="muted card"><summary>JSONL 怎么写？</summary><p>每行一条，例如 <code>{"id":"01","text":"{\"price\":5}"}</code>。id 是唯一编号，text 是原始输出。两边编号要一致，顺序可以不同。</p></details>
 <div class="grid card"><label>原版本<input type="file" id="before" multiple></label><label>新版本<input type="file" id="after" multiple></label></div>
+<label class="card" style="display:block">参考答案（可选，按相同编号核对两版）<input id="refFiles" type="file" multiple></label>
+<p class="muted">可选一个 JSONL 文件或一组同名文件。每条参考答案只填写要核对的字段，例如 {"rating":3.5}。</p>
 <div class="panel code card"><div class="row"><h2>对比契约</h2><small>.pcontract</small></div><textarea id="batchrule" aria-label="对比契约" spellcheck="false"></textarea></div></details>
 </section>
 <section id="one" hidden><div class="grid">
 <div class="panel code"><div class="row"><h2>输出契约</h2><small>.pcontract</small></div><textarea aria-label="输出契约" id="contract" rows="10" spellcheck="false"></textarea></div>
 <div class="panel code"><div class="row"><h2>待检查的输出</h2><small>JSON / 文本</small></div><textarea aria-label="待检查的输出" id="output" rows="10" spellcheck="false"></textarea></div>
 </div>
-<div class="row card"><div class="actions"><button id="good">合规样本</button><button id="sample">多处错误</button><button id="repair">可修复样本</button></div>
+<div class="panel card pad"><label for="expected"><b>参考答案（可选）</b>　只写要核对的字段，例如 {"rating":3.5}。留空只检查契约。</label>
+<textarea id="expected" rows="2" style="min-height:58px;padding:8px 4px" spellcheck="false" placeholder='{"rating":3.5}'></textarea></div>
+<div class="row card"><div class="actions"><button id="good">合规样本</button><button id="sample">多处错误</button><button id="repair">可修复样本</button><button id="ratingDemo">评分抄错示例</button></div>
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.4 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.5 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

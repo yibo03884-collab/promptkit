@@ -2,19 +2,51 @@
 export function createEngine(bytes) {
   const module = new WebAssembly.Module(bytes);
   const wasm = new WebAssembly.Instance(module).exports;
-  function call(name, text) {
+  function call(name, text, ...args) {
     for (const ch of text) wasm.push(ch.codePointAt(0));
-    const length = wasm[name]();
+    const length = wasm[name](...args);
     let json = "";
     for (let i = 0; i < length; i++) json += String.fromCodePoint(wasm.at(i));
     return JSON.parse(json);
   }
-  return {compile: source => call("compile", source), evaluate: text => call("evaluate", text)};
+  function reference(expected,text){
+    const r=call("reference",expected+text,Array.from(expected).length);
+    if(r.invalid)throw Error("参考答案无效 · "+(r.diagnostics[0]?.message??"请检查输入"));
+    return r;
+  }
+  function evaluate(text,expected){
+    const result=call("evaluate",text);
+    if(expected===undefined)return result;
+    const extra=reference(expected,text);
+    result.referenceOk=extra.ok;
+    result.ok=result.ok && extra.ok;
+    if(extra.ok)result.passed++;else result.failed++;
+    for(const d of extra.diagnostics){
+      // The base engine already reports malformed JSON and duplicate keys.
+      if(!result.diagnostics.some(x=>x.code===d.code && x.line===d.line && x.column===d.column))
+        result.diagnostics.push(d);
+    }
+    // The original minimizer does not track reference diagnostics.
+    result.minimal=null;
+    const repaired=result.repair;
+    const after=repaired.applied.length ? reference(expected,repaired.output) : extra;
+    if(!after.ok){
+      // Do not offer a formatting fix that leaves a conflicting value.
+      result.repair={output:text,applied:[],ok:false,diagnostics:result.diagnostics};
+    }
+    return result;
+  }
+  return {compile: source => call("compile", source), evaluate, reference};
 }
 
-export function suite(engine, samples) {
+export function suite(engine, samples, references) {
   if (!samples.size) throw Error("样本集为空");
-  const results = Array.from(samples, ([id,text]) => ({id,...engine.evaluate(text)}));
+  if(references && (samples.size!==references.size || [...samples.keys()].some(id=>!references.has(id))))
+    throw Error("参考答案与样本的编号必须一一对应");
+  const results=Array.from(samples,([id,text])=>{
+    try {return {id,...engine.evaluate(text,references?.get(id))}}
+    catch(e){throw Error("样本 "+JSON.stringify(id)+" · "+e.message)}
+  });
   const total = results.length;
   const passed = results.filter(r=>r.ok).length;
   return {total, passed, passRate:passed/total, results};
@@ -32,12 +64,12 @@ function additions(prior,current) {
   });
 }
 
-export function compare(engine, base, next, strict=false) {
+export function compare(engine, base, next, strict=false, references) {
   const missing = [...base.keys()].filter(id=>!next.has(id));
   const added = [...next.keys()].filter(id=>!base.has(id));
   if (missing.length || added.length) throw Error("两组样本的文件名或 ID 必须一致。缺少 " + JSON.stringify(missing) + "，新增 " + JSON.stringify(added));
-  const before = suite(engine,base);
-  const after = suite(engine,new Map([...base.keys()].map(id=>[id,next.get(id)])));
+  const before = suite(engine,base,references);
+  const after = suite(engine,new Map([...base.keys()].map(id=>[id,next.get(id)])),references);
   const regressions = [], improvements = [], unchangedFailures = [], newErrors = [];
   for (let i=0; i<before.total; i++) {
     const a=before.results[i], b=after.results[i];

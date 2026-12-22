@@ -11,13 +11,14 @@ const args = process.argv.slice(2);
 const brief=args.includes("--summary");
 const strict=args.includes("--strict");
 const json = args.includes("--json") || brief;
-const argv = args.filter(a=>!["--json","--summary","--strict"].includes(a));
+let argv = args.filter(a=>!["--json","--summary","--strict"].includes(a));
 const help = [
   "promptkit [--json | --summary] <contract> <output>",
   "promptkit [--json | --summary] --suite <directory|file.jsonl> <contract>",
   "promptkit [--json | --summary] --compare [--strict] <before> <after> <contract>",
   "  before/after: directory or .jsonl file with string fields id and text",
   "promptkit [--json | --summary] --reconcile <original.tsv> <output.tsv>",
+  "  --reference <file|directory|file.jsonl> for check, --suite or --compare",
   "promptkit --demo",
 ].join("\n");
 const file = path=>readFileSync(path,"utf8");
@@ -43,6 +44,14 @@ function render(r,label) {
 }
 function main(){
   if (["--help","-h"].includes(argv[0])) {console.log(help);return 0}
+  const index=argv.indexOf("--reference");
+  let referencePath;
+  if(index>=0){
+    referencePath=argv[index+1];
+    if(!referencePath || referencePath.startsWith("--"))throw Error(help);
+    argv.splice(index,2);
+    if(!argv.length || argv.includes("--reference") || ["--demo","--reconcile"].includes(argv[0]))throw Error(help);
+  }
   if(strict && argv[0]!=="--compare") throw Error(help);
   if (!json && (!argv.length || (argv.length===1 && argv[0]==="--demo"))) {
     const env={...process.env};
@@ -71,9 +80,11 @@ function main(){
     else console.error(diagnostics(contract.diagnostics));
     return 2;
   }
+  const references=referencePath===undefined?undefined:
+    mode==="check"?file(referencePath):batchInput(referencePath);
   let data;
   if (mode==="compare") {
-    data=compare(engine,batchInput(argv[1]),batchInput(argv[2]),strict);
+    data=compare(engine,batchInput(argv[1]),batchInput(argv[2]),strict,references);
     if (!json) {
       console.log("通过 "+data.before.passed+"/"+data.before.total+" → "+data.after.passed+"/"+data.after.total);
       console.log("改善 "+data.improvements.length+" · 新增失败 "+data.regressions.length+" · 持续失败 "+data.unchangedFailures.length);
@@ -83,7 +94,7 @@ function main(){
       for(const entry of data.newErrors) console.log(entry.id+" · 新错误\n"+diagnostics(entry.diagnostics));
     }
   } else if (mode==="suite") {
-    const s=suite(engine,batchInput(argv[1]));
+    const s=suite(engine,batchInput(argv[1]),references);
     data={ok:s.passed===s.total,...s};
     if (!json) {
       for (const r of s.results) {
@@ -96,7 +107,7 @@ function main(){
       console.log("通过率："+s.passed+"/"+s.total+" = "+(s.passRate*100).toFixed(1)+"%");
     }
   } else {
-    data=engine.evaluate(file(argv[1]));
+    data=engine.evaluate(file(argv[1]),references);
     if(!json) console.log(render(data,"本次检查"));
   }
   if(json) console.log(JSON.stringify({mode,...(brief?summary(data):data)}));

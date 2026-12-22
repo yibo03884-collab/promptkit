@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync} from "node:fs";
 const read=f=>readFileSync(new URL(f,import.meta.url),"utf8");
 const data={
   ...JSON.parse(read("inputs.json")),
+  references:read("ratings.jsonl"),
   original:read("a.jsonl"), changed:read("b.jsonl"),
   rule:read("../contract/review.pcontract"),
   wasm:readFileSync(new URL("../../dist/promptkit.wasm",import.meta.url)).toString("base64"),

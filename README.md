@@ -8,7 +8,24 @@
 
 ## 真实模型实测
 
-同一个小模型，20 条模拟评论，分别换用简短和详细的提示词。40 条回复均来自本机推理。详细版消除了所有代码围栏，但有三条原本通过的摘要变得太短。第 09 条两次都通过了格式检查，评分却从 3.5 变成了 3。可下载[交互报告](docs/review-run.html)离线逐条查看，也可按[实验记录](examples/review-run/)用命令行复查。
+同一个小模型，20 条模拟评论，分别换用简短和详细的提示词。40 条回复均来自本机推理。详细版消除了所有代码围栏，但有三条原本通过的摘要变得太短。第 09 条两次都通过了格式检查，评分却从 3.5 变成了 3。打开报告，点击「按原评分复查」，这一条就会被标出来。可下载[交互报告](docs/review-run.html)离线逐条查看，也可按[实验记录](examples/review-run/)用命令行复查。
+
+## 用参考答案抓住格式正确的错值
+
+只想试一条时，在[离线工作台](dist/promptkit.html)中打开「单条检查」，点击「评分抄错示例」。参考答案只含一个字段，模型回复可以有更多字段。把输出的 3 改成 3.50 再点「开始检查」，就能看到核对通过。
+
+    {"rating":3.5}
+
+在「版本对比」中展开「样本、契约与严格模式」，分别选择 [a.jsonl](examples/review-run/a.jsonl)、[b.jsonl](examples/review-run/b.jsonl) 和 [ratings.jsonl](examples/review-run/ratings.jsonl)，将[评论检查规则](examples/contract/review.pcontract)粘贴到「对比契约」后运行。命令行可以复现相同实验。
+
+    node tools/promptkit.mjs --compare examples/review-run/a.jsonl examples/review-run/b.jsonl examples/contract/review.pcontract --reference examples/review-run/ratings.jsonl --strict --summary
+
+预期结果是 4 条新增失败，退出码 1。去掉 --reference 和紧跟它的路径即可对比原有的 3 条新增失败。--suite 也可以使用同一份参考文件。单条检查使用 --reference 指定一个 JSON 对象文件。批量模式使用目录或 JSONL，每个编号对应一个参考对象，编号集合须与待测样本完全相同。
+
+- 对象的键可以是顶层字段名，也可以是 JSON Pointer。比如 {"/items/0/price":19.9,"available":true} 同时核对嵌套价格和顶层布尔值。值支持字符串、数字、布尔值和 null，保留类型差别。
+- 数字按原始十进制值核对，3.50 等于 3.5，字符串 "3.5" 与数字不同。数值必须先通过既有有限数解析，显式指数绝对值上限为 1,000,000。缺失字段报 C016，值不同报 C017。空对象、重复路径、互相冲突的路径或其他无效参考输入会中止检查并返回 2。
+- 核对按样本增加一组检查。修改建议须通过同一份参考答案复查，工具不会直接复制标准答案。启用参考核对时不生成缩减样本。只核对指定字段，参考值本身仍需核实。普通比较仍只拦截从通过变成失败的样本，严格模式也会拦截原来就失败的样本新增的错误诊断。
+- MoonBit 调用方可使用 @check.check_reference(expected, output)。Err 表示参考无效，Ok 内的报告描述输出是否符合参考。可运行 [独立接入示例](tools/consumer.mjs) 复查。
 
 ## 双击体验
 

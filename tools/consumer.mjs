@@ -12,7 +12,7 @@ try{
   mkdirSync(join(dir,"library"));
   for(const item of ["moon.mod","src"]) cpSync(join(root,item),join(dir,"library",item),{recursive:true});
   const save=(file,data)=>writeFileSync(join(client,file),data);
-  save("moon.mod",'name = "sample/client"\nversion = "0.1.0"\nimport { "promptkit/promptkit@0.2.4", }\n');
+  save("moon.mod",'name = "sample/client"\nversion = "0.1.0"\nimport { "promptkit/promptkit@0.2.5", }\n');
   save("moon.pkg",'import {\n  "promptkit/promptkit/src/contract",\n  "promptkit/promptkit/src/check",\n} for "test"\n');
   save("client_test.mbt",String.raw`///|
 test "validate without the UI" {
@@ -21,6 +21,8 @@ test "validate without the UI" {
     Err(_) => abort("invalid contract")
   }
   assert_true(@check.check(c, "{\"order\":{\"id\":1}}").ok)
+  guard @check.check_reference("{\"rating\":3.5}", "{\"rating\":3}") is Ok(checked) else {abort("valid reference rejected")}
+  assert_false(checked.ok)
   assert_false(@check.check(c, "{\"order\":{\"id\":0}}").ok)
 }
 `);

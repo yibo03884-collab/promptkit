@@ -109,3 +109,21 @@ pub fn evaluate() -> Int32 {
     },
   })
 }
+
+///|
+/// Both strings are sent as Unicode scalar values. The split is measured in
+/// scalars, not UTF-16 code units. No reference persists between evaluations.
+#export_name("reference")
+pub fn reference(split : Int32) -> Int32 {
+  if split < 0 || split > input.length() {
+    input.clear()
+    return emit({ "invalid": true, "diagnostics": [] })
+  }
+  let expected = String::from_array(input[:split])
+  let output = String::from_array(input[split:])
+  input.clear()
+  match @check.check_reference(expected, output) {
+    Err(ds) => emit({ "invalid": true, "diagnostics": issues(ds) })
+    Ok(r) => emit({ "ok": @json.to_json(r.ok), "diagnostics": issues(r.diags) })
+  }
+}

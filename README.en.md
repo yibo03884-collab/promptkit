@@ -8,6 +8,14 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 Two prompts produced 40 local Qwen replies on 20 fictional product reviews. The longer prompt removed the formatting wrappers, yet three previously passing summaries became too short. Review 09 passed both checks despite a changed rating. Download the [offline replay](docs/review-run.html) or inspect [the prompts and unedited response text](examples/review-run/).
 
+## Verify expected fields
+
+Open the [offline report](docs/review-run.html) and click **按原评分复查** to recheck the same 40 responses with a supplied rating for each review. Four replies now regress, including review 09. The original structural check caught three.
+
+    node tools/promptkit.mjs --compare examples/review-run/a.jsonl examples/review-run/b.jsonl examples/contract/review.pcontract --reference examples/review-run/ratings.jsonl --strict --summary
+
+For a single output, --reference takes a JSON object with scalar values such as {"rating":3.5,"/items/0/id":"A"}. For --suite and --compare use a directory or JSONL file with matching IDs and one reference object per entry. Only selected fields are compared. Values retain their type and JSON numbers are compared by decimal value within the parser's supported range. Invalid references stop the run with exit 2. Repairs are rechecked against references and minimization is disabled in this mode. See the MoonBit function @check.check_reference in [the external client test](tools/consumer.mjs).
+
 ## Open the standalone demo
 
 [Download the single HTML file](dist/promptkit.html) using GitHub’s **Download raw file** button, then open it in a modern browser. The demo includes four paired examples, the WebAssembly engine and attribution notices. No development tools are required.

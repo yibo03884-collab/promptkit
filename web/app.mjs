@@ -10,6 +10,7 @@ const rule="version 1\nfield /order/id string required\nfield /order/total numbe
 const order=(i,total)=>JSON.stringify({order:{id:"A0"+i,total},status:"paid"},null,2);
 const samples=values=>new Map(values.map((v,i)=>["order-0"+(i+1)+".json",order(i+1,v)]));
 const examples={good:order(1,89),repair:"\x60\x60\x60json\n"+order(4,"5")+"\n\x60\x60\x60",messy:'{\n  "order": {\n    "total": -8\n  },\n  "status": "ready",\n  "note": "机密"\n}'};
+let lastReferences;
 let batch=true, result=null, lastBefore=null,lastAfter=null,brief=null,undo=null, revision=0, worker=null, timer;
 function resetUndo(){undo=null;$("undo").disabled=true}
 function clear() {
@@ -70,6 +71,7 @@ function show(r,name){
   const box=add($("report"),"section","","panel card pad");
   const row=add(box,"div","","row");
   add(row,"h2",name+" · "+(r.ok?"检查通过":"检查未通过"),r.ok?"ok":"bad");
+  if(r.referenceOk!==undefined)add(box,"p",r.referenceOk?"参考字段一致":"未能通过参考答案核对",r.referenceOk?"ok":"bad");
   add(row,"small",r.passed+"/"+(r.passed+r.failed)+" 项通过");
   for(const d of r.diagnostics) add(box,"div",d.code+"　"+d.line+" 行 "+d.column+" 列　"+d.message,"error "+(d.severity==="warning"?"warn":"bad"));
   if(batch){
@@ -85,6 +87,7 @@ function show(r,name){
     const d=add(box,"details","","card");add(d,"summary","查看缩减后的失败样本");add(d,"pre",r.minimal);
   }
   if(batch) add(box,"button","在单条检查中打开","card").onclick=()=>{
+    $("expected").value=lastReferences?.get(name)??"";
     $("output").value=lastAfter.get(name);$("contract").value=$("batchrule").value;
     mode(false);run();window.scrollTo(0,0);
   };
@@ -134,12 +137,15 @@ async function run(){
   try{
     if(batch) {
       const load=(id,label)=>files(id).catch(e=>{throw Error(label+" · "+e.message)});
-      const [a,b]=await Promise.all([load("before","原版本"),load("after","新版本")]);
+      const [a,b,refs]=await Promise.all([load("before","原版本"),load("after","新版本"),load("refFiles","参考答案")]);
       if(token!==revision)return;
       const demo=!a.size&&!b.size;
+      if(refs.size && demo)throw Error("请同时选择原版本和新版本的输出。");
+      data.references=lastReferences=refs.size?refs:undefined;
       data.before=lastBefore=demo?samples([89,"36",-20,5]):a;
       data.after=lastAfter=demo?samples([89,36,20,"5"]):b;
     }
+    if(!batch && $("expected").value.trim())data.reference=$("expected").value;
     const response=await new Promise((resolve,reject)=>{
       worker=new Worker(workerURL,{type:embedded?"classic":"module"});
       worker.onmessage=e=>resolve(e.data);worker.onerror=e=>reject(Error(e.message||"检查器加载失败，请用离线版或本地服务器打开。"));
@@ -157,15 +163,20 @@ async function run(){
 }
 function reset(){
   resetUndo();$("strict").checked=false;$("privacy").value="brief";
-  $("before").value=$("after").value="";
+  $("before").value=$("after").value=$("refFiles").value=$("expected").value="";
   $("contract").value=$("batchrule").value=rule;
   $("output").value=examples.repair;$("settings").open=false;
   run();
 }
-for(const id of ["contract","output","batchrule","before","after","strict"])$(id).oninput=()=>{resetUndo();clear()};
+for(const id of ["contract","output","batchrule","before","after","strict","expected","refFiles"])$(id).oninput=()=>{resetUndo();clear()};
 $("single").onclick=()=>{mode(false);run()};$("batch").onclick=()=>{mode(true);run()};
 $("run").onclick=run;$("reset").onclick=reset;
-for(const id of ["good","repair","sample"])$(id).onclick=()=>{resetUndo();$("output").value=examples[id]||examples.messy;run()};
+const ratingRule="version 1\nfield rating number required";
+for(const id of ["good","repair","sample"])$(id).onclick=()=>{resetUndo();$("expected").value="";if($("contract").value===ratingRule)$("contract").value=rule;$("output").value=examples[id]||examples.messy;run()};
+$("ratingDemo").onclick=()=>{
+  resetUndo();$("contract").value=ratingRule;
+  $("expected").value='{"rating":3.5}';$("output").value='{"rating":3}';run();
+};
 $("fix").onclick=()=>{if(result){undo=$("output").value;$("undo").disabled=false;$("output").value=result.repair.output;run()}};
 $("undo").onclick=()=>{if(undo!==null){$("output").value=undo;resetUndo();run()}};
 $("download").onclick=()=>{

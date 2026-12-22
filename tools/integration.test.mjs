@@ -286,3 +286,72 @@ test("recorded model comparison replays all 40 outputs, including rating drift o
   const replay=spawnSync(process.execPath,[base+"build.mjs","--check"],{encoding:"utf8"});
   assert.equal(replay.status,0,replay.stderr);
 });
+
+test("per-record references expose real rating drift without changing the structural baseline",()=>{
+  const root="examples/review-run/";
+  const input=JSON.parse(readFileSync(root+"inputs.json","utf8"));
+  const refs=parseJsonl(readFileSync(root+"ratings.jsonl","utf8"));
+  // The source comments, not either model response, determine the expected ratings.
+  for(const [i,text] of input.reviews.entries()){
+    const ratings=[...text.matchAll(/([0-9]+(?:\.[0-9]+)?)分/g)];
+    assert.equal(ratings.length,1);
+    assert.deepEqual(JSON.parse(refs.get(String(i+1).padStart(2,"0"))),{rating:Number(ratings[0][1])});
+  }
+  const args=["--compare",root+"a.jsonl",root+"b.jsonl","examples/contract/review.pcontract","--strict","--reference",root+"ratings.jsonl"];
+  const report=cli(1,...args);
+  assert.deepEqual(report.regressions,["01","05","09","18"]);
+  assert.equal(report.before.passed,12);
+  assert.equal(report.after.passed,9);
+  const issue=report.after.results.find(r=>r.id==="09");
+  assert.equal(issue.referenceOk,false);
+  assert.equal(issue.repair.ok,false);
+  assert.deepEqual(issue.repair.applied,[]);
+  assert.equal(issue.diagnostics[0].code,"C017");
+  const brief=cli(1,...args,"--summary");
+  assert.equal(brief.regressions,4);
+  assert.equal(brief.after.codes.C017,1);
+  assert.equal(brief.after.results,undefined);
+  assert.equal(JSON.stringify(brief).includes("rating"),false);
+});
+test("reference rechecks repairs and never silently substitutes the expected answer",()=>{
+  assert.ok(engine.compile("version 1\nfield rating number required").ok);
+  const expected='{"rating":3.5}';
+  const good=engine.evaluate('{"rating":"3.5"}',expected);
+  assert.equal(good.referenceOk,false);
+  assert.equal(good.repair.ok,true);
+  assert.equal(good.repair.output,expected);
+  const bad=engine.evaluate('{"rating":"3"}',expected);
+  assert.equal(bad.repair.ok,false);
+  assert.equal(bad.repair.output,'{"rating":"3"}');
+  assert.equal(bad.minimal,null);
+  assert.ok(engine.evaluate('{"rating":3}').ok);
+  assert.ok(engine.reference('{"🙂":"猫","/items/0/a~1b":1.00}','{"items":[{"a/b":1}],"🙂":"猫"}').ok);
+  assert.throws(()=>engine.reference('{"a":3,"/a":4}',"{}"),/参考答案无效/);
+  assert.ok(engine.reference('{"a":null}','{"a":null}').ok);
+  assert.equal(engine.evaluate("{",expected).diagnostics.length,1);
+});
+test("CLI single and suite reference cases reject missing pairs and invalid input without leaking into summaries",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-expect-"));
+  try{
+    const c=join(dir,"contract"), f=join(dir,"a.json"), ref=join(dir,"ref.json");
+    const samples=join(dir,"a.jsonl"), references=join(dir,"ref.jsonl");
+    writeFileSync(c,"version 1\nfield rating number required");
+    writeFileSync(f,'{"rating":3}');
+    writeFileSync(ref,'{"rating":3.5}');
+    assert.equal(cli(1,c,f,"--reference",ref).referenceOk,false);
+    writeFileSync(ref,'{"rating":3}');
+    assert.equal(cli(0,"--reference",ref,c,f).referenceOk,true);
+    const record=(id,text)=>JSON.stringify({id,text});
+    writeFileSync(samples,record("secret-1",'{"rating":3}'));
+    writeFileSync(references,record("secret-2",'{"rating":3}'));
+    const args=["--suite",samples,c,"--reference",references];
+    assert.match(cli(2,...args).message,/编号/);
+    writeFileSync(references,record("secret-1",'{"rating":3,"rating":4}'));
+    assert.match(cli(2,...args).message,/无效/);
+    assert.deepEqual(cli(2,...args,"--summary"),{ok:false,mode:"error",message:"输入或运行错误"});
+    writeFileSync(references,record("secret-1",'{"rating":3.00}'));
+    assert.equal(cli(0,...args).passed,1);
+    cli(2,"--reference",ref,"--demo");
+    cli(2,c,f,"--reference");
+  }finally{rmSync(dir,{recursive:true,force:true})}
+});

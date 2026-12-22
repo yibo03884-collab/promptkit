@@ -10,6 +10,8 @@ import {
 // Values
 pub fn check(@contract.Contract, String) -> Report
 
+pub fn check_reference(String, String) -> Result[Report, Array[@diag.Diag]]
+
 pub fn find_member(Array[Member], String) -> Member?
 
 pub fn is_json_number(String) -> Bool
