@@ -6,7 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createEngine,compare,summary} from "../web/engine.mjs";
 
-import {checkOrders,ordersText} from "../web/orders.mjs";
+import {checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
 import {parseJsonl,selectedSamples} from "../web/samples.mjs";
 
 const bytes=readFileSync("dist/promptkit.wasm");
@@ -213,4 +213,48 @@ test("order input refuses extra fields, oversized data and header-only tables",(
     assert.throws(()=>checkOrders(engine,text));
   const input=Array.from({length:500},(_,i)=>"A"+i+"\t999999999999.99").join("\n");
   assert.equal(ordersText(checkOrders(engine,input)),"订单号\t金额\n"+input);
+});
+
+test("reconcile compares amounts by exact ID and decimal value, preserving leading zeroes",()=>{
+  const report=reconcileOrders(engine,
+    '订单号\t金额\n01\t0\n1\t￥3.10\nA\t999999999999.99\nB\t2\nC\t8.00',
+    'C 8\nA 999999999999.98\n1 3.1\n01 0.00\nD "2"');
+  assert.deepEqual(report.counts,{matched:3,changed:1,missing:1,extra:1});
+  assert.equal(report.ok,false);
+  assert.deepEqual(report.rows.map(r=>r.kind),["matched","matched","changed","missing","matched","extra"]);
+  assert.equal(orderDifferences(report),"订单号\t原单金额\tAI 金额\t问题\nA\t999999999999.99\t999999999999.98\t金额不符\nB\t2\t\t漏单\nD\t\t2\t多单");
+});
+test("reconcile blocks ambiguous inputs and never treats a missing amount as zero",()=>{
+  for(const bad of ["A 1\nA 1","A\t","\t5","A\t-2","A 1.001","A 12 extra","", "A 1\n\nB 2"]){
+    assert.throws(()=>reconcileOrders(engine,bad,"A 0"),e=>e.side==="source");
+    assert.throws(()=>reconcileOrders(engine,"A 0",bad),e=>e.side==="output");
+  }
+  assert.throws(()=>replaceOrderAmount(engine,"A 1\nA 1","A","1.00"));
+  assert.throws(()=>replaceOrderAmount(engine,"A 1","B","1.00"));
+  assert.throws(()=>replaceOrderAmount(engine,"A 1","A","3\nB 4"));
+});
+test("a correction changes only the selected row in a reordered Markdown table",()=>{
+  const original="X 48\nY 12.30\nZ 9";
+  const pasted="| 订单号 | 金额 |\n| :--- | ---: |\n| Y | ￥48 |\n| Z | 9 |\n| X | 48 |";
+  const fixed=replaceOrderAmount(engine,pasted,"Y","12.30");
+  assert.equal(fixed,pasted.replace("￥48","12.30"));
+  assert.equal(reconcileOrders(engine,original,pasted).ok,false);
+  assert.equal(reconcileOrders(engine,original,fixed).ok,true);
+});
+test("CLI reconciliation uses distinct exit codes and a data-free summary",()=>{
+  const base="examples/compare/original.tsv", next="examples/compare/output.tsv";
+  const result=cli(1,"--reconcile",base,next);
+  assert.equal(result.rows.find(x=>x.kind==="changed").id,"A02");
+  assert.deepEqual(cli(1,"--summary","--reconcile",base,next),{
+    mode:"reconcile",ok:false,counts:{matched:3,changed:1,missing:0,extra:0}});
+  assert.equal(cli(0,"--reconcile",base,base).ok,true);
+  assert.deepEqual(cli(2,"--summary","--reconcile",base,"examples/compare/v1.jsonl"),
+    {ok:false,mode:"error",message:"输入或运行错误"});
+});
+test("500 pairs with the same aggregate can still have 500 wrong amounts",()=>{
+  const rows=Array.from({length:500},(_,i)=>"订单"+i+"\t"+i+".99");
+  const swapped=rows.map((_,i)=>"订单"+i+"\t"+(499-i)+".99").reverse();
+  const r=reconcileOrders(engine,rows.join("\n"),swapped.join("\n"));
+  assert.equal(r.counts.changed,500);
+  assert.equal(r.ok,false);
 });

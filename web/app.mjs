@@ -1,5 +1,5 @@
 import {createEngine} from "./engine.mjs";
-import {checkOrders,ordersText} from "./orders.mjs";
+import {checkOrders,ordersText,reconcileOrders,replaceOrderAmount,orderDifferences} from "./orders.mjs";
 import {selectedSamples} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
@@ -19,6 +19,7 @@ function clear() {
   $("rows").replaceChildren();$("tablebox").hidden=true;$("run").disabled=false;
 }
 function mode(value){
+  $("pairs").hidden=true;$("reconcile").classList.toggle("active",false);
   $("quick").hidden=true;$("advanced").hidden=false;
   $("orders").classList.toggle("active",false);
   batch=value; clear(); resetUndo();
@@ -177,6 +178,7 @@ $("licensePane").ontoggle=async()=>{
   $("licenses").textContent=embedded?.license|| (await Promise.all(["NOTICE","LICENSE","third_party/moonbit-core/LICENSE"].map(p=>fetch("../"+p).then(r=>r.text())))).join("\n\n");
 };
 function openOrders(){
+  $("pairs").hidden=true;$("reconcile").classList.toggle("active",false);
   clear();resetUndo();
   $("quick").hidden=false;$("advanced").hidden=true;
   for(const id of ["orders","batch","single"])$(id).classList.toggle("active",id==="orders");
@@ -213,10 +215,7 @@ function reviewOrders(source,demo=false,prior=null){
       row.issue?"bad":row.suggestion?"warn":"ok");
     if(row.issue)add(status,"button","去修改").onclick=()=>{
       editOrders(source);
-      const field=$("orderSource"), lines=field.value.split("\n");
-      const offset=lines.slice(0,row.line-1).reduce((sum,s)=>sum+s.length+1,0);
-      field.setSelectionRange(offset,offset+lines[row.line-1].length);
-      field.scrollTop=Math.max(0,(row.line-2)*parseFloat(getComputedStyle(field).lineHeight));
+      selectSourceLine($("orderSource"),row.line);
     };
   }
   $("fixOrders").hidden=!fixes;$("copyOrders").hidden=!done;
@@ -226,6 +225,12 @@ function reviewOrders(source,demo=false,prior=null){
 $("issuesOnly").onchange=()=>{
   for(const tr of $("orderRows").children)tr.hidden=$("issuesOnly").checked && !tr.className;
 };
+function selectSourceLine(field,line){
+  const lines=field.value.split("\n");
+  const offset=lines.slice(0,line-1).reduce((sum,s)=>sum+s.length+1,0);
+  field.setSelectionRange(offset,offset+lines[line-1].length);
+  field.scrollTop=Math.max(0,(line-2)*parseFloat(getComputedStyle(field).lineHeight));
+}
 function editOrders(value){
   $("orderReview").hidden=true;$("pasteOrders").hidden=true;$("editOrders").hidden=false;
   $("ordersError").textContent="";$("orderSource").value=value;$("orderSource").focus();
@@ -267,6 +272,101 @@ $("copyOrders").onclick=async()=>{
   }
 };
 reviewOrders(initialOrders,true);
+
+const exampleOriginal="订单号\t金额\nA01\t89.90\nA02\t36.80\nA03\t20.50\nA04\t5.00";
+const exampleAI="订单号\t金额\nA04\t5\nA02\t63.80\nA01\t89.90\nA03\t20.50";
+let pairReport=null, previousOutput=null, differencesOnly=false, demoTables=true;
+function openPairs(){
+  clear();resetUndo();
+  $("quick").hidden=true;$("advanced").hidden=true;$("pairs").hidden=false;
+  for(const id of ["reconcile","orders","batch","single"])$(id).classList.toggle("active",id==="reconcile");
+}
+function editPairTables(){
+  pairReport=null;previousOutput=null;
+  $("pairEdit").hidden=false;$("pairResult").hidden=true;
+  $("pairRows").replaceChildren();$("pairError").textContent="";
+  $("pairCopyText").value="";$("pairCopyText").hidden=true;
+  const demo=$("originalTable").value===exampleOriginal && $("aiTable").value===exampleAI;
+  $("newPair").hidden=!demoTables;
+  $("pairGuide").textContent=demo?"四笔模拟订单里有一笔抄错了，试试找出来。":"每张表只放两列，左列为订单号，右列为金额（元）。";
+}
+function fillPairTables(left,right){
+  demoTables=left===exampleOriginal && right===exampleAI;
+  $("originalTable").value=left;$("aiTable").value=right;
+  editPairTables();
+}
+function applyPairFilter(){
+  for(const row of $("pairRows").children)row.hidden=differencesOnly&&!row.className;
+  $("filterPair").textContent=differencesOnly?"显示全部":"只看差异";
+}
+function runPairCheck(previous=null){
+  const original=$("originalTable").value, output=$("aiTable").value;
+  let report;
+  try {report=reconcileOrders(orderEngine,original,output)}
+  catch(e){
+    editPairTables();
+    $("pairError").textContent=e.message;
+    const field=$(e.side==="source"?"originalTable":"aiTable");
+    field.focus();
+    if(e.line)selectSourceLine(field,e.line);
+    return;
+  }
+  pairReport=report;previousOutput=previous;
+  const {counts:c,rows,ok}=report;
+  $("pairEdit").hidden=true;$("pairResult").hidden=false;
+  $("pairCopyText").hidden=true;$("pairCopyText").value="";$("pairAlert").textContent="";
+  $("pairIntro").classList.toggle("done",ok);
+  $("pairCounts").textContent="金额一致 "+c.matched+" · 金额不符 "+c.changed+" · 漏单 "+c.missing+" · 多单 "+c.extra;
+  const first=rows.find(r=>r.kind!=="matched");
+  $("pairVerdict").textContent=ok?"全部 "+c.matched+" 笔订单的编号和金额都一致":
+    c.changed===1&&!c.missing&&!c.extra?first.id+" 原单 "+first.expected+" 元，AI 写成 "+first.observed+" 元":
+    "发现 "+(rows.length-c.matched)+" 笔差异";
+  $("pairAdvice").textContent=ok?"复制时按原单顺序排列，金额只保留数字和小数点。":
+    c.missing||c.extra?"漏单和多单请返回表格核实。工具不会自动增删订单。":"确认原单后可逐笔更正。原文件不会改动。";
+  const body=$("pairRows");body.replaceChildren();
+  body.parentElement?.parentElement?.scrollTo(0,0);
+  const labels={matched:"✓ 一致",missing:"AI 漏单",extra:"AI 多单",changed:"金额不符"};
+  for(const r of [...rows].sort((a,b)=>Number(a.kind==="matched")-Number(b.kind==="matched"))){
+    const tr=add(body,"tr","",r.kind==="matched"?"":"diffrow");
+    add(tr,"td",r.id);add(tr,"td",r.expected??"—");add(tr,"td",r.observed??"—",r.kind==="matched"?"":"bad");
+    const cell=add(tr,"td","",r.kind==="matched"?"ok":"bad");
+    if(r.kind==="changed"){
+      const button=add(cell,"button","改为 "+r.expected);
+      button.title="确认后按原单更正 "+r.id;
+      button.onclick=()=>{
+        $("aiTable").value=replaceOrderAmount(orderEngine,output,r.id,r.expected);
+        runPairCheck(output);
+      };
+    }else cell.textContent=labels[r.kind];
+  }
+  $("undoPair").hidden=previousOutput===null;
+  $("filterPair").hidden=ok||!c.matched;
+  differencesOnly=false;applyPairFilter();
+  $("copyPair").textContent=ok?"复制核对后的订单":"复制差异";
+  $("copyPair").classList.toggle("primary",ok);
+}
+$("filterPair").onclick=()=>{differencesOnly=!differencesOnly;applyPairFilter()};
+$("reconcile").onclick=openPairs;
+$("newPair").onclick=()=>{fillPairTables("","");$("originalTable").focus()};
+$("resetPair").onclick=()=>fillPairTables(exampleOriginal,exampleAI);
+$("editPair").onclick=editPairTables;
+$("runPair").onclick=()=>runPairCheck();
+$("undoPair").onclick=()=>{$("aiTable").value=previousOutput;runPairCheck()};
+for(const id of ["originalTable","aiTable"])$(id).oninput=()=>{demoTables=false;editPairTables()};
+$("copyPair").onclick=async()=>{
+  const current=pairReport;
+  const text=current.ok?ordersText(current.rows.map(r=>({id:r.id,amount:r.observed}))):orderDifferences(current);
+  const tip="带前导零或很长的订单号，请先将目标列设为文本。";
+  try{
+    await navigator.clipboard.writeText(text);
+    if(current===pairReport)$("pairAlert").textContent="已复制。"+tip;
+  }catch{
+    if(current!==pairReport||$("pairs").hidden)return;
+    const field=$("pairCopyText");field.value=text;field.hidden=false;field.focus();field.select();
+    $("pairAlert").textContent="请按 Ctrl+C 或长按选中的内容复制。"+tip;
+  }
+};
+fillPairTables(exampleOriginal,exampleAI);
 const params=new URLSearchParams(location.search);
 const sample=params.get("case");
 if(Object.hasOwn(examples,sample)){
@@ -276,5 +376,6 @@ if(Object.hasOwn(examples,sample)){
   $("contract").value=$("batchrule").value=rule;
   $("output").value=examples.repair;
   if(params.get("mode")==="compare"){mode(true);reset()}
-  else openOrders();
+  else if(params.get("mode")==="orders")openOrders();
+  else openPairs();
 }

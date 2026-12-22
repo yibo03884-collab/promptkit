@@ -3,6 +3,7 @@ import {readFileSync, readdirSync, statSync} from "node:fs";
 import {join} from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
+import {reconcileOrders,orderDifferences} from "../web/orders.mjs";
 import {parseJsonl} from "../web/samples.mjs";
 import {createEngine, suite, compare, summary} from "../web/engine.mjs";
 
@@ -16,6 +17,7 @@ const help = [
   "promptkit [--json | --summary] --suite <directory|file.jsonl> <contract>",
   "promptkit [--json | --summary] --compare [--strict] <before> <after> <contract>",
   "  before/after: directory or .jsonl file with string fields id and text",
+  "promptkit [--json | --summary] --reconcile <original.tsv> <output.tsv>",
   "promptkit --demo",
 ].join("\n");
 const file = path=>readFileSync(path,"utf8");
@@ -49,10 +51,20 @@ function main(){
     if(demo.error) throw demo.error;
     return demo.status ?? 2;
   }
-  const mode = argv[0]==="--compare"?"compare":argv[0]==="--suite"?"suite":"check";
-  if (argv.length!==({compare:4,suite:3,check:2})[mode] ||
+  const mode = argv[0]==="--reconcile"?"reconcile":argv[0]==="--compare"?"compare":argv[0]==="--suite"?"suite":"check";
+  if (argv.length!==({compare:4,suite:3,check:2,reconcile:3})[mode] ||
       (mode==="check" && argv[0].startsWith("--"))) throw Error(help);
   const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
+  if(mode==="reconcile"){
+    const report=reconcileOrders(engine,file(argv[1]),file(argv[2]));
+    const {ok,counts}=report;
+    if(json)console.log(JSON.stringify({mode,...(brief?{ok,counts}:report)}));
+    else {
+      console.log("金额一致 "+counts.matched+" · 金额不符 "+counts.changed+" · 漏单 "+counts.missing+" · 多单 "+counts.extra);
+      if(!ok)console.log(orderDifferences(report));
+    }
+    return ok?0:1;
+  }
   const contract=engine.compile(file(mode==="check"?argv[0]:argv.at(-1)));
   if(!contract.ok){
     if(json) console.log(JSON.stringify(brief?{mode:"contract",ok:false,codes:contract.diagnostics.map(d=>d.code)}:{mode:"contract",...contract}));

@@ -8,7 +8,13 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [Download the single HTML file](dist/promptkit.html) using GitHub’s **Download raw file** button, then open it in a modern browser. The demo includes four paired examples, the WebAssembly engine and attribution notices. No development tools are required.
 
-The first tab checks order IDs and amounts locally. Click **一键修复并复查** to fix the quoted number in the sample. Use **粘贴我的订单** for up to 500 two-column rows of IDs and nonnegative amounts in yuan, with up to 12 digits before the decimal point and two after. Duplicate IDs, missing values and ambiguous amounts require manual review. Only formatting is checked. Switch to **版本对比** for paired regression testing.
+On the first tab click **开始核对** to compare original and transcribed orders by exact ID. A02 reads 63.80 instead of 36.80. The report separates changed amounts, missing IDs and extra IDs. Row order is irrelevant. Equivalent decimal spellings compare equal. Duplicate IDs or invalid amounts block the comparison. The supplied original determines what counts as correct.
+
+    node tools/promptkit.mjs --reconcile examples/compare/original.tsv examples/compare/output.tsv --summary
+
+The example intentionally exits with 1. Matching tables exit with 0 and invalid input with 2. Omit --summary to see discrepancies. Use --json for the complete report including identifiers and amounts.
+
+The **订单检查** tab checks order IDs and amounts locally. Click **一键修复并复查** to fix the quoted number in the sample. Use **粘贴我的订单** for up to 500 two-column rows of IDs and nonnegative amounts in yuan, with up to 12 digits before the decimal point and two after. Duplicate IDs, missing values and ambiguous amounts require manual review. Only formatting is checked. Switch to **版本对比** for paired regression testing.
 
 ## Run
 

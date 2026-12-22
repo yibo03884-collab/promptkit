@@ -4,9 +4,9 @@
 
 **项目仓库**　https://github.com/yibo03884-collab/promptkit
 
-**0.2.3 代码与演示**　[开发分支](https://github.com/yibo03884-collab/promptkit/tree/feature/jsonl) · [离线网页](dist/promptkit.html)
+**0.2.4 代码与演示**　[开发分支](https://github.com/yibo03884-collab/promptkit/tree/feature/jsonl) · [离线网页](dist/promptkit.html)
 
-**版本与许可**　0.2.3 · Apache-2.0
+**版本与许可**　0.2.4 · Apache-2.0
 
 ## 问题
 
@@ -18,6 +18,8 @@
 
 ## 技术与验证
 
+- 对照用户提供的原单，按编号定位错金额、漏单和多单。用两份总额完全相同、每笔金额均错配的 500 笔模拟订单复查，500 笔差异全部识别。原单本身的准确性仍由使用者确认。
+
 - 0.2.2 用 1,000 组构造样本验证了按编号对比。两批通过率都是 50%，仍识别出 250 条新增失败。详见[验证记录](docs/validation.md)。
 - JSON Pointer 定位嵌套对象和数组。正则使用 Thompson NFA，重复分组通过状态去重处理。缩减过程保留诊断码、消息与重复次数。对 160 条构造的单行 JSON，结构缩减后总字节数从 14,925 降至 4,105，全部保留原诊断。
 - 0.2.1 在 [Windows 和 Linux](https://github.com/yibo03884-collab/promptkit/actions/runs/51065073613) 上的 JS、Wasm、Wasm-GC、Native 调试版和发布版均通过 142 项测试。另有 12 项集成测试和独立 MoonBit 模块接入验证。
@@ -25,6 +27,6 @@
 
 ## 演示与归属
 
-双击 dist/promptkit.html，点击「一键修复并复查」，再切换至「版本对比」查看订单 04 的变化。也可粘贴两列订单，检查缺失金额和重复编号。也可按 README 使用 CLI 或生成离线 HTML。
+双击 dist/promptkit.html，点击「开始核对」，查看 AI 如何把 36.80 写成 63.80。核实后点「改为 36.80」复查。切换至「版本对比」查看订单 04 的格式变化。参照 README 可在命令行重复同样的测试。
 
 项目由参赛者使用 AI 辅助开发。结构规则参考 JSON Schema 与 JSON Pointer，缩减参考 delta debugging。编译产物包含 MoonBit 标准库，随附根目录与 third_party/moonbit-core 下的归属声明及许可证。外部语料不随项目分发。

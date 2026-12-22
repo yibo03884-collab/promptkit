@@ -68,12 +68,66 @@ button[aria-pressed=true]{background:#e8efff;color:#164acb}
 #quick h1{font-size:21px}#quick h2{font-size:17px}#quick .lead{padding:14px}
 #quick .actions button{flex:auto}#quick .toolbar{display:grid;gap:10px}
 #quick td:first-child{max-width:95px}#quick table{font-size:13px}}
+#pairs{max-width:900px;margin:auto}#pairs .muted{font-size:14px}
+#pairs textarea{min-height:150px;padding:15px 18px;line-height:1.75;tab-size:14;font-size:16px}
+#pairs .label{background:#f8faff;border-bottom:1px solid #e4e9f1;padding:12px 18px;font-weight:650}
+#pairs .label span{border-radius:6px;padding:3px 8px;color:#1650af;background:#e9f0ff;margin-right:8px}
+#pairs .label.right span{color:#006754;background:#d7f6ea}
+#pairs .primary{padding:10px 24px}
+#pairs .pairBar{margin-top:16px}
+#pairs .pairIntro{padding:20px;background:#edf3ff;overflow-wrap:anywhere}
+#pairs .pairIntro.done{background:#e8f8ef}#pairs h2{font-size:20px}
+#pairs .pairScroll{max-height:410px;overflow:auto}
+#pairs th{position:sticky;top:0}
+#pairs th,#pairs td{white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#pairs td button{display:inline-block;background:#2255ce;color:#fff;padding:6px 12px}
+#pairs .diffrow{background:#fff5ef}#pairs #pairAlert:empty{display:none}
+#pairs #pairAlert{margin-top:12px}#pairs .actions{gap:8px}
+#pairs .note{margin-top:16px}
+@media(max-width:800px){#pairs .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+#pairs .label{padding:10px}#pairs textarea{font-size:14px;tab-size:9;padding:10px}
+#pairs small{font-size:12px}}
+@media(max-width:580px){nav button{font-size:13px;padding:8px 2px}
+#pairs h1{font-size:21px}#pairs h2{font-size:17px}#pairs .label span{display:none}
+#pairs .label small{display:none}#pairs .pairIntro{padding:15px}
+#pairs .primary{flex:auto}#pairs .pairBar .actions{flex:1}
+#pairs th,#pairs td{padding:10px 4px}#pairs td button{padding:6px}
+#pairs .pairScroll table{table-layout:fixed}#pairs .pairScroll th:last-child{width:30%}
+#pairs .pairScroll th:first-child{width:18%}}
 </style></head>
 <body><header><div class="wrap"><div class="brand"><span class="mark">{✓}</span>promptkit</div>
-<nav><button id="orders" class="active">订单检查</button><button id="batch">版本对比</button><button id="single">单条检查</button></nav>
+<nav><button id="reconcile" class="active">原单核对</button><button id="orders">订单检查</button><button id="batch">版本对比</button><button id="single">单条检查</button></nav>
 <span id="runtime" class="badge">本机处理，不上传</span></div></header>
 <main class="wrap">
-<section id="quick">
+<section id="pairs">
+<div class="title"><div><h1>AI 有没有抄错金额？</h1>
+<p class="muted">按订单号逐笔核对，顺序打乱也能找出差异。</p></div>
+<button id="newPair">粘贴我的两张表</button></div>
+<div id="pairEdit">
+<div class="grid">
+<div class="panel"><div class="row label"><label for="originalTable"><span>1</span>原单</label><small>用作核对依据</small></div>
+<textarea id="originalTable" spellcheck="false" rows="5" placeholder="A01 89.90&#10;A02 36.80"></textarea></div>
+<div class="panel"><div class="row label right"><label for="aiTable"><span>2</span>AI 整理的表</label><small>待检查</small></div>
+<textarea id="aiTable" spellcheck="false" rows="5" placeholder="A01 89.90&#10;A02 63.80"></textarea></div>
+</div>
+<p role="alert" class="bad" id="pairError"></p>
+<div class="row pairBar"><p id="pairGuide" class="muted">已放入四笔模拟订单，试试能不能找出抄错的那一笔。</p>
+<div class="actions"><button id="resetPair">恢复示例</button><button id="runPair" class="primary">开始核对</button></div></div>
+</div>
+<div id="pairResult" hidden>
+<div class="panel">
+<div class="pairIntro" id="pairIntro" aria-live="polite">
+<small id="pairCounts"></small><h2 id="pairVerdict"></h2><p id="pairAdvice"></p></div>
+<div class="pairScroll"><table><thead><tr><th>订单号</th><th>原单金额</th><th>AI 金额</th><th>核对结果</th></tr></thead><tbody id="pairRows"></tbody></table></div>
+<div class="row pad"><div class="actions"><button id="copyPair">复制差异</button><button id="editPair">返回表格</button><button id="undoPair" hidden>撤销更正</button></div>
+<button id="filterPair">只看差异</button></div></div>
+<p id="pairAlert" role="status"></p><textarea hidden readonly class="panel card" id="pairCopyText" aria-label="待复制的结果"></textarea>
+</div>
+<details class="card muted"><summary>怎样用自己的数据？</summary>
+<p class="note">点「粘贴我的两张表」。分别复制原单与 AI 整理结果的订单号、金额两列，每行一笔。可用空格、制表符或简单的 Markdown 表格。每张表最多 500 笔，金额单位为元。</p>
+<p class="note">订单号区分大小写，保留开头的零。金额按数值比较，5 和 5.00 算作相同。重复编号、负数、缺少金额等情况需先核实。核对只说明两张表是否一致，原单本身请自行确认。</p></details>
+</section>
+<section id="quick" hidden>
 <div class="title"><div><h1>检查 AI 整理的订单</h1><p class="muted">只检查编号和金额格式。实际金额请对照原单。</p></div>
 <button id="pasteOrders">粘贴我的订单</button></div>
 <div class="panel pad" id="editOrders" hidden>
@@ -117,6 +171,6 @@ button[aria-pressed=true]{background:#e8efff;color:#164acb}
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.3 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.4 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

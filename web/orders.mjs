@@ -67,3 +67,50 @@ export function ordersText(rows) {
     throw Error("请先处理所有问题，再复制。");
   return ["订单号\t金额",...rows.map(r=>r.id+"\t"+r.amount)].join("\n");
 }
+
+// Compare canonical decimal digits, never a floating-point difference.
+// Both columns have already passed the exact-shape checks above.
+function orderValue(amount) {
+  const [whole,part=""]=amount.split(".");
+  return whole+"."+part.padEnd(2,"0");
+}
+
+export function reconcileOrders(engine, original, output) {
+  function loadSide(text,side,label) {
+    let rows;
+    try { rows=checkOrders(engine,text) }
+    catch(e){throw Object.assign(Error(label+" · "+e.message),{side})}
+    const invalid=rows.find(row=>row.issue);
+    if(invalid)throw Object.assign(Error(label+"第 "+invalid.line+" 行 · "+invalid.issue),{side,line:invalid.line});
+    return new Map(rows.map(row=>[row.id,row.suggestion??row.amount]));
+  }
+  const source=loadSide(original,"source","原单");
+  const actual=loadSide(output,"output","AI 表格");
+  const counts={matched:0,changed:0,missing:0,extra:0};
+  const rows=[];
+  for(const id of new Set([...source.keys(),...actual.keys()])){
+    const expected=source.get(id)??null, observed=actual.get(id)??null;
+    const kind=expected===null?"extra":observed===null?"missing":
+      orderValue(expected)===orderValue(observed)?"matched":"changed";
+    counts[kind]++;
+    rows.push({id,expected,observed,kind});
+  }
+  return {ok:counts.matched===rows.length,counts,rows};
+}
+
+export function orderDifferences(report) {
+  const labels={changed:"金额不符",missing:"漏单",extra:"多单"};
+  return ["订单号\t原单金额\tAI 金额\t问题",...report.rows.filter(r=>r.kind!=="matched")
+    .map(r=>[r.id,r.expected??"",r.observed??"",labels[r.kind]].join("\t"))].join("\n");
+}
+
+export function replaceOrderAmount(engine, text, id, value) {
+  const row=checkOrders(engine,text).find(r=>r.id===id);
+  if(!row || row.issue || !/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(value))
+    throw Error("请核对订单号和原单金额。");
+  const lines=text.replace(/\r\n?/g,"\n").split("\n");
+  const i=row.line-1, pos=lines[i].lastIndexOf(row.amount);
+  if(pos<0)throw Error("未找到对应金额。");
+  lines[i]=lines[i].slice(0,pos)+value+lines[i].slice(pos+row.amount.length);
+  return lines.join("\n");
+}
