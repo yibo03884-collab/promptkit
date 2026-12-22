@@ -1,6 +1,6 @@
 {
   "name": "promptkit-cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "给 LLM 输出定一份契约，然后每条输出都过一遍体检（MoonBit 写，判定逻辑全在 MoonBit 库里）",
   "license": "Apache-2.0",
   "type": "module",
@@ -19,13 +19,18 @@
     "examples/samples/missing_title.json",
     "examples/samples/messy.json",
     "examples/regression/",
-    "README.md"
+    "README.md",
+    "web/",
+    "dist/promptkit.wasm",
+    "examples/compare/"
   ],
   "scripts": {
     "sync-dist": "node tools/sync-dist.mjs",
     "check-dist": "node tools/sync-dist.mjs --check",
     "demo": "node tools/promptkit.mjs --demo",
-    "suite": "node tools/promptkit.mjs --suite examples/regression examples/contract/review.pcontract"
+    "suite": "node tools/promptkit.mjs --suite examples/regression examples/contract/review.pcontract",
+    "compare": "node tools/promptkit.mjs --compare examples/compare/v1 examples/compare/v2 examples/compare/receipt.pcontract",
+    "test": "node --test tools/integration.test.mjs"
   },
   "engines": {
     "node": ">=18"

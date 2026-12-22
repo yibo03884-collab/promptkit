@@ -1,0 +1,5 @@
+version 1
+field /order/id string required
+field /order/total number required min 0
+field status string required enum paid,pending
+banned 机密

@@ -6,7 +6,9 @@
 | 版本 | `1.0.0-rc2+ca74ebe6d`（随 MoonBit 工具链 `moon 0.1.20261207` 安装，见上游 `moon.mod` 与 `moon version`） |
 | 来源 | <https://github.com/moonbitlang/core> |
 | 许可证 | Apache-2.0（`LICENSE` 为上游许可证逐字副本，`NOTICE` 为上游 NOTICE 逐字副本） |
-| 本仓库改了什么 | 无。只做了编译（MoonBit → JavaScript），源码未改 |
+| 本仓库改了什么 | 无。只做了编译（MoonBit → JavaScript / WebAssembly），源码未改 |
+
+浏览器和 Node 文件检查使用的 `dist/promptkit.wasm` 同样编入了 MoonBit 标准库。发布时随附根目录和此目录的声明与许可证。
 
 ## 为什么这里要放一份上游声明
 

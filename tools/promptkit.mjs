@@ -1,84 +1,84 @@
 #!/usr/bin/env node
-// tools/promptkit.mjs —— 薄薄一层 Node 壳：只负责读文件，然后调用 MoonBit 编译出的 CLI。
-//
-// 为什么需要它：MoonBit 的 core 没有文件系统包，而 `extern "js"` 在 wasm 后端是硬错误，
-// 没法在同一个包里按目标门控。所以「读文件」这件事放在 Node 侧，判定逻辑仍然 100% 在 MoonBit 的库里。
-//
-// 用法：
-//   node tools/promptkit.mjs examples/contract/news.pcontract examples/samples/messy.json
-//   node tools/promptkit.mjs --suite examples/regression examples/contract/review.pcontract
-//   node tools/promptkit.mjs --demo
-//
-// 前置：moon build --target js --release（生成 _build/js/release/build/cmd/cli/cli.js；debug 产物也认）
-//
-// 退出码：0 合规 / 1 有 Error（批量模式下 = 有样本没通过）/ 2 契约或输入读不了
+import {readFileSync, readdirSync} from "node:fs";
+import {join} from "node:path";
+import {spawnSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
+import {createEngine, suite, compare} from "../web/engine.mjs";
 
-import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
-import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { dirname, join, resolve } from "node:path";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(here, "..");
-
-const candidates = [
-  join(root, "dist/cli.js"),
-  join(root, "_build/js/release/build/cmd/cli/cli.js"),
-  join(root, "_build/js/debug/build/cmd/cli/cli.js"),
-];
-
-const cli = candidates.find((p) => existsSync(p));
-if (!cli) {
-  console.error("找不到编译产物，先跑：moon build --target js");
-  process.exit(2);
+const args = process.argv.slice(2);
+const json = args.includes("--json");
+const argv = args.filter(a=>a!=="--json");
+const help = [
+  "promptkit [--json] <contract> <output>",
+  "promptkit [--json] --suite <directory> <contract>",
+  "promptkit [--json] --compare <before> <after> <contract>",
+  "promptkit --demo",
+].join("\n");
+const file = path=>readFileSync(path,"utf8");
+function directory(dir) {
+  const ids = readdirSync(dir,{withFileTypes:true})
+    .filter(e=>e.isFile() && !e.name.startsWith(".")).map(e=>e.name).sort();
+  return new Map(ids.map(id=>[id,file(join(dir,id))]));
 }
-
-const argv = process.argv.slice(2);
-const env = { ...process.env };
-for (const key of ["PK_SUITE", "PK_CONTRACT", "PK_OUTPUT"]) delete env[key];
-
-function die(msg) {
-  console.error(msg);
-  process.exit(2);
+function diagnostics(list) {
+  return list.map(d=>d.severity+"["+d.code+"] "+d.line+":"+d.column+" "+d.message).join("\n");
 }
-
-function readText(path) {
-  try {
-    return readFileSync(path, "utf8");
-  } catch (e) {
-    die(`读文件失败：${path}（${e.message}）`);
-  }
+function render(r,label) {
+  const lines=[label+"  "+(r.ok?"PASS":"FAIL")+"  "+r.passed+"/"+(r.passed+r.failed)];
+  if (r.diagnostics.length) lines.push(diagnostics(r.diagnostics));
+  if (r.repair.applied.length) lines.push("自动修复",...r.repair.applied,
+    "修复后 "+(r.repair.ok?"PASS":"FAIL")+"（BEGIN）",r.repair.output,"  （END）");
+  return lines.join("\n");
 }
-
-if (argv[0] === "--suite") {
-  const dir = argv[1];
-  const contractPath = argv[2];
-  if (!dir || !contractPath) {
-    die("用法：node tools/promptkit.mjs --suite <样本目录> <契约文件>");
+function main(){
+  if (["--help","-h"].includes(argv[0])) {console.log(help);return 0}
+  if (!json && (!argv.length || (argv.length===1 && argv[0]==="--demo"))) {
+    const env={...process.env};
+    for(const key of ["PK_OUTPUT","PK_CONTRACT","PK_SUITE"]) delete env[key];
+    const demo=spawnSync(process.execPath,[fileURLToPath(new URL("../dist/cli.js",import.meta.url))],{env,stdio:"inherit"});
+    if(demo.error) throw demo.error;
+    return demo.status ?? 2;
   }
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-    die(`样本目录不存在：${dir}`);
+  const mode = argv[0]==="--compare"?"compare":argv[0]==="--suite"?"suite":"check";
+  if (argv.length!==({compare:4,suite:3,check:2})[mode] ||
+      (mode==="check" && argv[0].startsWith("--"))) throw Error(help);
+  const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
+  const contract=engine.compile(file(mode==="check"?argv[0]:argv.at(-1)));
+  if(!contract.ok){
+    if(json) console.log(JSON.stringify({mode:"contract",...contract}));
+    else console.error(diagnostics(contract.diagnostics));
+    return 2;
   }
-  // 目录里每个文件就是一个样本，文件名排序即顺序；id 用文件名。
-  const names = readdirSync(dir)
-    .filter((n) => !n.startsWith(".") && statSync(join(dir, n)).isFile())
-    .sort();
-  if (names.length === 0) {
-    die(`样本目录是空的：${dir}`);
+  let data;
+  if (mode==="compare") {
+    data=compare(engine,directory(argv[1]),directory(argv[2]));
+    if (!json) {
+      console.log("通过 "+data.before.passed+"/"+data.before.total+" → "+data.after.passed+"/"+data.after.total);
+      console.log("改善 "+data.improvements.length+" · 新增失败 "+data.regressions.length+" · 持续失败 "+data.unchangedFailures.length);
+      for(const r of data.after.results) if(data.regressions.includes(r.id)) console.log(render(r,r.id));
+    }
+  } else if (mode==="suite") {
+    const s=suite(engine,directory(argv[1]));
+    data={ok:s.passed===s.total,...s};
+    if (!json) {
+      for (const r of s.results) {
+        console.log((r.ok?"✓ ":"✗ ")+r.id+"  "+r.passed+"/"+(r.passed+r.failed));
+        if (!r.ok) {
+          console.log(diagnostics(r.diagnostics));
+          if (r.minimal!==null) console.log("缩减样本",r.minimal);
+        }
+      }
+      console.log("通过率："+s.passed+"/"+s.total+" = "+(s.passRate*100).toFixed(1)+"%");
+    }
+  } else {
+    data=engine.evaluate(file(argv[1]));
+    if(!json) console.log(render(data,"本次检查"));
   }
-  env.PK_CONTRACT = readText(contractPath);
-  env.PK_SUITE = JSON.stringify(
-    names.map((n) => ({ id: n, text: readText(join(dir, n)) })),
-  );
-} else if (argv[0] === "--demo" || argv.length === 0) {
-  // 什么都不传：交给 CLI 跑内置示例。
-} else if (argv.length >= 2) {
-  env.PK_CONTRACT = readText(argv[0]);
-  env.PK_OUTPUT = readText(argv[1]);
-} else if (argv.length === 1) {
-  die("只给了一个文件。检查一份输出要两个参数：<契约> <输出>");
+  if(json) console.log(JSON.stringify({mode,...data}));
+  return data.ok?0:1;
 }
-
-const r = spawnSync(process.execPath, [cli], { env, stdio: "inherit" });
-if (r.error) die(r.error.message);
-process.exit(r.status ?? 2);
+try {process.exitCode=main()} catch(e) {
+  if(json) console.log(JSON.stringify({ok:false,mode:"error",message:e.message}));
+  else console.error(e.message);
+  process.exitCode=2;
+}

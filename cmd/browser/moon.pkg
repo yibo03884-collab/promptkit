@@ -1,0 +1,10 @@
+import {
+  "moonbitlang/core/json",
+  "promptkit/promptkit/src/contract",
+  "promptkit/promptkit/src/diag",
+  "promptkit/promptkit/src/check",
+  "promptkit/promptkit/src/repair",
+  "promptkit/promptkit/src/suite",
+}
+
+pkgtype(kind: "foreign_library")

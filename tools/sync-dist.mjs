@@ -49,23 +49,18 @@ if (!existsSync(built)) {
 
 const compiled = readFileSync(built);
 const fresh = Buffer.concat([Buffer.from(BANNER, "utf8"), compiled]);
-if (check) {
-  if (!existsSync(dist)) {
-    console.error("dist/cli.js 不存在，跑 node tools/sync-dist.mjs 生成");
-    process.exit(1);
+const wasm = join(root, "_build/wasm/release/build/cmd/browser/browser.wasm");
+if (!existsSync(wasm)) throw Error("Run moon build cmd/browser --target wasm --release");
+for (const [file, data] of [[dist, fresh], [join(root,"dist/promptkit.wasm"), readFileSync(wasm)]]) {
+  if (check) {
+    if (!existsSync(file) || !readFileSync(file).equals(data)) {
+      console.error(file, "differs from the release build");
+      process.exitCode = 1;
+      continue;
+    }
+  } else {
+    mkdirSync(dirname(file), {recursive:true});
+    writeFileSync(file, data);
   }
-  const old = readFileSync(dist);
-  if (Buffer.compare(old, fresh) !== 0) {
-    console.error(
-      `dist/cli.js 已过期：dist ${old.length} B，最新构建 ${fresh.length} B。` +
-        "跑 node tools/sync-dist.mjs 更新并提交。",
-    );
-    process.exit(1);
-  }
-  console.log(`dist/cli.js 与最新构建一致（${fresh.length} B）`);
-  process.exit(0);
+  console.log(check ? "Verified" : "Updated", file, data.length);
 }
-
-mkdirSync(dirname(dist), { recursive: true });
-writeFileSync(dist, fresh);
-console.log(`dist/cli.js 已更新（${fresh.length} B）`);
