@@ -4,7 +4,7 @@ import {join} from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {reconcileOrders,orderDifferences} from "../web/orders.mjs";
-import {parseJsonl} from "../web/samples.mjs";
+import {decodeInput,parseJsonl} from "../web/samples.mjs";
 import {createEngine, suite, compare, summary} from "../web/engine.mjs";
 
 const args = process.argv.slice(2);
@@ -21,7 +21,7 @@ const help = [
   "  --reference <file|directory|file.jsonl> for check, --suite or --compare",
   "promptkit --demo",
 ].join("\n");
-const file = path=>readFileSync(path,"utf8");
+const file = path=>decodeInput(readFileSync(path),true);
 function batchInput(dir) {
   const stat=statSync(dir);
   if(!stat.isDirectory()){

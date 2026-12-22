@@ -2,15 +2,23 @@
 export function createEngine(bytes) {
   const module = new WebAssembly.Module(bytes);
   const wasm = new WebAssembly.Instance(module).exports;
-  function call(name, text, ...args) {
+  function call(name,text,expected) {
+    // Validate both inputs before touching the shared scalar buffer. A lone
+    // surrogate has no MoonBit Char and would otherwise be silently dropped.
+    if(/[\uD800-\uDFFF]/u.test(text) || (expected!==undefined && /[\uD800-\uDFFF]/u.test(expected)))
+      throw Error("输入含不完整的 Unicode 字符");
+    let split=0;
+    if(expected!==undefined){
+      for(const ch of expected){wasm.push(ch.codePointAt(0));split++}
+    }
     for (const ch of text) wasm.push(ch.codePointAt(0));
-    const length = wasm[name](...args);
+    const length = expected===undefined ? wasm[name]() : wasm[name](split);
     let json = "";
     for (let i = 0; i < length; i++) json += String.fromCodePoint(wasm.at(i));
     return JSON.parse(json);
   }
   function reference(expected,text,action="reference"){
-    const r=call(action,expected+text,Array.from(expected).length);
+    const r=call(action,text,expected);
     if(r.invalid)throw Error("参考答案无效 · "+(r.diagnostics[0]?.message??"请检查输入"));
     return r;
   }
@@ -22,10 +30,12 @@ export function createEngine(bytes) {
     result.referenceOk=extra.ok;
     result.ok=result.ok && extra.ok;
     if(extra.ok)result.passed++;else result.failed++;
+    // Only suppress parser errors already emitted by the base check. Missing
+    // reference fields all point to the root, even when their names differ.
+    const location=d=>d.code+":"+d.line+":"+d.column;
+    const reported=new Set(result.diagnostics.map(location));
     for(const d of extra.diagnostics){
-      // The base engine already reports malformed JSON and duplicate keys.
-      if(!result.diagnostics.some(x=>x.code===d.code && x.line===d.line && x.column===d.column))
-        result.diagnostics.push(d);
+      if(!reported.has(location(d)))result.diagnostics.push(d);
     }
     const repaired=result.repair;
     const after=repaired.applied.length ? reference(expected,repaired.output) : extra;

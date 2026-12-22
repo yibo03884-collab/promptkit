@@ -4,6 +4,14 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## Missing fields on an already failing row
+
+In [this order](examples/missing-fields/), the first output lacks the order ID and the second lacks both ID and amount. Both pass rates are zero. Strict comparison blocks the newly missing amount. The report lists both missing fields even though they share a source position.
+
+    node tools/promptkit.mjs --compare examples/missing-fields/before.jsonl examples/missing-fields/after.jsonl examples/missing-fields/rule.pcontract --reference examples/missing-fields/expected.jsonl --strict
+
+Expect exit code 1. Invalid UTF-8 files, duplicate top-level JSONL keys and unpaired surrogates in decoded IDs or text stop the run with exit code 2. Malformed model JSON inside valid text remains a sample failure.
+
 ## Try a rating correction offline
 
 Download the [standalone replay](docs/review-run.html) with **Download raw file** and open it locally. Click **按原评分复查** to check the original ratings, then **试改为 3.5 分** to change review 09 on a copy. The detailed prompt now passes 10 of 20 checks instead of 9, while three regressions remain. The saved records and original totals stay intact. The same demo opens from **体验评分复查** in the [workbench](dist/promptkit.html).

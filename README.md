@@ -31,6 +31,16 @@
 - 核对按样本增加一组检查。修改建议须通过同一份参考答案复查，工具不会直接复制标准答案。启用参考核对后，完整报告里有两种可选结果。**参考字段摘录**（`referenceExcerpt`）只复现参考值错误，可能省略其他必填项。**精简样本**（`minimal`）同时保留原契约和参考核对的全部诊断。无法缩短时对应项为 `null`。只核对指定字段，参考值本身仍需核实。普通比较仍只拦截从通过变成失败的样本，严格模式也会拦截原来就失败的样本新增的错误诊断。
 - MoonBit 调用方可使用 @check.check_reference(expected, output)。Err 表示参考无效，Ok 内的报告描述输出是否符合参考。可运行 [独立接入示例](tools/consumer.mjs) 复查。
 
+## 两版都没通过，怎么看出新版更差？
+
+[这笔订单](examples/missing-fields/)的原版漏了订单号，新版还漏了金额。两边通过率都是 0%，普通对比报告新问题，严格模式会拦截这次变化。在工作台「版本对比」里展开设置，分别选择 before.jsonl、after.jsonl 和 expected.jsonl，把 rule.pcontract 的内容粘贴到「对比契约」，勾选「严格模式」并运行。也可以执行下方命令。
+
+    node tools/promptkit.mjs --compare examples/missing-fields/before.jsonl examples/missing-fields/after.jsonl examples/missing-fields/rule.pcontract --reference examples/missing-fields/expected.jsonl --strict
+
+预期退出码为 1。「本次新增」只标在金额旁。样本原先就没通过，所以「新增失败」条数仍为 0。
+
+![订单号原先就缺失，金额是新漏填的字段](docs/missing-fields.png)
+
 ## 双击体验订单检查
 
 [打开离线版文件](dist/promptkit.html)，点 GitHub 右上方的 **Download raw file**，下载后双击即可使用。页面内置四组订单示例，不需要安装开发工具。也可以从源码压缩包中直接打开 dist/promptkit.html。
@@ -109,7 +119,7 @@ node tools/promptkit.mjs --compare examples/compare/v1 examples/compare/v2 examp
     {"id":"04","text":"{\"order\":{\"id\":\"A04\",\"total\":5},\"status\":\"paid\"}"}
     {"id":"05","text":"回复被截断了\n{"}
 
-按 id 精确匹配，忽略行序。空行、重复编号、缺失配对或格式错误会中止检查。可将一个目录与一个 JSONL 文件对比，此时 id 必须包含对应文件的扩展名。只检查一批数据时，用 --suite 传入 JSONL 路径和契约路径。
+按 id 精确匹配，忽略行序。空行、重复编号、同一记录含重复的顶层键、缺失配对或格式错误会中止检查。输入文件必须是有效 UTF-8。记录的 id 和 text 中不能含孤立的 Unicode 代理码元。text 里保存的模型原文仍可包含不合法的 JSON，工具会按样本报告错误。可将一个目录与一个 JSONL 文件对比，此时 id 必须包含对应文件的扩展名。只检查一批数据时，用 --suite 传入 JSONL 路径和契约路径。
 
 ### 发现持续失败样本里的新问题
 

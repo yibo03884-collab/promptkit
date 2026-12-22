@@ -422,3 +422,97 @@ test("workbench contains the standalone review offline with one shared Wasm payl
   assert.equal(html.split(data.wasm).length,2);
   assert.match(html,/sandbox="allow-scripts"/);
 });
+
+test("strict comparison catches a second missing reference even at the same location",()=>{
+  const e=createEngine(bytes);
+  assert.ok(e.compile("version 1\nfield note string optional").ok);
+  const rows=text=>new Map([["private-01",text]]);
+  const before=rows('{"b":5}'),after=rows("{}"),refs=rows('{"a":1,"b":5}');
+  const report=compare(e,before,after,true,refs);
+  assert.equal(report.ok,false);
+  assert.deepEqual(report.regressions,[]);
+  assert.deepEqual(report.after.results[0].diagnostics.map(d=>d.message),["缺少参考字段 a","缺少参考字段 b"]);
+  assert.deepEqual(report.newErrors[0].diagnostics.map(d=>d.message),["缺少参考字段 b"]);
+  assert.equal(summary(report).after.codes.C016,2);
+  assert.equal(summary(report).changedFailures,1);
+  assert.equal(compare(e,before,after,false,refs).ok,true);
+  assert.equal(compare(e,after,before,true,refs).ok,true);
+  for(const raw of ["[]","{",'{"a":1,"a":1}']){
+    assert.deepEqual(e.evaluate(raw,'{"a":1,"b":5}').diagnostics,e.evaluate(raw).diagnostics);
+  }
+});
+test("JSONL rejects shadowed keys, including escaped keys, without parsing the model text",()=>{
+  const valid=JSON.stringify({id:"一🙂",text:'{"x":1,"x":2}',meta:{id:2,text:'"}:},'},more:[{"id":1}]});
+  assert.equal(parseJsonl(valid).get("一🙂"),'{"x":1,"x":2}');
+  for(const line of [
+    '{"id":"a","id":"b","text":"ok"}',
+    '{"id":"a","text":"bad","te\\u0078t":"ok"}',
+    '{"id":"a","text":"ok","__proto__":{},"__proto__":null}'
+  ])assert.throws(()=>parseJsonl(valid+"\n"+line),/第 2 行.*重复/);
+});
+test("malformed Unicode cannot silently disappear from a reference or contaminate later calls",()=>{
+  const e=createEngine(bytes);
+  assert.ok(e.compile("version 1\nfield note string required").ok);
+  const clean='{"note":""}';
+  for(const ch of ["\ud800","\udfff"]){
+    const broken='{"note":"'+ch+'"}';
+    assert.throws(()=>e.evaluate(broken,clean),/Unicode/);
+    assert.throws(()=>e.evaluate(clean,broken),/Unicode/);
+    assert.throws(()=>e.evaluate(broken),/Unicode/);
+    assert.throws(()=>parseJsonl(JSON.stringify({id:ch,text:clean})),/第 1 行.*Unicode/);
+    assert.throws(()=>parseJsonl(JSON.stringify({id:"a",text:broken})),/第 1 行.*Unicode/);
+    assert.equal(e.evaluate(clean,clean).ok,true);
+  }
+  const good='{"note":"🙂�"}';
+  assert.equal(e.evaluate(good,good).ok,true);
+});
+test("CLI reports strict regression, rejects ambiguous references and invalid bytes before comparison",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-strict-"));
+  try{
+    const files=["before.jsonl","after.jsonl","expected.jsonl","rule"].map(n=>join(dir,n));
+    const [a,b,refs,c]=files;
+    const pack=text=>JSON.stringify({id:"secret",text});
+    writeFileSync(c,"version 1\nfield note string optional");
+    writeFileSync(a,pack('{"b":5}'));writeFileSync(b,pack("{}"));writeFileSync(refs,pack('{"a":1,"b":5}'));
+    const args=["--compare",a,b,c,"--reference",refs];
+    assert.equal(cli(0,...args).ok,true);
+    const strict=cli(1,...args,"--strict","--summary");
+    assert.equal(strict.changedFailures,1);
+    assert.equal(strict.after.codes.C016,2);
+    assert.equal(JSON.stringify(strict).includes("secret"),false);
+    writeFileSync(refs,'{"id":"secret","text":"bad","text":"{\\"b\\":5}"}');
+    assert.match(cli(2,...args).message,/第 1 行.*重复/);
+    writeFileSync(refs,pack('{"b":5}'));
+    writeFileSync(b,Buffer.concat([Buffer.from('{"id":"secret","text":"'),Buffer.from([0xff]),Buffer.from('"}')]));
+    assert.match(cli(2,...args).message,/UTF-8/);
+    assert.deepEqual(cli(2,...args,"--summary"),{ok:false,mode:"error",message:"输入或运行错误"});
+  }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test("all 256 presence transitions for four reference fields match the set of newly missing fields",()=>{
+  const e=createEngine(bytes);
+  assert.ok(e.compile("version 1\nfield note string optional").ok);
+  const keys=["订单号","金额","paid","sku"],values=["A01",58,false,null];
+  const samples=Array.from({length:16},(_,mask)=>{
+    const data={};
+    for(const [i,key] of keys.entries())if(mask & (1<<i))data[key]=values[i];
+    return new Map([["01",JSON.stringify(data)]]);
+  });
+  for(const [prev,a] of samples.entries())for(const [next,b] of samples.entries()){
+    const report=compare(e,a,b,true,samples[15]);
+    const lost=keys.filter((_,i)=>(prev & ~next) & (1<<i));
+    assert.equal(report.ok,lost.length===0);
+    assert.equal(report.regressions.length,Number(prev===15 && next!==15));
+    const added=report.newErrors.flatMap(row=>row.diagnostics.map(d=>d.message));
+    assert.deepEqual(added,prev===15?[]:lost.map(key=>"缺少参考字段 "+key));
+  }
+});
+test("paired missing-fields fixture shows one new error despite identical pass rates",()=>{
+  const root="examples/missing-fields/";
+  const args=["--compare",root+"before.jsonl",root+"after.jsonl",root+"rule.pcontract","--reference",root+"expected.jsonl"];
+  const normal=cli(0,...args,"--summary");
+  assert.equal(normal.changedFailures,1);
+  assert.equal(normal.before.passed,normal.after.passed);
+  const strict=cli(1,...args,"--strict");
+  assert.deepEqual(strict.newErrors[0].diagnostics.map(d=>d.message),["缺少参考字段 金额"]);
+});

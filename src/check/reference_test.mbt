@@ -87,3 +87,15 @@ test "malformed, ambiguous or duplicate output fails without invalidating refere
     assert_false(reference_result("{\"a\":1}", bad).ok)
   }
 }
+
+///|
+test "each missing reference has a diagnostic, including at the same position" {
+  let r = reference_result("{\"a\":1,\"b\":5,\"/rows/0/id\":true}", "{}")
+  assert_false(r.ok)
+  assert_eq(r.failed, 1)
+  assert_eq(r.diags.length(), 3)
+  for d in r.diags {
+    assert_eq(d.code, "C016")
+    assert_true(d.pos == r.diags[0].pos)
+  }
+}

@@ -1,6 +1,6 @@
 import {createEngine} from "./engine.mjs";
 import {checkOrders,ordersText,reconcileOrders,replaceOrderAmount,orderDifferences} from "./orders.mjs";
-import {selectedSamples} from "./samples.mjs";
+import {decodeInput,selectedSamples} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
 $("openReview").onclick=()=>{
@@ -82,7 +82,11 @@ function show(r,name){
   add(row,"h2",name+" · "+(r.ok?"检查通过":"检查未通过"),r.ok?"ok":"bad");
   if(r.referenceOk!==undefined)add(box,"p",r.referenceOk?"参考字段一致":"未能通过参考答案核对",r.referenceOk?"ok":"bad");
   add(row,"small",r.passed+"/"+(r.passed+r.failed)+" 项通过");
-  for(const d of r.diagnostics) add(box,"div",d.code+"　"+d.line+" 行 "+d.column+" 列　"+d.message,"error "+(d.severity==="warning"?"warn":"bad"));
+  const added=batch?new Set(result.newErrors.find(row=>row.id===name)?.diagnostics):undefined;
+  for(const d of r.diagnostics){
+    const prefix=added?.has(d)?"本次新增 · ":"";
+    add(box,"div",prefix+d.code+"　"+d.line+" 行 "+d.column+" 列　"+d.message,"error "+(d.severity==="warning"?"warn":"bad"));
+  }
   if(batch){
     for(const row of $("rows").children)row.querySelector("button").setAttribute("aria-pressed",String(row.firstElementChild.textContent===name));
     diff(box,lastBefore.get(name),lastAfter.get(name),"原版","新版");
@@ -139,7 +143,7 @@ function paint(data){
 }
 async function files(id) {
   const list=[...$(id).files];
-  const map=new Map(await Promise.all(list.map(async f=>[f.name,await f.text()])));
+  const map=new Map(await Promise.all(list.map(async f=>[f.name,decodeInput(await f.arrayBuffer())])));
   if(list.length!==map.size)throw Error("同一版本不能出现重复文件名");
   return selectedSamples(map);
 }
