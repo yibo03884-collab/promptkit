@@ -7,15 +7,16 @@ const rule="version 1\nfield /order/id string required\nfield /order/total numbe
 const order=(i,total)=>JSON.stringify({order:{id:"A0"+i,total},status:"paid"},null,2);
 const samples=values=>new Map(values.map((v,i)=>["order-0"+(i+1)+".json",order(i+1,v)]));
 const examples={good:order(1,89),repair:"\x60\x60\x60json\n"+order(4,"5")+"\n\x60\x60\x60",messy:'{\n  "order": {\n    "total": -8\n  },\n  "status": "ready",\n  "note": "机密"\n}'};
-let batch=true, result=null, lastAfter=null, revision=0, worker=null, timer;
+let batch=true, result=null, lastBefore=null,lastAfter=null,brief=null,undo=null, revision=0, worker=null, timer;
+function resetUndo(){undo=null;$("undo").disabled=true}
 function clear() {
   revision++; clearTimeout(timer);worker?.terminate();worker=null;
-  result=null;$("fix").disabled=$("download").disabled=true;
+  result=null;brief=null;$("fix").disabled=$("download").disabled=true;
   $("status").textContent="";$("report").replaceChildren();$("stats").replaceChildren();
   $("rows").replaceChildren();$("tablebox").hidden=true;$("run").disabled=false;
 }
 function mode(value){
-  batch=value; clear();
+  batch=value; clear(); resetUndo();
   $("one").hidden=batch;$("comparison").hidden=!batch;
   $("batch").classList.toggle("active",batch);$("single").classList.toggle("active",!batch);
   $("heading").textContent=batch?"输出质量对比":"单条输出检查";
@@ -25,6 +26,39 @@ function mode(value){
 function add(parent,tag,txt,cls=""){
   const n=document.createElement(tag);n.textContent=txt;n.className=cls;parent.append(n);return n;
 }
+// Highlight the first changed line without normalizing input or rendering markup.
+function diff(parent,a,b,left,right,repair=false){
+  if(a===b)return;
+  const old=a.split(/\r?\n/), now=b.split(/\r?\n/);
+  let i=0;
+  while(i<old.length&&i<now.length&&old[i]===now[i])i++;
+  if(i===old.length&&i===now.length)return;
+  const x=Array.from(old[i]??""),y=Array.from(now[i]??"");
+  let from=0,end=0;
+  while(from<Math.min(x.length,y.length)&&x[from]===y[from])from++;
+  while(end<Math.min(x.length,y.length)-from && x[x.length-1-end]===y[y.length-1-end])end++;
+  const pair=add(parent,"div","","grid diff");
+  for(const [chars,title,cls] of [[x,left,"prior"],[y,right,repair?"next":""]]){
+    const pane=add(pair,"div","",cls);
+    add(pane,"small",title+" · 首处差异在第 "+(i+1)+" 行");
+    const prefix=chars.slice(Math.max(0,from-60),from).join("");
+    const line=add(pane,"pre",(from>60?"…":"")+prefix);
+    const fragment=chars.slice(from,chars.length-end);
+    add(line,"mark",fragment.length?fragment.slice(0,500).join("")+(fragment.length>500?"…":""):"∅");
+    line.append(chars.slice(chars.length-end,chars.length-end+60).join("")+(end>60?"…":""));
+  }
+}
+function filterRows(){
+  const term=$("query").value.trim().toLowerCase(), kind=$("filter").value;
+  let count=0;
+  for(const row of $("rows").children){
+    const visible=row.firstElementChild.textContent.toLowerCase().includes(term) && (kind==="all"||row.dataset.kinds.split(" ").includes(kind));
+    row.hidden=!visible;if(visible)count++;
+  }
+  $("empty").hidden=count>0;
+  if($("report").firstChild&&!Array.from($("rows").children).some(row=>!row.hidden&&row.querySelector("button").getAttribute("aria-pressed")==="true"))$("report").replaceChildren();
+}
+$("query").oninput=filterRows;$("filter").onchange=filterRows;
 function show(r,name){
   $("report").replaceChildren();
   const box=add($("report"),"section","","panel card pad");
@@ -32,7 +66,12 @@ function show(r,name){
   add(row,"h2",name+" · "+(r.ok?"检查通过":"检查未通过"),r.ok?"ok":"bad");
   add(row,"small",r.passed+"/"+(r.passed+r.failed)+" 项通过");
   for(const d of r.diagnostics) add(box,"div",d.code+"　"+d.line+" 行 "+d.column+" 列　"+d.message,"error "+(d.severity==="warning"?"warn":"bad"));
+  if(batch){
+    for(const row of $("rows").children)row.querySelector("button").setAttribute("aria-pressed",String(row.firstElementChild.textContent===name));
+    diff(box,lastBefore.get(name),lastAfter.get(name),"原版","新版");
+  }
   if(r.repair.applied.length){
+    if(!batch)diff(box,$("output").value,r.repair.output,"当前文本","修复预览",true);
     add(box,"p","建议修复 · "+r.repair.applied.join("，")+"。复查"+(r.repair.ok?"通过。":"仍有问题。"),"card");
     const details=add(box,"details","","card");add(details,"summary","预览修复结果");add(details,"pre",r.repair.output);
   }
@@ -58,16 +97,22 @@ function paint(data){
   }
   $("tablebox").hidden=false;
   $("caption").textContent=($("after").files.length?"本地文件":"示例订单")+" · "+a.total+" 组";
-  $("summary").textContent=data.ok?"未出现新增失败":"发现新增失败";$("summary").className=data.ok?"ok":"bad";
+  const changed=new Set(data.newErrors.map(x=>x.id));
+  $("summary").textContent=(data.ok?"对比通过":"对比未通过")+(changed.size?" · "+changed.size+" 条旧样本出现新问题":"");$("summary").className=data.ok?"ok":"bad";
   for(const [i,r] of b.results.entries()){
     const old=a.results[i];const row=add($("rows"),"tr","");
-    add(row,"td",r.id);
-    for(const entry of [old,r]) add(row,"td",entry.ok?"✓ 通过":"× 失败",entry.ok?"ok":"bad");
-    add(row,"td",old.ok===r.ok?(r.ok?"保持通过":"持续失败"):r.ok?"已解决":"新增失败",old.ok===r.ok?"muted":r.ok?"ok":"bad");
-    if(old.ok&&!r.ok) row.className="focus";
-    add(add(row,"td",""),"button","查看新版 →").onclick=()=>show(r,r.id);
+    const altered=changed.has(r.id);
+    row.dataset.kinds=[old.ok&&!r.ok?"new":"",altered?"changed":"",!old.ok&&r.ok?"fixed":"",!r.ok?"failed":"",r.diagnostics.some(d=>d.severity==="warning")?"warning":""].join(" ");
+    add(row,"td",r.id).title=r.id;
+    for(const entry of [old,r]) add(row,"td",entry.ok?(entry.diagnostics.length?"有警告":"✓ 通过"):"× 失败",entry.ok?(entry.diagnostics.length?"warn":"ok"):"bad");
+    add(row,"td",altered?"新问题":old.ok===r.ok?(r.ok?"保持通过":"持续失败"):r.ok?"已解决":"新增失败",altered?"warn":old.ok===r.ok?"muted":r.ok?"ok":"bad");
+    if((old.ok&&!r.ok)||(altered&&data.strict)) row.className="focus";
+    add(add(row,"td",""),"button","查看 →").onclick=()=>{
+      show(r,r.id);$("report").scrollIntoView({block:"nearest"});
+    };
   }
-  const first=b.results.find(x=>regressions.includes(x.id))||b.results.find(x=>!x.ok);
+  $("query").value="";$("filter").value="all";$("empty").hidden=true;
+  const first=b.results.find(x=>x.id===regressions[0])||b.results.find(x=>changed.has(x.id))||b.results.find(x=>!x.ok);
   if(first)show(first,first.id);
 }
 async function files(id) {
@@ -79,13 +124,13 @@ async function files(id) {
 async function run(){
   clear();const token=revision;
   $("status").textContent="正在检查…";$("run").disabled=true;
-  const data={bytes,batch,rule:$(batch?"batchrule":"contract").value,text:$("output").value};
+  const data={bytes,batch,strict:$("strict").checked,rule:$(batch?"batchrule":"contract").value,text:$("output").value};
   try{
     if(batch) {
       const [a,b]=await Promise.all([files("before"),files("after")]);
       if(token!==revision)return;
       const demo=!a.size&&!b.size;
-      data.before=demo?samples([89,"36",-20,5]):a;
+      data.before=lastBefore=demo?samples([89,"36",-20,5]):a;
       data.after=lastAfter=demo?samples([89,36,20,"5"]):b;
     }
     const response=await new Promise((resolve,reject)=>{
@@ -96,7 +141,7 @@ async function run(){
     });
     if(token!==revision)return;
     if(response.error)throw Error(response.error);
-    result=response.result;
+    result=response.result;brief=response.brief;
     $("status").textContent="";$("download").disabled=false;
     if(batch)paint(result);
     else{show(result,"当前输出");$("fix").disabled=!result.repair.applied.length}
@@ -104,20 +149,22 @@ async function run(){
   finally{if(token===revision){clearTimeout(timer);worker?.terminate();$("run").disabled=false}}
 }
 function reset(){
+  resetUndo();$("strict").checked=false;$("privacy").value="brief";
   $("before").value=$("after").value="";
   $("contract").value=$("batchrule").value=rule;
   $("output").value=examples.repair;$("settings").open=false;
   run();
 }
-for(const id of ["contract","output","batchrule","before","after"])$(id).oninput=clear;
+for(const id of ["contract","output","batchrule","before","after","strict"])$(id).oninput=()=>{resetUndo();clear()};
 $("single").onclick=()=>{mode(false);run()};$("batch").onclick=()=>{mode(true);run()};
 $("run").onclick=run;$("reset").onclick=reset;
-for(const id of ["good","repair","sample"])$(id).onclick=()=>{$("output").value=examples[id]||examples.messy;run()};
-$("fix").onclick=()=>{if(result){$("output").value=result.repair.output;run()}};
+for(const id of ["good","repair","sample"])$(id).onclick=()=>{resetUndo();$("output").value=examples[id]||examples.messy;run()};
+$("fix").onclick=()=>{if(result){undo=$("output").value;$("undo").disabled=false;$("output").value=result.repair.output;run()}};
+$("undo").onclick=()=>{if(undo!==null){$("output").value=undo;resetUndo();run()}};
 $("download").onclick=()=>{
   if(!result)return;
   const a=document.createElement("a");a.download=batch?"comparison.json":"check.json";
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  a.href=URL.createObjectURL(new Blob([JSON.stringify($("privacy").value==="brief"?brief:result,null,2)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 $("licensePane").ontoggle=async()=>{
   if(!$("licensePane").open)return;

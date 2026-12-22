@@ -37,19 +37,29 @@ input[type=file]{max-width:100%;font:inherit}label input{display:block;margin-to
 a{color:#2453c6}#inputs{margin-top:16px}
 @media(max-width:800px){.grid{grid-template-columns:1fr}.metrics{grid-template-columns:1fr 1fr;gap:8px}.metric{padding:12px}header .wrap{padding:14px 0;gap:12px}nav{order:3;width:100%}nav button{flex:1}h1{font-size:22px}.pad{padding:14px}td,th{padding:10px}.actions{gap:7px}#download{padding:6px 9px}.metric b{font-size:24px}}
 @media(max-width:500px){table{font-size:12px}th,td{padding:10px 5px}td button{font-size:12px}td:first-child{white-space:normal;overflow-wrap:anywhere;max-width:88px}.metric b{font-size:22px}header .wrap{gap:8px}.badge{font-size:12px}}
+select,input[type=search]{font:inherit;color:inherit;padding:7px 10px;border:1px solid #cfd8e5;border-radius:8px;background:white}
+#query{width:160px;min-width:0}.filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#tablebox>div:nth-child(2){max-height:340px}th{position:sticky;top:0}td:first-child{max-width:310px;overflow:hidden;text-overflow:ellipsis}
+button[aria-pressed=true]{background:#e8efff;color:#164acb}
+#report{scroll-margin-top:12px}.diff{margin-top:12px;gap:10px}.diff>div{min-width:0}
+.diff pre{white-space:pre;overflow:auto;margin-top:4px;min-height:44px;max-height:170px;padding:10px}
+.diff mark{border-radius:3px;background:#fbd2ca;color:#971e1a;padding:1px 2px}.diff .prior mark{background:#dbe7ff;color:#153b9a}
+.diff .next mark{background:#cdf2df;color:#0c6138}.diff small{font-weight:600}
+#strict{accent-color:#2357dd}#selection{display:flex;align-items:center;gap:8px}#selection input{margin:0}
+@media(max-width:500px){.filters{width:100%}#query{flex:1}td:first-child{max-width:84px}.diff pre{font-size:13px}.actions select{max-width:150px}}
 </style></head>
 <body><header><div class="wrap"><div class="brand"><span class="mark">{✓}</span>promptkit</div>
 <nav><button id="batch" class="active">版本对比</button><button id="single">单条检查</button></nav>
 <span id="runtime" class="badge">MoonBit · WebAssembly</span></div></header>
 <main class="wrap">
 <div class="title"><div><h1 id="heading">输出质量对比</h1><p class="muted" id="subtitle">同一份契约，逐项比较两个版本的输出。所有检查均在本机完成。</p></div>
-<div class="actions"><button id="reset">恢复示例</button><button id="download" disabled>导出 JSON</button><button id="run" class="primary">运行对比</button></div></div>
+<div class="actions"><button id="reset">恢复示例</button><select id="privacy" aria-label="导出内容"><option value="brief">仅统计，不含原文</option><option value="full">完整报告，含原文</option></select><button id="download" disabled>导出 JSON</button><button id="run" class="primary">运行对比</button></div></div>
 <section id="comparison">
 <div class="metrics" id="stats"></div>
-<div class="panel" id="tablebox"><div class="row pad"><h2 id="caption">订单提取 · 示例数据</h2><span id="summary"></span></div>
-<div style="overflow:auto"><table><thead><tr><th>样本文件</th><th>原版本</th><th>新版本</th><th>变化</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div></div>
-<details class="panel pad card" id="settings"><summary>更换样本或编辑契约</summary>
-<p class="muted">选择两组同名的文本文件，每个文件对应一条输出。留空时使用四组人工构造的订单示例。</p>
+<div class="panel" id="tablebox"><div class="row pad"><h2 id="caption">订单提取 · 示例数据</h2><div class="filters"><input type="search" id="query" placeholder="搜索文件名" aria-label="搜索文件名"><select id="filter" aria-label="筛选结果"><option value="all">全部样本</option><option value="new">新增失败</option><option value="changed">原有失败中新出现错误</option><option value="fixed">已解决</option><option value="failed">新版所有失败</option><option value="warning">新版有警告</option></select></div><span id="summary"></span></div>
+<div style="overflow:auto"><table><thead><tr><th>样本文件</th><th>原版本</th><th>新版本</th><th>变化</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="pad muted" hidden>没有符合条件的文件。</p></div></div>
+<details class="panel pad card" id="settings"><summary>样本、契约与严格模式</summary>
+<label id="selection"><input type="checkbox" id="strict">严格模式 · 原先就失败的文件出现新错误时也拦截</label><p class="muted card">选择两组同名的文本文件，每个文件对应一条输出。留空时使用四组人工构造的订单示例。</p>
 <div class="grid card"><label>原版本<input type="file" id="before" multiple></label><label>新版本<input type="file" id="after" multiple></label></div>
 <div class="panel code card"><div class="row"><h2>对比契约</h2><small>.pcontract</small></div><textarea id="batchrule" aria-label="对比契约" spellcheck="false"></textarea></div></details>
 </section>
@@ -58,9 +68,9 @@ a{color:#2453c6}#inputs{margin-top:16px}
 <div class="panel code"><div class="row"><h2>待检查的输出</h2><small>JSON / 文本</small></div><textarea aria-label="待检查的输出" id="output" rows="10" spellcheck="false"></textarea></div>
 </div>
 <div class="row card"><div class="actions"><button id="good">合规样本</button><button id="sample">多处错误</button><button id="repair">可修复样本</button></div>
-<button id="fix" disabled>应用修复并复查</button></div></section>
+<div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.0 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.1 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

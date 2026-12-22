@@ -4,7 +4,7 @@ import {spawnSync} from "node:child_process";
 import {mkdtempSync,writeFileSync,readFileSync,mkdirSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {createEngine,compare} from "../web/engine.mjs";
+import {createEngine,compare,summary} from "../web/engine.mjs";
 
 const bytes=readFileSync("dist/promptkit.wasm");
 const engine=createEngine(bytes);
@@ -83,5 +83,58 @@ test("regular language subset agrees with JS on 2048 fixed cases",()=>{
       const x=n.toString(2).slice(1).replaceAll("0","a").replaceAll("1","b")+(n%5===0?"c":"");
       assert.equal(engine.evaluate(JSON.stringify({x})).ok,oracle.test(x),p+" "+x);
     }
+  }
+});
+
+test("strict comparison detects new errors inside old failures, ignoring line moves",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-pairs-"));
+  try {
+    const a=join(dir,"a"), b=join(dir,"b"), rule=join(dir,"contract");
+    mkdirSync(a);mkdirSync(b);writeFileSync(rule,"version 1\nfield x number required\nfield y string required");
+    writeFileSync(join(a,"id"),'{"x":false,"y":"ok"}');
+    writeFileSync(join(b,"id"),'{\n"x":false}');
+    const args=["--compare",a,b,rule];
+    const normal=cli(0,...args);
+    assert.deepEqual(normal.regressions,[]);
+    assert.deepEqual(normal.newErrors[0].diagnostics.map(x=>x.code),["C003"]);
+    assert.equal(cli(1,...args,"--strict").ok,false);
+    writeFileSync(join(b,"id"),'{\n"x":false,"y":"ok"}');
+    assert.deepEqual(cli(0,...args,"--strict").newErrors,[]);
+  }finally{rmSync(dir,{recursive:true,force:true})}
+});
+test("summary never includes samples, filenames, message values or paths",()=>{
+  assert.ok(engine.compile("version 1\nfield x string required enum yes,no").ok);
+  const secret="CONFIDENTIAL_SAMPLE";
+  const text=JSON.stringify({x:secret});
+  const m=new Map([[secret,text]]);
+  for(const data of [engine.evaluate(text),compare(engine,m,m)]) {
+    assert.equal(JSON.stringify(summary(data)).includes(secret),false);
+  }
+  assert.ok(!JSON.stringify(cli(2,"--summary",secret,secret)).includes(secret));
+  const r=cli(1,"--summary","--compare","examples/compare/v1","examples/compare/v2","examples/compare/receipt.pcontract");
+  assert.equal(r.regressions,1);
+  assert.equal(r.after.codes.C004,1);
+  assert.equal(r.after.results,undefined);
+});
+test("generated single-line reductions retain diagnostics and discard unrelated data",()=>{
+  assert.ok(engine.compile("version 1\nfield /payload/0/id number required min 0").ok);
+  for(let i=0;i<160;i++){
+    const value=i%2===0?-(i+1):"oops";
+    const text=JSON.stringify({secret:"收件人😀"+i,payload:[{id:value,note:'\\"\\n,}{}'},[i]],filler:i%3?null:true});
+    const r=engine.evaluate(text);
+    assert.equal(r.ok,false);
+    assert.deepEqual(JSON.parse(r.minimal),{payload:[{id:value}]});
+    const signature=obj=>obj.diagnostics.map(d=>[d.code,d.severity,d.message]);
+    assert.deepEqual(signature(engine.evaluate(r.minimal)),signature(r));
+  }
+});
+test("safe suggestions never break an accepted record and converge on replay",()=>{
+  assert.ok(engine.compile("version 1\nfield id number required min 0\nfield mode string optional enum live,test default invalid").ok);
+  for(let i=0;i<240;i++){
+    const id=i%3===0?i:i%3===1?String(i):String(-i);
+    const r=engine.evaluate(JSON.stringify({id}));
+    assert.equal(r.repair.ok,i%3!==2);
+    assert.equal(r.repair.output.includes("invalid"),false);
+    assert.equal(engine.evaluate(r.repair.output).repair.output,r.repair.output);
   }
 });

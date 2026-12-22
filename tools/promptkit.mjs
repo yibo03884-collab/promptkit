@@ -3,15 +3,17 @@ import {readFileSync, readdirSync} from "node:fs";
 import {join} from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {createEngine, suite, compare} from "../web/engine.mjs";
+import {createEngine, suite, compare, summary} from "../web/engine.mjs";
 
 const args = process.argv.slice(2);
-const json = args.includes("--json");
-const argv = args.filter(a=>a!=="--json");
+const brief=args.includes("--summary");
+const strict=args.includes("--strict");
+const json = args.includes("--json") || brief;
+const argv = args.filter(a=>!["--json","--summary","--strict"].includes(a));
 const help = [
-  "promptkit [--json] <contract> <output>",
-  "promptkit [--json] --suite <directory> <contract>",
-  "promptkit [--json] --compare <before> <after> <contract>",
+  "promptkit [--json | --summary] <contract> <output>",
+  "promptkit [--json | --summary] --suite <directory> <contract>",
+  "promptkit [--json | --summary] --compare [--strict] <before> <after> <contract>",
   "promptkit --demo",
 ].join("\n");
 const file = path=>readFileSync(path,"utf8");
@@ -32,6 +34,7 @@ function render(r,label) {
 }
 function main(){
   if (["--help","-h"].includes(argv[0])) {console.log(help);return 0}
+  if(strict && argv[0]!=="--compare") throw Error(help);
   if (!json && (!argv.length || (argv.length===1 && argv[0]==="--demo"))) {
     const env={...process.env};
     for(const key of ["PK_OUTPUT","PK_CONTRACT","PK_SUITE"]) delete env[key];
@@ -45,17 +48,20 @@ function main(){
   const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
   const contract=engine.compile(file(mode==="check"?argv[0]:argv.at(-1)));
   if(!contract.ok){
-    if(json) console.log(JSON.stringify({mode:"contract",...contract}));
+    if(json) console.log(JSON.stringify(brief?{mode:"contract",ok:false,codes:contract.diagnostics.map(d=>d.code)}:{mode:"contract",...contract}));
     else console.error(diagnostics(contract.diagnostics));
     return 2;
   }
   let data;
   if (mode==="compare") {
-    data=compare(engine,directory(argv[1]),directory(argv[2]));
+    data=compare(engine,directory(argv[1]),directory(argv[2]),strict);
     if (!json) {
       console.log("通过 "+data.before.passed+"/"+data.before.total+" → "+data.after.passed+"/"+data.after.total);
       console.log("改善 "+data.improvements.length+" · 新增失败 "+data.regressions.length+" · 持续失败 "+data.unchangedFailures.length);
-      for(const r of data.after.results) if(data.regressions.includes(r.id)) console.log(render(r,r.id));
+      console.log("持续失败中出现新错误的样本 "+data.newErrors.length);
+      const ids=new Set(data.regressions);
+      for(const r of data.after.results) if(ids.has(r.id)) console.log(render(r,r.id));
+      for(const entry of data.newErrors) console.log(entry.id+" · 新错误\n"+diagnostics(entry.diagnostics));
     }
   } else if (mode==="suite") {
     const s=suite(engine,directory(argv[1]));
@@ -74,11 +80,11 @@ function main(){
     data=engine.evaluate(file(argv[1]));
     if(!json) console.log(render(data,"本次检查"));
   }
-  if(json) console.log(JSON.stringify({mode,...data}));
+  if(json) console.log(JSON.stringify({mode,...(brief?summary(data):data)}));
   return data.ok?0:1;
 }
 try {process.exitCode=main()} catch(e) {
-  if(json) console.log(JSON.stringify({ok:false,mode:"error",message:e.message}));
+  if(json) console.log(JSON.stringify({ok:false,mode:"error",message:brief?"输入或运行错误":e.message}));
   else console.error(e.message);
   process.exitCode=2;
 }
