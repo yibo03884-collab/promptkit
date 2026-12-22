@@ -5,11 +5,11 @@ This product includes software developed at
 International Digital Economy Academy (https://www.idea.edu.cn/).
 
 -------------------------------------------------------------------------------
-dist/cli.js includes compiled portions of the MoonBit standard library,
+dist/cli.js and dist/promptkit.wasm include compiled portions of the MoonBit standard library,
 moonbitlang/core (version 1.0.0-rc2+ca74ebe6d, as shipped with
 moon 0.1.20261207), https://github.com/moonbitlang/core, licensed under the
 Apache License, Version 2.0. The library source was not modified; it was
-compiled from MoonBit to JavaScript by the MoonBit compiler.
+compiled from MoonBit to JavaScript and WebAssembly by the MoonBit compiler.
 
 Among the compiled code is core/internal/strconv (Eisel-Lemire decimal
 conversion, adapted upstream from Go 1.26.2) and parts of double/, float/,

@@ -24,12 +24,14 @@ const MIME = {
 };
 
 createServer(async (req, res) => {
-  const url = decodeURIComponent((req.url || "/").split("?")[0]);
+  const url = (req.url || "/").split("?")[0];
   if (url === "/") {
     res.writeHead(302, { Location: "/web/index.html" });
     res.end();
     return;
   }
+  const assets = new Set(["/web/index.html","/web/worker.mjs","/web/engine.mjs","/web/app.mjs","/dist/promptkit.wasm","/NOTICE","/LICENSE","/third_party/moonbit-core/LICENSE"]);
+  if (!assets.has(url)) {res.writeHead(404).end("not found");return;}
   const path = resolve(join(root, url));
   // 只允许读仓库内的文件，别让 ../ 跑到外面去。
   if (!path.startsWith(root + sep)) {

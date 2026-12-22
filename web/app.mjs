@@ -1,238 +1,131 @@
-// web/app.mjs —— 页面这边只做三件事：抓输入、喂给编译出来的 cli.js、把输出贴回 DOM。
-// 判定逻辑一行都没写在这里，全在 MoonBit 库里。
-
-// 产物可能在三个位置：仓库自带的 dist（release）、release 构建、debug 构建。
-// 按顺序找第一个能取到的 —— 只跑了 `moon build --target js --release` 的人不该看到 404。
-const CLI_URLS = [
-  "../dist/cli.js",
-  "../_build/js/release/build/cmd/cli/cli.js",
-  "../_build/js/debug/build/cmd/cli/cli.js",
-];
-
-let cliUrl = null;
-
-const $contract = document.getElementById("contract");
-const $output = document.getElementById("output");
-const $report = document.getElementById("report");
-const $verdict = document.getElementById("verdict");
-const $hint = document.getElementById("hint");
-const $run = document.getElementById("run");
-const $fix = document.getElementById("fix");
-const $sample = document.getElementById("sample");
-
-const GOOD_CONTRACT = `version 1
-field title string required
-field views number required
-field tags array optional
-field kind string required enum news,blog,docs
-field summary string required minlen 50 maxlen 300
-banned 竞品A
-`;
-
-const GOOD_OUTPUT =
-  '{"title":"月报","views":12,"tags":["内部"],"kind":"news","summary":"' +
-  "这是一段足够长的摘要，用来满足 minlen 50 的要求，说明这次回归测试确实跑到了长度规则。" +
-  "再补一点字，确保字符数超过五十个，不然自己就过不了自己的规则。" +
-  '"}';
-
-const MESSY_OUTPUT = `好的，这是结果：
-\`\`\`json
-{
-  "title": 123,
-  "views": "12",
-  "kind": "video",
-  "summary": "太短"
+const $=id=>document.getElementById(id);
+const embedded=globalThis.promptkitBundle;
+const bytes=embedded ? Uint8Array.from(atob(embedded.wasm),c=>c.charCodeAt(0)) :
+  await fetch("../dist/promptkit.wasm").then(r=>{if(!r.ok)throw Error("Wasm 未加载");return r.arrayBuffer()});
+const workerURL=embedded?URL.createObjectURL(new Blob([embedded.worker],{type:"text/javascript"})):new URL("./worker.mjs",import.meta.url);
+const rule="version 1\nfield /order/id string required\nfield /order/total number required min 0\nfield status string required enum paid,pending\nbanned 机密";
+const order=(i,total)=>JSON.stringify({order:{id:"A0"+i,total},status:"paid"},null,2);
+const samples=values=>new Map(values.map((v,i)=>["order-0"+(i+1)+".json",order(i+1,v)]));
+const examples={good:order(1,89),repair:"\x60\x60\x60json\n"+order(4,"5")+"\n\x60\x60\x60",messy:'{\n  "order": {\n    "total": -8\n  },\n  "status": "ready",\n  "note": "机密"\n}'};
+let batch=true, result=null, lastAfter=null, revision=0, worker=null, timer;
+function clear() {
+  revision++; clearTimeout(timer);worker?.terminate();worker=null;
+  result=null;$("fix").disabled=$("download").disabled=true;
+  $("status").textContent="";$("report").replaceChildren();$("stats").replaceChildren();
+  $("rows").replaceChildren();$("tablebox").hidden=true;$("run").disabled=false;
 }
-\`\`\`
-希望有帮助。`;
-
-// 能修好的那类：包围栏 + 数字写成字符串 + 缺一个带默认值的字段。
-const REPAIRABLE_OUTPUT = `接口返回如下：
-\`\`\`json
-{
-  "title": "月报",
-  "views": "12",
-  "tags": ["内部"],
-  "kind": "news",
-  "summary": "${"这是一段足够长的摘要，用来满足 minlen 50 的要求，说明这次回归测试确实跑到了长度规则。再补一点字，确保字符数超过五十个。"}"
+function mode(value){
+  batch=value; clear();
+  $("one").hidden=batch;$("comparison").hidden=!batch;
+  $("batch").classList.toggle("active",batch);$("single").classList.toggle("active",!batch);
+  $("heading").textContent=batch?"输出质量对比":"单条输出检查";
+  $("subtitle").textContent=batch?"逐个比较同名样本，找出新版引入的错误。":"编辑契约和输出，检查错误位置并预览修复建议。";
+  $("run").textContent=batch?"运行对比":"开始检查";
 }
-\`\`\`
-以上。`;
-
-// 编译产物是一份自包含的普通脚本（没有 require / import），只通过 process.env 取输入。
-// 注意：不能用 <script> src=... 反复注入 —— 第二次会撞上
-// `Uncaught SyntaxError: Identifier '$PanicError' has already been declared`，
-// 因为顶层 class 声明不能被同页面重复声明。所以先把源码抓成字符串，每次用
-// new Function 开一个新的函数作用域来跑，天然互不干扰。
-let cliSource = null;
-
-async function loadCliSource() {
-  if (cliSource) return cliSource;
-  for (const url of CLI_URLS) {
-    const res = await fetch(url);
-    if (res.ok) {
-      cliSource = await res.text();
-      cliUrl = url;
-      return cliSource;
-    }
+function add(parent,tag,txt,cls=""){
+  const n=document.createElement(tag);n.textContent=txt;n.className=cls;parent.append(n);return n;
+}
+function show(r,name){
+  $("report").replaceChildren();
+  const box=add($("report"),"section","","panel card pad");
+  const row=add(box,"div","","row");
+  add(row,"h2",name+" · "+(r.ok?"检查通过":"检查未通过"),r.ok?"ok":"bad");
+  add(row,"small",r.passed+"/"+(r.passed+r.failed)+" 项通过");
+  for(const d of r.diagnostics) add(box,"div",d.code+"　"+d.line+" 行 "+d.column+" 列　"+d.message,"error "+(d.severity==="warning"?"warn":"bad"));
+  if(r.repair.applied.length){
+    add(box,"p","建议修复 · "+r.repair.applied.join("，")+"。复查"+(r.repair.ok?"通过。":"仍有问题。"),"card");
+    const details=add(box,"details","","card");add(details,"summary","预览修复结果");add(details,"pre",r.repair.output);
   }
-  throw new Error(
-    "找不到编译产物：先跑 `moon build --target js`（或 `moon build --target js --release`），再用 tools/serve.mjs 打开这个页面。",
-  );
-}
-
-// 页面打开时探一次：三个候选路径里任意一个取得到就不提示。
-async function preflight() {
-  for (const url of CLI_URLS) {
-    try {
-      const res = await fetch(url, { method: "HEAD" });
-      if (res.ok) return true;
-    } catch {
-      // 单个候选失败不算错，继续试下一个
-    }
+  if(r.minimal!==null && r.minimal!==(batch?lastAfter.get(name):$("output").value)){
+    const d=add(box,"details","","card");add(d,"summary","查看缩减后的失败样本");add(d,"pre",r.minimal);
   }
-  return false;
-}
-
-async function runOnce(contract, output) {
-  const lines = [];
-  const realLog = console.log;
-  let exitCode = null;
-
-  let src;
-  try {
-    src = await loadCliSource();
-  } catch (e) {
-    return { lines, exitCode: null, failure: e.message };
-  }
-
-  console.log = (...args) => {
-    lines.push(args.map((a) => String(a)).join(" "));
+  if(batch) add(box,"button","在单条检查中打开","card").onclick=()=>{
+    $("output").value=lastAfter.get(name);$("contract").value=$("batchrule").value;
+    mode(false);run();window.scrollTo(0,0);
   };
-
-  // 编译产物会检查 typeof process：给它一个假的就够了。
-  // argv 里不带用户参数，它就会去读 PK_CONTRACT / PK_OUTPUT。
-  const prevProcess = globalThis.process;
-  globalThis.process = {
-    argv: ["promptkit-web", "cli.js"],
-    env: { PK_CONTRACT: contract, PK_OUTPUT: output },
-    exit: (code) => {
-      exitCode = code;
-    },
-    stdout: { write: (s) => lines.push(String(s)) },
-  };
-
-  let failure = null;
-  try {
-    // MoonBit 的 @env.exit 是「先记退出码，再 $panic()」，
-    // 所以跑完必定抛一下 —— 那是正常收尾信号，不是失败。
-    new Function(src)();
-  } catch (e) {
-    if (lines.length === 0) {
-      failure = e && e.message ? e.message : String(e);
-    }
-  } finally {
-    console.log = realLog;
-    if (prevProcess === undefined) {
-      delete globalThis.process;
-    } else {
-      globalThis.process = prevProcess;
-    }
+}
+function paint(data){
+  const {before:a,after:b,improvements,regressions}=data;
+  const pct=n=>(100*n).toFixed(1).replace(/\.0$/,"")+"%";
+  for(const [title,value,color,rate] of [
+    ["原版本通过率",pct(a.passRate),"",a.passRate],
+    ["新版本通过率",pct(b.passRate),"",b.passRate],
+    ["已解决",improvements.length+" 条","ok",improvements.length/a.total],
+    ["新增失败",regressions.length+" 条",regressions.length?"bad":"ok",regressions.length/a.total]]){
+    const el=add($("stats"),"div","","metric panel");add(el,"small",title);add(el,"b",value,color);
+    const bar=add(add(el,"div","","bar"),"i","");bar.style.width=pct(rate);
+    if(color)bar.style.background=color==="ok"?"#13966c":"#da514d";
   }
-
-  return { lines, exitCode, failure };
-}
-
-function verdictOf(exitCode) {
-  if (exitCode === 0) return ["ok", "合规（退出码 0）"];
-  if (exitCode === 1) return ["bad", "有 Error（退出码 1）"];
-  if (exitCode === 2) return ["bad", "契约本身编不过（退出码 2）"];
-  return ["warn", "没拿到退出码"];
-}
-
-async function submit() {
-  $run.disabled = true;
-  $fix.disabled = true;
-  $verdict.textContent = "跑着…";
-  $verdict.className = "";
-  $report.textContent = "";
-
-  const res = await runOnce($contract.value, $output.value);
-
-  $run.disabled = false;
-  $fix.disabled = false;
-
-  if (res.failure && res.lines.length === 0) {
-    $verdict.textContent = "出错";
-    $verdict.className = "bad";
-    $report.textContent = res.failure;
-    return;
+  $("tablebox").hidden=false;
+  $("caption").textContent=($("after").files.length?"本地文件":"示例订单")+" · "+a.total+" 组";
+  $("summary").textContent=data.ok?"未出现新增失败":"发现新增失败";$("summary").className=data.ok?"ok":"bad";
+  for(const [i,r] of b.results.entries()){
+    const old=a.results[i];const row=add($("rows"),"tr","");
+    add(row,"td",r.id);
+    for(const entry of [old,r]) add(row,"td",entry.ok?"✓ 通过":"× 失败",entry.ok?"ok":"bad");
+    add(row,"td",old.ok===r.ok?(r.ok?"保持通过":"持续失败"):r.ok?"已解决":"新增失败",old.ok===r.ok?"muted":r.ok?"ok":"bad");
+    if(old.ok&&!r.ok) row.className="focus";
+    add(add(row,"td",""),"button","查看新版 →").onclick=()=>show(r,r.id);
   }
-
-  const [cls, text] = verdictOf(res.exitCode);
-  $verdict.textContent = text;
-  $verdict.className = cls;
-  $report.textContent = res.lines.join("\n") || "(没有输出)";
+  const first=b.results.find(x=>regressions.includes(x.id))||b.results.find(x=>!x.ok);
+  if(first)show(first,first.id);
 }
-
-$run.addEventListener("click", submit);
-
-// 「先试自动修复」：从报告里取回修完的文本，换进输出框再复检一遍。
-// CLI 把修完的文本夹在「（BEGIN）」和「（END）」之间打印，里面可以有换行。
-function extractRepaired(text) {
-  const begin = text.indexOf("（BEGIN）");
-  if (begin < 0) return null;
-  const from = text.indexOf("\n", begin);
-  const end = text.indexOf("\n  （END）", from);
-  if (from < 0 || end < 0) return null;
-  return text.slice(from + 1, end);
+async function files(id) {
+  const list=[...$(id).files];
+  const map=new Map(await Promise.all(list.map(async f=>[f.name,await f.text()])));
+  if(list.length!==map.size)throw Error("同一版本不能出现重复文件名");
+  return map;
 }
-
-async function doFix() {
-  $hint.textContent = "正在调用 @repair.repair…";
-  const repaired = extractRepaired($report.textContent);
-  if (repaired === null) {
-    $hint.textContent = "先点「体检」，拿到报告后再试自动修复。";
-    return;
-  }
-  $output.value = repaired;
-  $hint.textContent = "已换成修复后的文本，正在复检…";
-  await submit();
-  $hint.textContent = "";
-}
-
-$fix.addEventListener("click", doFix);
-
-$sample.addEventListener("click", () => {
-  $output.value = MESSY_OUTPUT;
-  $hint.textContent = "换成了一份又包围栏、又有类型错、又超短的样本。";
-});
-
-// 首屏就给一组能直接点的数据；顺带自检编译产物在不在。
-$contract.value = GOOD_CONTRACT;
-$output.value = GOOD_OUTPUT;
-
-// 深链接：?case=messy|repair&run=1[&fix=1]，用来截图 / 分享「长这样」。
-const params = new URLSearchParams(location.search);
-const kase = params.get("case");
-if (kase === "messy") {
-  $output.value = MESSY_OUTPUT;
-}
-if (kase === "repair") {
-  $output.value = REPAIRABLE_OUTPUT;
-}
-
-preflight()
-  .then((found) => {
-    $hint.textContent = found
-      ? ""
-      : "找不到编译产物：先跑 `moon build --target js`，再用 tools/serve.mjs 打开这个页面。";
-  })
-  .finally(async () => {
-    if (params.get("run") === "1") {
-      await submit();
+async function run(){
+  clear();const token=revision;
+  $("status").textContent="正在检查…";$("run").disabled=true;
+  const data={bytes,batch,rule:$(batch?"batchrule":"contract").value,text:$("output").value};
+  try{
+    if(batch) {
+      const [a,b]=await Promise.all([files("before"),files("after")]);
+      if(token!==revision)return;
+      const demo=!a.size&&!b.size;
+      data.before=demo?samples([89,"36",-20,5]):a;
+      data.after=lastAfter=demo?samples([89,36,20,"5"]):b;
     }
-    if (params.get("fix") === "1") {
-      await doFix();
-    }
-  });
+    const response=await new Promise((resolve,reject)=>{
+      worker=new Worker(workerURL,{type:embedded?"classic":"module"});
+      worker.onmessage=e=>resolve(e.data);worker.onerror=e=>reject(Error(e.message||"检查器加载失败，请用离线版或本地服务器打开。"));
+      timer=setTimeout(()=>reject(Error("检查超时，请缩小输入或简化规则。")),10000);
+      worker.postMessage(data);
+    });
+    if(token!==revision)return;
+    if(response.error)throw Error(response.error);
+    result=response.result;
+    $("status").textContent="";$("download").disabled=false;
+    if(batch)paint(result);
+    else{show(result,"当前输出");$("fix").disabled=!result.repair.applied.length}
+  }catch(e){if(token===revision)$("status").textContent=e.message}
+  finally{if(token===revision){clearTimeout(timer);worker?.terminate();$("run").disabled=false}}
+}
+function reset(){
+  $("before").value=$("after").value="";
+  $("contract").value=$("batchrule").value=rule;
+  $("output").value=examples.repair;$("settings").open=false;
+  run();
+}
+for(const id of ["contract","output","batchrule","before","after"])$(id).oninput=clear;
+$("single").onclick=()=>{mode(false);run()};$("batch").onclick=()=>{mode(true);run()};
+$("run").onclick=run;$("reset").onclick=reset;
+for(const id of ["good","repair","sample"])$(id).onclick=()=>{$("output").value=examples[id]||examples.messy;run()};
+$("fix").onclick=()=>{if(result){$("output").value=result.repair.output;run()}};
+$("download").onclick=()=>{
+  if(!result)return;
+  const a=document.createElement("a");a.download=batch?"comparison.json":"check.json";
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$("licensePane").ontoggle=async()=>{
+  if(!$("licensePane").open)return;
+  $("licenses").textContent=embedded?.license|| (await Promise.all(["NOTICE","LICENSE","third_party/moonbit-core/LICENSE"].map(p=>fetch("../"+p).then(r=>r.text())))).join("\n\n");
+};
+const params=new URLSearchParams(location.search);
+const sample=params.get("case");
+if(Object.hasOwn(examples,sample)){
+  mode(false);$("contract").value=$("batchrule").value=rule;$("output").value=examples[sample];
+  await run();if(params.get("fix")==="1")$("fix").click();
+}else reset();
