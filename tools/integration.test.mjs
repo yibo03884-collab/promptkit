@@ -258,3 +258,31 @@ test("500 pairs with the same aggregate can still have 500 wrong amounts",()=>{
   assert.equal(r.counts.changed,500);
   assert.equal(r.ok,false);
 });
+
+test("recorded model comparison replays all 40 outputs, including rating drift outside the contract",()=>{
+  const base="examples/review-run/";
+  const input=JSON.parse(readFileSync(base+"inputs.json","utf8"));
+  const expected=Array.from({length:20},(_,i)=>String(i+1).padStart(2,"0"));
+  assert.equal(input.reviews.length,20);
+  for(const key of ["a","b"]){
+    const raw=readFileSync(base+key+".jsonl","utf8");
+    assert.deepEqual([...parseJsonl(raw).keys()],expected);
+    for(const line of raw.trimEnd().split("\n"))assert.equal(JSON.parse(line).stop,"eogToken");
+  }
+  const report=cli(1,"--compare",base+"a.jsonl",base+"b.jsonl","examples/contract/review.pcontract","--strict");
+  assert.deepEqual(report.regressions,["01","05","18"]);
+  assert.deepEqual(report.improvements,["08"]);
+  assert.equal(report.unchangedFailures.length,7);
+  assert.equal(report.newErrors.length,5);
+  const stats=summary(report);
+  assert.deepEqual([stats.before.passed,stats.after.passed,stats.before.passingAfterRepair,stats.after.passingAfterRepair],[12,10,12,10]);
+  assert.deepEqual(stats.before.codes,{C002:20,C004:2,C006:8});
+  assert.deepEqual(stats.after.codes,{C004:1,C006:10});
+  for(const [suite,rating] of [[report.before,3.5],[report.after,3]]){
+    const row=suite.results.find(item=>item.id==="09");
+    assert.equal(row.ok,true);
+    assert.equal(JSON.parse(row.repair.output).rating,rating);
+  }
+  const replay=spawnSync(process.execPath,[base+"build.mjs","--check"],{encoding:"utf8"});
+  assert.equal(replay.status,0,replay.stderr);
+});

@@ -4,6 +4,10 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## A recorded model run
+
+Two prompts produced 40 local Qwen replies on 20 fictional product reviews. The longer prompt removed the formatting wrappers, yet three previously passing summaries became too short. Review 09 passed both checks despite a changed rating. Download the [offline replay](docs/review-run.html) or inspect [the prompts and unedited response text](examples/review-run/).
+
 ## Open the standalone demo
 
 [Download the single HTML file](dist/promptkit.html) using GitHub’s **Download raw file** button, then open it in a modern browser. The demo includes four paired examples, the WebAssembly engine and attribution notices. No development tools are required.

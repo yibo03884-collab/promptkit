@@ -6,6 +6,10 @@
 
 ![四条示例订单的通过率从 50% 上升到 75%，第四条却出现新的类型错误](docs/compare.png)
 
+## 真实模型实测
+
+同一个小模型，20 条模拟评论，分别换用简短和详细的提示词。40 条回复均来自本机推理。详细版消除了所有代码围栏，但有三条原本通过的摘要变得太短。第 09 条两次都通过了格式检查，评分却从 3.5 变成了 3。可下载[交互报告](docs/review-run.html)离线逐条查看，也可按[实验记录](examples/review-run/)用命令行复查。
+
 ## 双击体验
 
 [打开离线版文件](dist/promptkit.html)，点 GitHub 右上方的 **Download raw file**，下载后双击即可使用。页面内置四组订单示例，不需要安装开发工具。也可以从源码压缩包中直接打开 dist/promptkit.html。
@@ -150,7 +154,7 @@ node --test tools/integration.test.mjs
 node tools/consumer.mjs
 ```
 
-修改代码后先重建两个目标，再依次运行 `node tools/sync-dist.mjs` 和 `node tools/offline.mjs dist/promptkit.html` 并检查差异。跨工具链版本可能有字节差异。独立接入示例 [consumer.mjs](tools/consumer.mjs) 仅复制源码库及模块清单，创建第二个 MoonBit 模块并实际导入测试。
+修改代码后先重建两个目标，再运行 `npm run sync-dist` 和 `npm run check-dist`，同步并检查引擎、工作台和实测报告。跨工具链版本可能有字节差异。独立接入示例 [consumer.mjs](tools/consumer.mjs) 仅复制源码库及模块清单，创建第二个 MoonBit 模块并实际导入测试。
 
 ## 许可证
 

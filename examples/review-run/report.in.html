@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>promptkit · 两种提示词，40 条模型回复</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#152c46;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{width:min(970px,92%);margin:26px auto 44px}header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header strong{letter-spacing:-.8px;font-size:24px}header strong span{color:#205bd9}header small,footer,.hint{color:#53657a;font-size:14px}
+h1{font-size:clamp(22px,3.3vw,31px);margin:24px 0 4px}h2{font-size:20px;margin:0}p{margin:6px 0 12px}
+section,.card,details.outer{background:#fff;border:1px solid #dde4ed;border-radius:16px;min-width:0;padding:20px}
+section,details.outer{margin-top:16px}.tiles,.pair{display:grid;gap:14px;margin-top:16px}.tiles{grid-template-columns:repeat(3,1fr)}.pair{grid-template-columns:1fr 1fr}
+.card b{display:block;font-size:28px;line-height:1.5;font-variant-numeric:tabular-nums}.card{padding:14px 18px}
+.red{color:#ac3427}.green{color:#006746}.muted{color:#54677d}
+button,select{font:inherit;color:inherit;background:white;border:1px solid #c9d5e7;padding:9px 13px;cursor:pointer;border-radius:9px}
+button.primary{color:white;border-color:#1e56cd;background:#1e56cd;font-weight:600}button:hover,select:hover{border-color:#1e56cd}
+nav{justify-content:flex-start}button[aria-pressed=true]{border-color:#2258cc;background:#edf3ff;color:#14449f}
+blockquote{padding:13px 16px;margin:14px 0;border-left:4px solid #5584e8;background:#f4f7fc}
+.box{border:1px solid #dfe5ef;border-radius:12px;padding:15px;min-width:0}
+.box p{margin:8px 0 2px}summary{cursor:pointer;font-weight:600}details{margin-top:12px}
+pre{font:14px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f3f6fa;padding:12px}
+footer{margin-top:16px}#all{display:flex;gap:8px;flex-wrap:wrap}#all button{padding:5px 10px}
+@media(max-width:620px){.tiles{gap:6px}.card{font-size:13px;padding:10px 8px}.card b{font-size:20px}.pair{grid-template-columns:1fr}section,details.outer{padding:14px}header{gap:0}main{margin-top:12px}nav button{flex:auto;padding:8px}button.primary{width:100%}}
+</style></head>
+<body><main>
+<header><strong><span>{✓}</span> promptkit</strong><small>模型实测 · 20 条模拟评论 · 40 条模型回复</small></header>
+<h1>把要求写得更详细，AI 就能做得更好吗？</h1>
+<p>让同一个模型用两种提示词整理相同的商品评论。打开这页时，promptkit 会重新检查保存的 40 条回复。</p>
+<div class="tiles">
+<div class="card">简短提示词通过<b id="scoreA">…</b></div>
+<div class="card">详细提示词通过<b id="scoreB">…</b></div>
+<div class="card">原本通过又出错<b id="lost" class="red">…</b></div>
+</div>
+<section>
+<div class="line"><h2 id="verdict" aria-live="polite">正在本机复查…</h2><button id="next" class="primary">看下一处新增问题 →</button></div>
+<p class="hint" id="counts"></p>
+<nav><button id="bad">看新增问题</button><button id="good">看改善的例子</button><button id="limit">看工具的局限</button></nav>
+<div id="story" aria-live="polite">
+<blockquote id="example"></blockquote>
+<div class="pair" id="replies"></div>
+<p id="explain"></p>
+</div>
+<details><summary>逐条看 20 组结果</summary><p class="hint">点编号切换样本。红色表示原本通过、新版出错，绿色表示新版修好了。</p><div id="all"></div></details>
+</section>
+<details class="outer"><summary>查看两种提示词和检查标准</summary>
+<p>每次都从独立对话开始，用户提示词末尾接“评论：”和同一条评论。</p>
+<div id="rules"></div></details>
+<footer>本次使用 Qwen2.5-0.5B-Instruct Q4_K_M 本地生成回复。评论由项目为测试编写，未使用客户数据。通过仅代表符合所列结构规则。样本数量有限，无法推断其他任务或模型的表现。
+<details><summary>开源许可</summary><pre id="licenses"></pre></details></footer>
+</main>
+<script type="module">
+/* EMBED */
+const $=id=>document.getElementById(id);
+function put(parent,tag,text,cls=""){
+  const el=document.createElement(tag);el.textContent=text;el.className=cls;parent.append(el);return el;
+}
+function start(){
+  const engine=createEngine(Uint8Array.from(atob(runData.wasm),x=>x.charCodeAt(0)));
+  if(!engine.compile(runData.rule).ok)throw Error("无法加载检查标准");
+  const a=parseJsonl(runData.original),b=parseJsonl(runData.changed);
+  const r=compare(engine,a,b,true);
+  const score=s=>s.passed+" / "+s.total;
+  $("scoreA").textContent=score(r.before);$("scoreB").textContent=score(r.after);
+  $("lost").textContent=r.regressions.length+" 条";
+  $("verdict").textContent="这组测试中，详细提示词通过的条数"+(r.delta<0?"更少":r.delta>0?"更多":"相同");
+  $("counts").textContent="有 "+r.improvements.length+" 条改善，"+r.regressions.length+" 条从通过变成失败，另有 "+r.unchangedFailures.length+" 条两次都没通过。";
+  const cases=[["系统提示",runData.system],["简短提示词",runData.prompts.a],["详细提示词",runData.prompts.b],["检查标准",runData.rule]];
+  for(const [label,content] of cases){put($("rules"),"b",label);put($("rules"),"pre",content)}
+  $("licenses").textContent=runData.license;
+  let selected;
+  function show(id){
+    selected=id;
+    const i=+id-1;
+    $("example").textContent="评论 "+id+"　"+runData.reviews[i];
+    $("replies").replaceChildren();
+    for(const [name,source,suite] of [["简短提示词",a,r.before],["详细提示词",b,r.after]]){
+      const item=suite.results.find(row=>row.id===id);
+      const card=put($("replies"),"div","","box");
+      const headline=put(card,"div","","line");
+      put(headline,"b",name);put(headline,"b",item.ok?"✓ 通过":"× 未通过",item.ok?"green":"red");
+      const value=JSON.parse(item.repair.output);
+      put(card,"p",value.summary);
+      put(card,"div","摘要 "+Array.from(value.summary).length+" 字 · 评分 "+value.rating+" · 类目 "+value.category,"hint");
+      for(const d of item.diagnostics.filter(d=>d.severity==="error"))put(card,"p",d.code==="C006"?"摘要少于规定的 40 字。":d.message,"red");
+      const details=put(card,"details","");put(details,"summary","查看模型原文和检查记录");
+      put(details,"pre",source.get(id));
+      for(const d of item.diagnostics)put(details,"p",d.code+" "+d.message,"hint");
+    }
+    $("explain").textContent=id==="09"?"原评论打了 3.5 分，第二次只写了 3 分。两次都通过了，因为这里只规定评分必须是数字。要查出这个差异，还得对照原文。":
+      r.regressions.includes(id)?"新回复的格式更简洁，但摘要太短。这一条原本可以通过，现在需要修改。":
+      r.improvements.includes(id)?"这一次摘要达到 40 字，满足了原先没有达到的要求。":
+      "本次只检查规定的格式、字段、长度和禁用词。即使通过，仍需核对评分、分类和内容。";
+    for(const el of $("all").children)el.setAttribute("aria-pressed",String(el.textContent===id));
+    for(const [key,active] of [["bad",r.regressions.includes(id)],["good",r.improvements.includes(id)],["limit",id==="09"]])$(key).setAttribute("aria-pressed",String(active));
+  }
+  for(const id of a.keys()){
+    const btn=put($("all"),"button",id,r.regressions.includes(id)?"red":r.improvements.includes(id)?"green":"muted");
+    btn.onclick=()=>show(id);
+  }
+  $("next").onclick=()=>show(r.regressions[(r.regressions.indexOf(selected)+1)%r.regressions.length]);
+  $("bad").onclick=()=>show(r.regressions[0]);$("good").onclick=()=>show(r.improvements[0]);$("limit").onclick=()=>show("09");
+  show(r.regressions[0]);
+}
+try{start()}catch(e){$("verdict").textContent="复查失败，请重新打开完整的离线文件。";console.error(e)}
+</script></body></html>
