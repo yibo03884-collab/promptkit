@@ -12,8 +12,8 @@ try{
   mkdirSync(join(dir,"library"));
   for(const item of ["moon.mod","src"]) cpSync(join(root,item),join(dir,"library",item),{recursive:true});
   const save=(file,data)=>writeFileSync(join(client,file),data);
-  save("moon.mod",'name = "sample/client"\nversion = "0.1.0"\nimport { "promptkit/promptkit@0.2.5", }\n');
-  save("moon.pkg",'import {\n  "promptkit/promptkit/src/contract",\n  "promptkit/promptkit/src/check",\n} for "test"\n');
+  save("moon.mod",'name = "sample/client"\nversion = "0.1.0"\nimport { "promptkit/promptkit@0.2.6", }\n');
+  save("moon.pkg",'import {\n  "promptkit/promptkit/src/contract",\n  "promptkit/promptkit/src/check",\n  "promptkit/promptkit/src/suite",\n} for "test"\n');
   save("client_test.mbt",String.raw`///|
 test "validate without the UI" {
   let c = match @contract.compile_contract("version 1\nfield /order/id number required min 1") {
@@ -23,6 +23,11 @@ test "validate without the UI" {
   assert_true(@check.check(c, "{\"order\":{\"id\":1}}").ok)
   guard @check.check_reference("{\"rating\":3.5}", "{\"rating\":3}") is Ok(checked) else {abort("valid reference rejected")}
   assert_false(checked.ok)
+  guard @check.Reference::parse("{\"rating\":3.5}") is Ok(expected) else {abort("invalid reference")}
+  let sample = @contract.Sample::new("09","{\"rating\":3,\"extra\":1}")
+  let excerpt = @suite.minimize_with_reference(None, sample, expected)
+  assert_eq(excerpt.text, "{\"rating\":3}")
+  assert_false(expected.check(excerpt.text).ok)
   assert_false(@check.check(c, "{\"order\":{\"id\":0}}").ok)
 }
 `);

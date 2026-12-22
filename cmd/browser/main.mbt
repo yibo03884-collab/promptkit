@@ -81,19 +81,55 @@ pub fn compile() -> Int32 {
 ///|
 #export_name("evaluate")
 pub fn evaluate() -> Int32 {
-  let text = take()
+  evaluate_text(take(), None)
+}
+
+///|
+fn evaluate_text(text : String, expected : @check.Reference?) -> Int32 {
   if active.is_empty() {
     return emit({ "ok": false, "error": "missing contract" })
   }
   let c = active[0]
   let report = @check.check(c, text)
   let fix = @repair.repair(c, text)
-  let minimal : Json = if report.ok ||
-    text.length() > 16384 ||
-    text.split("\n").count() > 100 {
-    Json::null()
-  } else {
-    @json.to_json(@suite.minimize(c, @contract.Sample::new("", text)).text)
+  let small = text.length() <= 16384 && text.split("\n").count() <= 100
+  let sample = @contract.Sample::new("", text)
+  let mut minimal = Json::null()
+  let mut extra = Json::null()
+  match expected {
+    None =>
+      if small && !report.ok {
+        minimal = @json.to_json(@suite.minimize(c, sample).text)
+      }
+    Some(reference_value) => {
+      let check = reference_value.check(text)
+      let mut excerpt = Json::null()
+      if small && (!report.ok || !check.ok) {
+        let replay = @suite.minimize_with_reference(
+            Some(c),
+            sample,
+            reference_value,
+          ).text
+        if replay != text {
+          minimal = @json.to_json(replay)
+        }
+        if check.diags.any(d => d.code == "C017") {
+          let focus = @suite.minimize_with_reference(
+              None,
+              sample,
+              reference_value,
+            ).text
+          if focus != text {
+            excerpt = @json.to_json(focus)
+          }
+        }
+      }
+      extra = {
+        "ok": @json.to_json(check.ok),
+        "diagnostics": issues(check.diags),
+        "excerpt": excerpt,
+      }
+    }
   }
   emit({
     "ok": @json.to_json(report.ok),
@@ -101,6 +137,7 @@ pub fn evaluate() -> Int32 {
     "failed": @json.to_json(report.failed),
     "diagnostics": issues(report.diags),
     "minimal": minimal,
+    "extra": extra,
     "repair": {
       "output": @json.to_json(fix.output),
       "applied": @json.to_json(fix.applied),
@@ -115,6 +152,17 @@ pub fn evaluate() -> Int32 {
 /// scalars, not UTF-16 code units. No reference persists between evaluations.
 #export_name("reference")
 pub fn reference(split : Int32) -> Int32 {
+  with_reference(split, false)
+}
+
+///|
+#export_name("evaluate_reference")
+pub fn evaluate_reference(split : Int32) -> Int32 {
+  with_reference(split, true)
+}
+
+///|
+fn with_reference(split : Int32, evaluate_all : Bool) -> Int32 {
   if split < 0 || split > input.length() {
     input.clear()
     return emit({ "invalid": true, "diagnostics": [] })
@@ -122,8 +170,14 @@ pub fn reference(split : Int32) -> Int32 {
   let expected = String::from_array(input[:split])
   let output = String::from_array(input[split:])
   input.clear()
-  match @check.check_reference(expected, output) {
+  match @check.Reference::parse(expected) {
     Err(ds) => emit({ "invalid": true, "diagnostics": issues(ds) })
-    Ok(r) => emit({ "ok": @json.to_json(r.ok), "diagnostics": issues(r.diags) })
+    Ok(reference_value) =>
+      if evaluate_all {
+        evaluate_text(output, Some(reference_value))
+      } else {
+        let r = reference_value.check(output)
+        emit({ "ok": @json.to_json(r.ok), "diagnostics": issues(r.diags) })
+      }
   }
 }

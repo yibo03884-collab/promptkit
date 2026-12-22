@@ -43,6 +43,12 @@ pub(all) struct ParsedDoc {
   wrap : Wrap?
 }
 
+pub struct Reference {
+  // private fields
+}
+pub fn Reference::check(Self, String) -> Report
+pub fn Reference::parse(String) -> Result[Self, Array[@diag.Diag]]
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Report {
   ok : Bool

@@ -142,7 +142,11 @@ pub fn minimize(
       }
     }
   }
-  let reduced = reduce_structure(contract, join_lines(cur), baseline)
+  let reduced = reduce_structure(
+    join_lines(cur),
+    fn(text) { still_interesting(contract, text, baseline) },
+    fn(_) { Map([]) },
+  )
   { id: failing.id, text: reduced, }
 }
 

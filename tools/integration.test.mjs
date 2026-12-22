@@ -304,6 +304,8 @@ test("per-record references expose real rating drift without changing the struct
   assert.equal(report.after.passed,9);
   const issue=report.after.results.find(r=>r.id==="09");
   assert.equal(issue.referenceOk,false);
+  assert.equal(issue.referenceExcerpt,'{"rating":3}');
+  assert.equal(issue.minimal,null);
   assert.equal(issue.repair.ok,false);
   assert.deepEqual(issue.repair.applied,[]);
   assert.equal(issue.diagnostics[0].code,"C017");
@@ -354,4 +356,32 @@ test("CLI single and suite reference cases reject missing pairs and invalid inpu
     cli(2,"--reference",ref,"--demo");
     cli(2,c,f,"--reference");
   }finally{rmSync(dir,{recursive:true,force:true})}
+});
+
+test("reference excerpts isolate values, full samples replay both checks",()=>{
+  assert.ok(engine.compile("version 1\nfield product string required\nfield rating number required").ok);
+  const ref='{"rating":3.5}';
+  const raw='{"product":"手机","rating":3.00e0,"notes":"secret"}';
+  const result=engine.evaluate(raw,ref);
+  assert.equal(result.referenceExcerpt,'{"rating":3.00e0}');
+  assert.equal(result.minimal,'{"product":"手机","rating":3.00e0}');
+  assert.deepEqual(engine.evaluate(result.minimal,ref).diagnostics,result.diagnostics);
+  assert.equal(engine.reference(ref,result.referenceExcerpt).diagnostics[0].code,"C017");
+  assert.equal(engine.evaluate(raw,'{"rating":3}').minimal,null);
+  assert.equal(engine.evaluate('{"product":"手机"}',ref).referenceExcerpt,null);
+  assert.equal(engine.evaluate(raw).referenceExcerpt,undefined);
+});
+test("reference shrinking supports scalar boundaries and respects preview limits",()=>{
+  assert.ok(engine.compile("version 1\nfield rating number required").ok);
+  const ref='{"🍎":2}';
+  const example='{"rating":1,"🍎":1,"note":"正文"}';
+  assert.equal(engine.evaluate(example,ref).referenceExcerpt,'{"🍎":1}');
+  for(const text of [" ".repeat(16385)+example,"\n".repeat(101)+example]){
+    const r=engine.evaluate(text,ref);
+    assert.equal(r.referenceExcerpt,null);
+    assert.equal(r.minimal,null);
+    assert.equal(r.diagnostics[0].code,"C017");
+  }
+  assert.throws(()=>engine.evaluate(example,"{}"),/参考答案无效/);
+  assert.equal(engine.evaluate(example,ref).diagnostics.length,1);
 });

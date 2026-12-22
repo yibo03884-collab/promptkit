@@ -141,20 +141,38 @@ pub fn check_reference(
   expected : String,
   output : String,
 ) -> Result[Report, Array[@diag.Diag]] {
-  let fields = match reference_fields(expected) {
-    Ok(fields) => fields
-    Err(ds) => return Err(ds)
+  match Reference::parse(expected) {
+    Ok(reference) => Ok(reference.check(output))
+    Err(ds) => Err(ds)
   }
+}
+
+///|
+/// A validated set of scalar expectations shared by repeated checks.
+pub struct Reference {
+  priv fields : Array[Member]
+}
+
+///|
+pub fn Reference::parse(text : String) -> Result[Reference, Array[@diag.Diag]] {
+  match reference_fields(text) {
+    Ok(fields) => Ok({ fields, })
+    Err(ds) => Err(ds)
+  }
+}
+
+///|
+pub fn Reference::check(self : Reference, output : String) -> Report {
   let doc = match parse_json_document(output) {
     Ok(d) => d
-    Err(ds) => return Ok({ ok: false, passed: 0, failed: 1, diags: ds, })
+    Err(ds) => return { ok: false, passed: 0, failed: 1, diags: ds, }
   }
   let diags : Array[@diag.Diag] = []
   if has_duplicates(doc.node, diags) {
-    return Ok({ ok: false, passed: 0, failed: 1, diags, })
+    return { ok: false, passed: 0, failed: 1, diags, }
   }
   guard doc.node.value is VObj(members) else {
-    return Ok({
+    return {
       ok: false,
       passed: 0,
       failed: 1,
@@ -165,9 +183,9 @@ pub fn check_reference(
           doc.node.pos,
         ),
       ],
-    })
+    }
   }
-  for field in fields {
+  for field in self.fields {
     match resolve_member(members, field.key) {
       None =>
         diags.push(
@@ -190,18 +208,5 @@ pub fn check_reference(
     }
   }
   let ok = diags.is_empty()
-  Ok({
-    ok,
-    passed: if ok {
-      1
-    } else {
-      0
-    },
-    failed: if ok {
-      0
-    } else {
-      1
-    },
-    diags,
-  })
+  { ok, passed: if ok { 1 } else { 0 }, failed: if ok { 0 } else { 1 }, diags, }
 }

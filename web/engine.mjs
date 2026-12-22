@@ -9,15 +9,16 @@ export function createEngine(bytes) {
     for (let i = 0; i < length; i++) json += String.fromCodePoint(wasm.at(i));
     return JSON.parse(json);
   }
-  function reference(expected,text){
-    const r=call("reference",expected+text,Array.from(expected).length);
+  function reference(expected,text,action="reference"){
+    const r=call(action,expected+text,Array.from(expected).length);
     if(r.invalid)throw Error("参考答案无效 · "+(r.diagnostics[0]?.message??"请检查输入"));
     return r;
   }
   function evaluate(text,expected){
-    const result=call("evaluate",text);
-    if(expected===undefined)return result;
-    const extra=reference(expected,text);
+    const {extra,...result}=expected===undefined ? call("evaluate",text) :
+      reference(expected,text,"evaluate_reference");
+    if(expected===undefined || result.error)return result;
+    result.referenceExcerpt=extra.excerpt;
     result.referenceOk=extra.ok;
     result.ok=result.ok && extra.ok;
     if(extra.ok)result.passed++;else result.failed++;
@@ -26,8 +27,6 @@ export function createEngine(bytes) {
       if(!result.diagnostics.some(x=>x.code===d.code && x.line===d.line && x.column===d.column))
         result.diagnostics.push(d);
     }
-    // The original minimizer does not track reference diagnostics.
-    result.minimal=null;
     const repaired=result.repair;
     const after=repaired.applied.length ? reference(expected,repaired.output) : extra;
     if(!after.ok){

@@ -35,11 +35,18 @@ function batchInput(dir) {
 function diagnostics(list) {
   return list.map(d=>d.severity+"["+d.code+"] "+d.line+":"+d.column+" "+d.message).join("\n");
 }
+function snippets(r){
+  const lines=[];
+  if(r.referenceExcerpt)lines.push("参考字段摘录（仅核对参考答案）",r.referenceExcerpt);
+  if(r.minimal!==null)lines.push("缩减样本",r.minimal);
+  return lines;
+}
 function render(r,label) {
   const lines=[label+"  "+(r.ok?"PASS":"FAIL")+"  "+r.passed+"/"+(r.passed+r.failed)];
   if (r.diagnostics.length) lines.push(diagnostics(r.diagnostics));
   if (r.repair.applied.length) lines.push("自动修复",...r.repair.applied,
     "修复后 "+(r.repair.ok?"PASS":"FAIL")+"（BEGIN）",r.repair.output,"  （END）");
+  if(r.referenceOk!==undefined)lines.push(...snippets(r));
   return lines.join("\n");
 }
 function main(){
@@ -101,7 +108,7 @@ function main(){
         console.log((r.ok?"✓ ":"✗ ")+r.id+"  "+r.passed+"/"+(r.passed+r.failed));
         if (!r.ok) {
           console.log(diagnostics(r.diagnostics));
-          if (r.minimal!==null) console.log("缩减样本",r.minimal);
+          for(const line of snippets(r)) console.log(line);
         }
       }
       console.log("通过率："+s.passed+"/"+s.total+" = "+(s.passRate*100).toFixed(1)+"%");

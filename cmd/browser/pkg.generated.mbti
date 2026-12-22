@@ -8,6 +8,8 @@ pub fn compile() -> Int32
 
 pub fn evaluate() -> Int32
 
+pub fn evaluate_reference(Int32) -> Int32
+
 pub fn push(Int32) -> Unit
 
 pub fn reference(Int32) -> Int32

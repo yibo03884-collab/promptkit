@@ -3,12 +3,15 @@ package "promptkit/promptkit/src/suite"
 
 import {
   "moonbitlang/core/debug",
+  "promptkit/promptkit/src/check",
   "promptkit/promptkit/src/contract",
   "promptkit/promptkit/src/diag",
 }
 
 // Values
 pub fn minimize(@contract.Contract, @contract.Sample) -> @contract.Sample
+
+pub fn minimize_with_reference(@contract.Contract?, @contract.Sample, @check.Reference) -> @contract.Sample
 
 pub fn run_suite(@contract.Contract, Array[@contract.Sample]) -> SuiteReport
 

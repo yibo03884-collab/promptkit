@@ -83,8 +83,12 @@ function show(r,name){
     add(box,"p","建议修复 · "+r.repair.applied.join("，")+"。复查"+(r.repair.ok?"通过。":"仍有问题。"),"card");
     const details=add(box,"details","","card");add(details,"summary","预览修复结果");add(details,"pre",r.repair.output);
   }
+  if(r.referenceExcerpt){
+    add(box,"p","参考字段摘录 · 仅用于核对参考答案，可能省略其他必填内容。","card");
+    add(box,"pre",r.referenceExcerpt);
+  }
   if(r.minimal!==null && r.minimal!==(batch?lastAfter.get(name):$("output").value)){
-    const d=add(box,"details","","card");add(d,"summary","查看缩减后的失败样本");add(d,"pre",r.minimal);
+    const d=add(box,"details","","card");add(d,"summary",r.referenceOk===undefined?"查看缩减后的失败样本":"查看能复现全部报错的精简样本");add(d,"pre",r.minimal);
   }
   if(batch) add(box,"button","在单条检查中打开","card").onclick=()=>{
     $("expected").value=lastReferences?.get(name)??"";
