@@ -3,6 +3,7 @@ package "promptkit/promptkit/src/suite"
 
 import {
   "moonbitlang/core/debug",
+  "moonbitlang/core/json",
   "promptkit/promptkit/src/check",
   "promptkit/promptkit/src/contract",
   "promptkit/promptkit/src/diag",
@@ -12,6 +13,8 @@ import {
 pub fn minimize(@contract.Contract, @contract.Sample) -> @contract.Sample
 
 pub fn minimize_with_reference(@contract.Contract?, @contract.Sample, @check.Reference) -> @contract.Sample
+
+pub fn reconcile_orders(Array[(String, String)], Array[(String, String)]) -> Result[OrderReport, String]
 
 pub fn run_suite(@contract.Contract, Array[@contract.Sample]) -> SuiteReport
 
@@ -23,6 +26,40 @@ pub(all) struct Failure {
   sample_id : String
   diags : Array[@diag.Diag]
   minimal : String?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct OrderCounts {
+  matched : Int32
+  changed : Int32
+  missing : Int32
+  extra : Int32
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct OrderReport {
+  ok : Bool
+  counts : OrderCounts
+  totals : OrderTotals
+  rows : Array[OrderRow]
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct OrderRow {
+  id : String
+  expected : String?
+  observed : String?
+  kind : String
+  delta : String
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct OrderTotals {
+  original : String
+  observed : String
+  over : String
+  under : String
+  net : String
 }
 
 #derive(Eq, @debug.Debug)

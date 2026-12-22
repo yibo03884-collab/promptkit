@@ -36,6 +36,12 @@ On the first tab click **开始核对** to compare original and transcribed orde
 
     node tools/promptkit.mjs --reconcile examples/compare/original.tsv examples/compare/output.tsv --summary
 
+Click **看金额对调示例** to see two swapped amounts. Both totals equal 152.20. One order is overstated by 16.30 and another understated by 16.30. The command below exits with code 1.
+
+    node tools/promptkit.mjs --reconcile examples/compare/original.tsv examples/compare/swapped.tsv --json
+
+The MoonBit API `@suite.reconcile_orders` compares pairs of ID and amount strings in integer cents. Each row reports the observed amount minus the original as a decimal string. Extra orders contribute to `totals.over` and missing orders to `totals.under`. The summary excludes IDs and amounts.
+
 The example intentionally exits with 1. Matching tables exit with 0 and invalid input with 2. Omit --summary to see discrepancies. Use --json for the complete report including identifiers and amounts.
 
 The **订单检查** tab checks order IDs and amounts locally. Click **一键修复并复查** to fix the quoted number in the sample. Use **粘贴我的订单** for up to 500 two-column rows of IDs and nonnegative amounts in yuan, with up to 12 digits before the decimal point and two after. Duplicate IDs, missing values and ambiguous amounts require manual review. Only formatting is checked. Switch to **版本对比** for paired regression testing.

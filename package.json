@@ -1,6 +1,6 @@
 {
   "name": "promptkit-cli",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Offline MoonBit contract validation, repair previews and paired regression checks for model outputs",
   "license": "Apache-2.0",
   "type": "module",
@@ -33,6 +33,7 @@
     "docs/compare.png",
     "docs/orders.png",
     "docs/reconcile.png",
+    "docs/swapped.png",
     "docs/validation.md",
     "tools/offline.mjs",
     "docs/regression-report.md",

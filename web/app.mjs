@@ -303,6 +303,7 @@ reviewOrders(initialOrders,true);
 
 const exampleOriginal="订单号\t金额\nA01\t89.90\nA02\t36.80\nA03\t20.50\nA04\t5.00";
 const exampleAI="订单号\t金额\nA04\t5\nA02\t63.80\nA01\t89.90\nA03\t20.50";
+const swapAI="订单号\t金额\nA04\t5\nA02\t20.50\nA01\t89.90\nA03\t36.80";
 let pairReport=null, previousOutput=null, differencesOnly=false, demoTables=true;
 function openPairs(){
   clear();resetUndo();
@@ -316,10 +317,11 @@ function editPairTables(){
   $("pairCopyText").value="";$("pairCopyText").hidden=true;
   const demo=$("originalTable").value===exampleOriginal && $("aiTable").value===exampleAI;
   $("newPair").hidden=!demoTables;
+  $("swapPair").hidden=!demoTables;
   $("pairGuide").textContent=demo?"四笔模拟订单里有一笔抄错了，试试找出来。":"每张表只放两列，左列为订单号，右列为金额（元）。";
 }
 function fillPairTables(left,right){
-  demoTables=left===exampleOriginal && right===exampleAI;
+  demoTables=left===exampleOriginal && (right===exampleAI || right===swapAI);
   $("originalTable").value=left;$("aiTable").value=right;
   editPairTables();
 }
@@ -340,11 +342,21 @@ function runPairCheck(previous=null){
     return;
   }
   pairReport=report;previousOutput=previous;
-  const {counts:c,rows,ok}=report;
+  const {counts:c,rows,ok,totals:t}=report;
   $("pairEdit").hidden=true;$("pairResult").hidden=false;
   $("pairCopyText").hidden=true;$("pairCopyText").value="";$("pairAlert").textContent="";
   $("pairIntro").classList.toggle("done",ok);
   $("pairCounts").textContent="金额一致 "+c.matched+" · 金额不符 "+c.changed+" · 漏单 "+c.missing+" · 多单 "+c.extra;
+  const money=$("pairMoney");money.replaceChildren();
+  for(const [label,amount,flag] of [["原单合计",t.original,false],["AI 表合计",t.observed,false],["多写金额",t.over,true],["少写金额",t.under,true]]){
+    const tile=add(money,"div","");
+    add(tile,"small",label+"（元）");
+    add(tile,"b",amount,flag&&amount!=="0.00"?"bad":"");
+  }
+  $("pairBalance").textContent=t.net==="0.00"?
+    ok?"两张表合计相同，逐笔核对也一致。":"合计相同，仍有 "+(rows.length-c.matched)+" 笔差异。":
+    "AI 表合计"+(t.net.startsWith("-")?"少写了 "+t.net.slice(1):"多写了 "+t.net)+" 元。";
+  if(c.missing||c.extra)$("pairBalance").textContent+=" 多写含多单，少写含漏单。";
   const first=rows.find(r=>r.kind!=="matched");
   $("pairVerdict").textContent=ok?"全部 "+c.matched+" 笔订单的编号和金额都一致":
     c.changed===1&&!c.missing&&!c.extra?first.id+" 原单 "+first.expected+" 元，AI 写成 "+first.observed+" 元":
@@ -356,7 +368,8 @@ function runPairCheck(previous=null){
   const labels={matched:"✓ 一致",missing:"AI 漏单",extra:"AI 多单",changed:"金额不符"};
   for(const r of [...rows].sort((a,b)=>Number(a.kind==="matched")-Number(b.kind==="matched"))){
     const tr=add(body,"tr","",r.kind==="matched"?"":"diffrow");
-    add(tr,"td",r.id);add(tr,"td",r.expected??"—");add(tr,"td",r.observed??"—",r.kind==="matched"?"":"bad");
+    add(tr,"td",r.id);add(tr,"td",r.expected??"—");const actual=add(tr,"td",r.observed??"—",r.kind==="matched"?"":"bad");
+    if(r.kind==="changed")add(actual,"small",r.delta.startsWith("-")?"少 "+r.delta.slice(1):"多 "+r.delta);
     const cell=add(tr,"td","",r.kind==="matched"?"ok":"bad");
     if(r.kind==="changed"){
       const button=add(cell,"button","改为 "+r.expected);
@@ -377,6 +390,11 @@ $("filterPair").onclick=()=>{differencesOnly=!differencesOnly;applyPairFilter()}
 $("reconcile").onclick=openPairs;
 $("newPair").onclick=()=>{fillPairTables("","");$("originalTable").focus()};
 $("resetPair").onclick=()=>fillPairTables(exampleOriginal,exampleAI);
+$("swapPair").onclick=()=>{
+  if(!demoTables)return;
+  fillPairTables(exampleOriginal,swapAI);
+  runPairCheck();
+};
 $("editPair").onclick=editPairTables;
 $("runPair").onclick=()=>runPairCheck();
 $("undoPair").onclick=()=>{$("aiTable").value=previousOutput;runPairCheck()};
@@ -405,5 +423,8 @@ if(Object.hasOwn(examples,sample)){
   $("output").value=examples.repair;
   if(params.get("mode")==="compare"){mode(true);reset()}
   else if(params.get("mode")==="orders")openOrders();
-  else openPairs();
+  else {
+    openPairs();
+    if(params.get("mode")==="swap" || document.body.dataset.example==="swap")$("swapPair").click();
+  }
 }

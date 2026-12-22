@@ -47,6 +47,18 @@
 
 ![四条示例订单的通过率从 50% 上升到 75%，第四条却出现新的类型错误](docs/compare.png)
 
+### 合计一样，订单金额也一定正确吗？
+
+打开[工作台](dist/promptkit.html)点「看金额对调示例」。[原单](examples/compare/original.tsv)和[对调后的表](examples/compare/swapped.tsv)各合计 152.20 元。A02 少写了 16.30 元，A03 多写了 16.30 元，合计差值为零。分别点「改为 36.80」和「改为 20.50」，观察两次复查结果。
+
+![两笔订单金额对调，原单和 AI 表合计相同](docs/swapped.png)
+
+    node tools/promptkit.mjs --reconcile examples/compare/original.tsv examples/compare/swapped.tsv --json
+
+退出码为 1。完整报告中的 `totals` 给出原单合计、AI 表合计、多写、少写和净差。每行的 `delta` 等于 AI 金额减原单金额。漏单的金额计入少写，多单的金额计入多写。金额为零的漏单或多单仍会报错。所有差值保留两位小数，以字符串传递。用 `--summary` 时不输出金额或编号。
+
+MoonBit 项目可直接调用 `@suite.reconcile_orders(original, observed)`，每张表是订单号与纯数字金额字符串组成的二元组数组，金额单位为元。接入示例见[独立客户端](tools/consumer.mjs)。
+
 ### 有两张表，怎么找出 AI 抄错的金额？
 
 打开「原单核对」，点「开始核对」。A02 的金额原本是 36.80，AI 写成了 63.80。两边都是合法数字，只有对照原单才能找出差异。确认后点「改为 36.80」，工具会重新核对两张表，可以撤销上一次更正。

@@ -75,6 +75,13 @@ button[aria-pressed=true]{background:#e8efff;color:#164acb}
 #pairs .label.right span{color:#006754;background:#d7f6ea}
 #pairs .primary{padding:10px 24px}
 #pairs .pairBar{margin-top:16px}
+#pairMoney{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 12px}
+#pairMoney>div{background:#ffffffde;border:1px solid #dce5f1;border-radius:12px;padding:11px 13px}
+#pairMoney b{font:650 clamp(16px,2.2vw,21px)/1.5 system-ui;display:block;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#pairBalance{font-weight:600;margin:5px 0}#pairAdvice{font-size:14px;color:#475c73}
+#swapPair{color:#214eb8;background:#f2f6ff;border-color:#c9d9fb}
+#pairRows small{display:block;color:#9d351a}
+@media(max-width:700px){#pairMoney{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}#pairMoney>div{padding:8px 10px}}
 #pairs .pairIntro{padding:20px;background:#edf3ff;overflow-wrap:anywhere}
 #pairs .pairIntro.done{background:#e8f8ef}#pairs h2{font-size:20px}
 #pairs .pairScroll{max-height:410px;overflow:auto}
@@ -115,7 +122,7 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <section id="pairs">
 <div class="title"><div><h1>AI 有没有抄错金额？</h1>
 <p class="muted">按订单号逐笔核对，顺序打乱也能找出差异。</p></div>
-<button id="newPair">粘贴我的两张表</button></div>
+<div class="actions"><button id="swapPair">看金额对调示例</button><button id="newPair">粘贴我的两张表</button></div></div>
 <div id="pairEdit">
 <div class="grid">
 <div class="panel"><div class="row label"><label for="originalTable"><span>1</span>原单</label><small>用作核对依据</small></div>
@@ -130,7 +137,7 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div id="pairResult" hidden>
 <div class="panel">
 <div class="pairIntro" id="pairIntro" aria-live="polite">
-<small id="pairCounts"></small><h2 id="pairVerdict"></h2><p id="pairAdvice"></p></div>
+<small id="pairCounts"></small><h2 id="pairVerdict"></h2><div id="pairMoney"></div><p id="pairBalance"></p><p id="pairAdvice"></p></div>
 <div class="pairScroll"><table><thead><tr><th>订单号</th><th>原单金额</th><th>AI 金额</th><th>核对结果</th></tr></thead><tbody id="pairRows"></tbody></table></div>
 <div class="row pad"><div class="actions"><button id="copyPair">复制差异</button><button id="editPair">返回表格</button><button id="undoPair" hidden>撤销更正</button></div>
 <button id="filterPair">只看差异</button></div></div>
@@ -138,7 +145,7 @@ body:has(#reviewDialog[open]){overflow:hidden}
 </div>
 <details class="card muted"><summary>怎样用自己的数据？</summary>
 <p class="note">点「粘贴我的两张表」。分别复制原单与 AI 整理结果的订单号、金额两列，每行一笔。可用空格、制表符或简单的 Markdown 表格。每张表最多 500 笔，金额单位为元。</p>
-<p class="note">订单号区分大小写，保留开头的零。金额按数值比较，5 和 5.00 算作相同。重复编号、负数、缺少金额等情况需先核实。核对只说明两张表是否一致，原单本身请自行确认。</p></details>
+<p class="note">订单号区分大小写，保留开头的零。金额按数值比较，5 和 5.00 算作相同。重复编号、负数、缺少金额等情况需先核实。多写金额包含多单，少写金额包含漏单。合计相同也要逐笔核对。核对只说明两张表是否一致，原单本身请自行确认。</p></details>
 </section>
 <section id="quick" hidden>
 <div class="title"><div><h1>检查 AI 整理的订单</h1><p class="muted">只检查编号和金额格式。实际金额请对照原单。</p></div>
@@ -188,6 +195,6 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.8 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.9 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

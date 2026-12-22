@@ -181,3 +181,22 @@ fn with_reference(split : Int32, evaluate_all : Bool) -> Int32 {
       }
   }
 }
+
+///|
+/// Order amounts cross the host boundary as strings in both directions.
+#export_name("reconcile")
+pub fn reconcile() -> Int32 {
+  let input_text = take()
+  let sheets : Array[Array[(String, String)]] = @json.from_json(
+    @json.parse(input_text),
+  ) catch {
+    _ => return emit({ "error": "无法解析订单数据" })
+  }
+  if sheets.length() != 2 {
+    return emit({ "error": "请提供两张表" })
+  }
+  match @suite.reconcile_orders(sheets[0], sheets[1]) {
+    Ok(report) => emit(@json.to_json(report))
+    Err(reason) => emit({ "error": @json.to_json(reason) })
+  }
+}

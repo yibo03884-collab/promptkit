@@ -45,7 +45,14 @@ export function createEngine(bytes) {
     }
     return result;
   }
-  return {compile: source => call("compile", source), evaluate, reference};
+  function reconcile(original,observed){
+    const result=call("reconcile",JSON.stringify([original,observed]));
+    if(result.error)throw Error(result.error);
+    // MoonBit omits absent optional fields. Preserve the CLI's explicit nulls.
+    for(const row of result.rows){row.expected??=null;row.observed??=null}
+    return result;
+  }
+  return {compile: source => call("compile", source), evaluate, reference, reconcile};
 }
 
 export function suite(engine, samples, references) {

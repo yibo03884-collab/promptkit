@@ -73,10 +73,12 @@ function main(){
   const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
   if(mode==="reconcile"){
     const report=reconcileOrders(engine,file(argv[1]),file(argv[2]));
-    const {ok,counts}=report;
+    const {ok,counts,totals}=report;
     if(json)console.log(JSON.stringify({mode,...(brief?{ok,counts}:report)}));
     else {
       console.log("金额一致 "+counts.matched+" · 金额不符 "+counts.changed+" · 漏单 "+counts.missing+" · 多单 "+counts.extra);
+      console.log("原单合计 "+totals.original+" 元 · AI 表合计 "+totals.observed+" 元 · 净差 "+totals.net+" 元");
+      console.log("多写 "+totals.over+" 元（含多单） · 少写 "+totals.under+" 元（含漏单）");
       if(!ok)console.log(orderDifferences(report));
     }
     return ok?0:1;

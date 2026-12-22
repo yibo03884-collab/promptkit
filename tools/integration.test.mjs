@@ -516,3 +516,38 @@ test("paired missing-fields fixture shows one new error despite identical pass r
   const strict=cli(1,...args,"--strict");
   assert.deepEqual(strict.newErrors[0].diagnostics.map(d=>d.message),["缺少参考字段 金额"]);
 });
+
+test("swapped order fixture reports both directions but no totals in summary",()=>{
+  const args=["--reconcile","examples/compare/original.tsv","examples/compare/swapped.tsv"];
+  const r=cli(1,...args);
+  assert.deepEqual(r.totals,{original:"152.20",observed:"152.20",over:"16.30",under:"16.30",net:"0.00"});
+  assert.deepEqual(r.rows.map(row=>row.delta),["0.00","-16.30","16.30","0.00"]);
+  assert.equal(r.counts.changed,2);
+  assert.deepEqual(cli(1,...args,"--summary"),{ok:false,mode:"reconcile",counts:r.counts});
+});
+test("missing and extra amounts affect totals and retain explicit nulls",()=>{
+  const r=reconcileOrders(engine,"001 2\n02 0.01","02 0.02\n1 3.00");
+  assert.deepEqual(r.totals,{original:"2.01",observed:"3.02",over:"3.01",under:"2.00",net:"1.01"});
+  assert.equal(r.rows[0].observed,null);
+  assert.equal(r.rows[2].expected,null);
+  assert.deepEqual(r.rows.map(x=>x.kind),["missing","changed","extra"]);
+  assert.throws(()=>engine.reconcile([["A","0.01"]],[["B","5.123"]]),/金额/);
+});
+test("large decimal sums and signed per-row changes match an independent BigInt calculation",()=>{
+  const money=n=>(n<0n?"-":"")+(n<0n?-n:n).toString().padStart(3,"0").replace(/(\d\d)$/,".$1");
+  const raw=n=>Array.from({length:500},(_,i)=>[String(i),money(n(i))]);
+  const max=99999999999999n;
+  const a=raw(()=>max),b=raw(i=>i===0?max-1n:max);
+  const r=engine.reconcile(a,b.reverse());
+  assert.equal(r.totals.net,"-0.01");
+  assert.equal(r.totals.observed,money(max*500n-1n));
+  assert.equal(r.totals.original,money(max*500n));
+  let seed=73n;
+  const next=()=>seed=(seed*48271n+17n)%(max+1n);
+  const left=a.map(next),right=b.map(next);
+  const s=engine.reconcile(raw(i=>left[i]),raw(i=>right[i]).reverse());
+  const diffs=right.map((value,i)=>value-left[i]);
+  const sum=xs=>money(xs.reduce((x,y)=>x+y,0n));
+  assert.deepEqual(s.rows.map(x=>x.delta),diffs.map(money));
+  assert.deepEqual(s.totals,{original:sum(left),observed:sum(right),over:sum(diffs.filter(n=>n>0n)),under:sum(diffs.filter(n=>n<0n).map(n=>-n)),net:sum(diffs)});
+});
