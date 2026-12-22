@@ -35,6 +35,7 @@ if (!cli) {
 
 const argv = process.argv.slice(2);
 const env = { ...process.env };
+for (const key of ["PK_SUITE", "PK_CONTRACT", "PK_OUTPUT"]) delete env[key];
 
 function die(msg) {
   console.error(msg);
@@ -79,4 +80,5 @@ if (argv[0] === "--suite") {
 }
 
 const r = spawnSync(process.execPath, [cli], { env, stdio: "inherit" });
-process.exit(r.status ?? 1);
+if (r.error) die(r.error.message);
+process.exit(r.status ?? 2);

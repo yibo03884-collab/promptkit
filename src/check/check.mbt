@@ -1,8 +1,8 @@
 // src/check/check.mbt —— 规则引擎入口。
 //
-// 已实现 R1–R7（DESIGN §5）。R8 快照待接（需要 snapshot 包的 diff）。
+// R1–R8 规则引擎。
 //
-// Report.passed / failed 的语义：**通过 / 未通过的规则条数**（当前共 7 条）。
+// Report.passed / failed 的语义：**通过 / 未通过的规则条数**（当前共 8 条）。
 // Report.ok 的语义：**没有任何 Error 级诊断**。被包裹（R1 记失败但只是 warning）时 ok 仍可为 true。
 
 ///|
@@ -51,6 +51,20 @@ fn check_type_of(
   diags : Array[@diag.Diag],
 ) -> Bool {
   if type_matches(field.ty, m.value.value) {
+    if m.value.value is VNum(v, _) {
+      let low = field.minimum is Some(lo) && v < lo
+      let high = field.maximum is Some(hi) && v > hi
+      if low || high {
+        diags.push(
+          @diag.Diag::error_at(
+            "C012",
+            "字段 " + field.name + " 超出数值范围（R3）",
+            m.value.pos,
+          ),
+        )
+        return false
+      }
+    }
     return true
   }
   diags.push(
@@ -316,6 +330,9 @@ pub fn check(contract : @contract.Contract, output : String) -> Report {
     }
     None => ()
   }
+  if has_duplicates(doc.node, diags) {
+    r1 = false
+  }
   let members = match doc.node.value {
     VObj(ms) => ms
     other => {
@@ -360,7 +377,7 @@ pub fn check(contract : @contract.Contract, output : String) -> Report {
     if field.name == @contract.wildcard_name() {
       continue
     }
-    match find_member(members, field.name) {
+    match resolve_member(members, field.name) {
       None =>
         if field.required {
           r2 = false
@@ -422,11 +439,15 @@ pub fn check(contract : @contract.Contract, output : String) -> Report {
               }
             None => ()
           }
-          if !check_banned_of(field, m, global_banned, diags) {
+          if !check_banned_of(field, m, [], diags) {
             r7 = false
           }
         }
     }
+  }
+  if global_banned.length() > 0 &&
+    !scan_banned(doc.node, "", global_banned, diags) {
+    r7 = false
   }
   // R8：逐字快照。只归一化行尾（CRLF→LF、末尾换行不计），其余必须一字不差。
   let mut r8 = true

@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/json",
   "promptkit/promptkit/src/diag",
   "promptkit/promptkit/src/contract",
   "promptkit/promptkit/src/check",

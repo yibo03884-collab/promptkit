@@ -136,3 +136,40 @@ test "彻底不是 JSON：不硬修，原样返回并报 C001" {
   assert_eq(r.applied.length(), 0)
   assert_true(codes_of(r.leftover).contains("C001"))
 }
+
+///|
+test "do not turn leading zeros into invalid numbers" {
+  let s = "{\"title\":\"ok\",\"views\":\"01\",\"kind\":\"news\"}"
+  assert_eq(@repair.repair(contract_r(), s).output, s)
+}
+
+///|
+test "mixed quotes preserve apostrophes inside values" {
+  let s = "{'title':\"it's fine\",'kind':'news'}"
+  assert_eq(
+    @repair.repair(contract_r(), s).output,
+    "{\"title\":\"it's fine\",\"kind\":\"news\"}",
+  )
+}
+
+///|
+test "ambiguous inputs do not overwrite data" {
+  for
+    s in [
+      "{\"views\":\"1\",\"views\":2}", "{\"title\":\"one\"} {\"title\":\"two\"}",
+    ] {
+    assert_eq(@repair.repair(contract_r(), s).output, s)
+  }
+}
+
+///|
+test "nested numeric repairs are idempotent" {
+  let c = match
+    @contract.compile_contract("version 1\nfield /x/0 number required") {
+    Ok(c) => c
+    Err(_) => abort("contract")
+  }
+  let fix = @repair.repair(c, "{\"x\":[\"12\"]}")
+  assert_eq(fix.output, "{\"x\":[12]}")
+  assert_eq(@repair.repair(c, fix.output).applied.length(), 0)
+}

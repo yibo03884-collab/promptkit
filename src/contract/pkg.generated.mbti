@@ -29,6 +29,8 @@ pub(all) struct Field {
   required : Bool
   default : String?
   enumvals : Array[String]?
+  minimum : Double?
+  maximum : Double?
   minlen : Int32?
   maxlen : Int32?
   pattern : String?

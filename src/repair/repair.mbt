@@ -104,66 +104,39 @@ fn scan_string_end(cs : Array[Char], start : Int32) -> Int32 {
 }
 
 ///|
-/// 数字字面量判定："12" / "-3.5" / "1e3" 算，"12px" / "" 不算。
-fn looks_numeric(s : String) -> Bool {
-  let cs = s.to_array()
-  let n = cs.length()
-  if n == 0 {
-    return false
-  }
-  let mut i = 0
-  if cs[0] == '-' {
-    i = 1
-    if n == 1 {
-      return false
-    }
-  }
-  let mut digits = 0
-  while i < n && cs[i].to_int() >= 48 && cs[i].to_int() <= 57 {
-    digits = digits + 1
-    i = i + 1
-  }
-  if digits == 0 {
-    return false
-  }
-  if i < n && cs[i] == '.' {
-    i = i + 1
-    let mut frac = 0
-    while i < n && cs[i].to_int() >= 48 && cs[i].to_int() <= 57 {
-      frac = frac + 1
-      i = i + 1
-    }
-    if frac == 0 {
-      return false
-    }
-  }
-  if i < n && (cs[i] == 'e' || cs[i] == 'E') {
-    i = i + 1
-    if i < n && (cs[i] == '+' || cs[i] == '-') {
-      i = i + 1
-    }
-    let mut exp = 0
-    while i < n && cs[i].to_int() >= 48 && cs[i].to_int() <= 57 {
-      exp = exp + 1
-      i = i + 1
-    }
-    if exp == 0 {
-      return false
-    }
-  }
-  i == n
-}
-
-///|
 /// 把单引号与中文引号统一成 JSON 双引号。
 /// 只作为"解析失败后的抢救"使用，改完还会重新解析，改坏了不会采用。
 fn normalize_quotes(s : String) -> String {
   let buf = StringBuilder()
+  let mut closing : Char? = None
+  let mut escaped = false
   for c in s.to_array() {
-    if c == '\'' || c == '\u{201c}' || c == '\u{201d}' {
-      buf.write_char('"')
-    } else {
+    if escaped {
       buf.write_char(c)
+      escaped = false
+      continue
+    }
+    match closing {
+      Some(q) =>
+        if c == q {
+          closing = None
+          buf.write_char('"')
+        } else {
+          if c == '\\' {
+            escaped = true
+          }
+          if c == '"' {
+            buf.write_char('\\')
+          }
+          buf.write_char(c)
+        }
+      None =>
+        if c == '"' || c == '\'' || c == '\u{201c}' {
+          closing = Some(if c == '\u{201c}' { '\u{201d}' } else { c })
+          buf.write_char('"')
+        } else {
+          buf.write_char(c)
+        }
     }
   }
   buf.to_string()
@@ -176,15 +149,8 @@ fn render_default(f : @contract.Field, raw : String) -> String {
     TNumber => raw
     TBool => raw
     TNull => "null"
-    TArray =>
-      if raw.length() > 0 && raw[0:1].to_owned() == "[" {
-        raw
-      } else {
-        "\"" + raw + "\""
-      }
-    TObject => raw
-    TAny => raw
-    TString => "\"" + raw + "\""
+    TArray | TObject | TAny => raw
+    TString => @json.to_json(raw).stringify()
   }
 }
 
@@ -204,6 +170,12 @@ fn replace_range(
 /// 自动修复入口。修完的输出自己再跑一遍 check 就知道还剩什么问题。
 pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
   let applied : Array[String] = []
+  let before = @check.check(contract, output)
+  for d in before.diags {
+    if d.code == "C013" {
+      return { output, applied, leftover: before.diags, }
+    }
+  }
   let mut text = output
 
   // 1. 剥壳 / 提取片段
@@ -215,6 +187,10 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
           let cs = text.to_array()
           let end = scan_value_end(cs, start)
           let inner = slice_chars(text, start, end)
+          let suffix = slice_chars(text, end, cs.length())
+          if suffix.contains("{") || suffix.contains("[") {
+            return { output, applied, leftover: before.diags, }
+          }
           if inner != text && inner.length() > 0 {
             text = inner
             applied.push(
@@ -263,15 +239,19 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
       if !(field.ty is TNumber) {
         continue
       }
-      match @check.find_member(members, field.name) {
+      match @check.resolve_member(members, field.name) {
         Some(m) =>
           match m.value.value {
             VStr(s) =>
-              if looks_numeric(s) {
+              if @check.is_json_number(s) {
                 let cs = text.to_array()
                 let start = m.value.pos.offset
                 let end = scan_string_end(cs, start)
-                text = replace_range(text, start, end, s)
+                let candidate = replace_range(text, start, end, s)
+                if @check.parse_json_document(candidate) is Err(_) {
+                  continue
+                }
+                text = candidate
                 applied.push(
                   "字段 \"" + field.name + "\" 的数字字符串转成数字",
                 )
@@ -297,7 +277,7 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
         Some(d) => d
         None => continue
       }
-      if @check.find_member(members, field.name) is Some(_) {
+      if @check.resolve_member(members, field.name) is Some(_) {
         continue
       }
       let cs = text.to_array()
@@ -307,12 +287,20 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
       }
       let close_pos = end - 1
       let sep = if members.length() > 0 { ", " } else { "" }
-      let insert = sep +
-        "\"" +
-        field.name +
-        "\": " +
-        render_default(field, dflt)
-      text = replace_range(text, close_pos, close_pos, insert)
+      let literal = render_default(field, dflt)
+      match @check.parse_json_document(literal) {
+        Ok(v) =>
+          if v.wrap is Some(_) || !@check.type_matches(field.ty, v.node.value) {
+            continue
+          }
+        Err(_) => continue
+      }
+      let insert = sep + @json.to_json(field.name).stringify() + ": " + literal
+      let candidate = replace_range(text, close_pos, close_pos, insert)
+      if @check.parse_json_document(candidate) is Err(_) {
+        continue
+      }
+      text = candidate
       applied.push("补上字段 \"" + field.name + "\" 的默认值 " + dflt)
       did = true
       break

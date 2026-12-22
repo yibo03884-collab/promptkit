@@ -4,7 +4,7 @@
 //   # 注释
 //   version 1
 //   field <name> <type> [required|optional] [minlen N] [maxlen N] [enum a,b,c] [pattern <正则>] [default <值>]
-//   field <name> number ... [min N] [max N]   # 语法接受，第一版不校验（R 清单里没有数值区间规则）
+//   field <name> number ... [min N] [max N]   # 闭区间
 //   banned <文本>        # 顶层：对所有 string 字段生效（落到 "*" 伪字段）
 //   pattern <正则>       # 顶层：对所有 string 字段生效，字段自己写了 pattern 则字段优先
 //   snapshot "<逐字快照>"
@@ -96,6 +96,9 @@ fn parse_nonneg_int(text : String) -> Int32? {
   let mut value = 0
   for c in text {
     if c < '0' || c > '9' {
+      return None
+    }
+    if value > 214748364 || (value == 214748364 && c > '7') {
       return None
     }
     value = value * 10 + (c.to_int() - '0'.to_int())
@@ -200,6 +203,21 @@ fn parse_field(
   st.field_names.push(name)
   let mut required = false
   let mut has_marker = false
+  if name == "*" {
+    st.err("P006", "字段名 * 保留给全局规则", sm.pos_at(name_off))
+  }
+  if name.has_prefix("/") {
+    let tail = name.replace_all(old="~0", new="").replace_all(old="~1", new="")
+    if tail.contains("~") {
+      st.err(
+        "P006",
+        "路径中的 ~ 只能写成 ~0 或 ~1",
+        sm.pos_at(name_off),
+      )
+    }
+  }
+  let mut minimum : Double? = None
+  let mut maximum : Double? = None
   let mut minlen : Int32? = None
   let mut maxlen : Int32? = None
   let mut enumvals : Array[String]? = None
@@ -221,25 +239,32 @@ fn parse_field(
         idx = idx + 1
       }
       "min" | "max" => {
-        // 语法接受；R 清单里没有数值区间规则，第一版不校验。
-        idx = idx + 1
+        idx += 1
         if idx >= toks.length() {
-          st.err("P007", tok + " 后面缺少数值", sm.pos_at(tok_off))
+          st.err("P007", tok + " 缺少边界值", sm.pos_at(tok_off))
           break
         }
-        match parse_nonneg_int(toks[idx].0) {
-          Some(_) => ()
-          None =>
-            st.err(
-              "P007",
-              tok +
-              " 后面需要非负整数，实际是 \"" +
-              toks[idx].0 +
-              "\"",
-              sm.pos_at(toks[idx].1),
-            )
+        let v = @string.parse_double(toks[idx].0.exact_view()) catch {
+          _ => 0.0 / 0.0
         }
-        idx = idx + 1
+        if !(ty is TNumber) || !v.is_finite() {
+          st.err(
+            "P007",
+            "min/max 需要 number 类型及有限数值",
+            sm.pos_at(tok_off),
+          )
+        } else if tok == "min" {
+          if minimum is Some(_) {
+            st.err("P007", "重复的 min", sm.pos_at(tok_off))
+          }
+          minimum = Some(v)
+        } else {
+          if maximum is Some(_) {
+            st.err("P007", "重复的 max", sm.pos_at(tok_off))
+          }
+          maximum = Some(v)
+        }
+        idx += 1
       }
       "minlen" | "maxlen" => {
         idx = idx + 1
@@ -364,12 +389,20 @@ fn parse_field(
       }
     _ => ()
   }
+  if minimum is Some(lo) && maximum is Some(hi) && lo > hi {
+    st.err("P008", "min 大于 max", sm.pos_at(name_off))
+  }
+  if name.has_prefix("/") && default_val is Some(_) {
+    st.err("P018", "嵌套路径暂不支持 default", sm.pos_at(name_off))
+  }
   st.fields.push({
     name,
     ty,
     required,
     default: default_val,
     enumvals,
+    minimum,
+    maximum,
     minlen,
     maxlen,
     pattern,
@@ -549,6 +582,8 @@ pub fn compile_contract(source : String) -> Result[Contract, Array[@diag.Diag]] 
       required: false,
       default: None,
       enumvals: None,
+      minimum: None,
+      maximum: None,
       minlen: None,
       maxlen: None,
       pattern: st.global_pattern,

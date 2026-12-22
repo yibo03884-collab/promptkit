@@ -52,6 +52,8 @@ pub(all) struct Field {
   required : Bool
   default : String?
   enumvals : Array[String]?
+  minimum : Double?
+  maximum : Double?
   minlen : Int32?
   maxlen : Int32?
   pattern : String?
@@ -66,6 +68,8 @@ pub fn Field::new(name : String, ty : FieldType, required : Bool) -> Field {
     required,
     default: None,
     enumvals: None,
+    minimum: None,
+    maximum: None,
     minlen: None,
     maxlen: None,
     pattern: None,

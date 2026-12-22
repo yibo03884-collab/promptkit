@@ -463,6 +463,10 @@ fn Parser::parse_string(self : Parser) -> String? {
         }
       }
     } else {
+      if c.to_int() < 32 {
+        self.fail("C001", "字符串中的控制字符必须转义", self.i)
+        return None
+      }
       buf.write_char(c)
       self.i = self.i + 1
     }
@@ -522,6 +526,57 @@ fn Parser::parse_hex4_raw(self : Parser) -> Int32? {
 }
 
 ///|
+pub fn is_json_number(s : String) -> Bool {
+  let cs = s.to_array()
+  let n = cs.length()
+  if n == 0 {
+    return false
+  }
+  let mut i = 0
+  if cs[0] == '-' {
+    i = 1
+    if n == 1 {
+      return false
+    }
+  }
+  let begin = i
+  let mut digits = 0
+  while i < n && cs[i].to_int() >= 48 && cs[i].to_int() <= 57 {
+    digits = digits + 1
+    i = i + 1
+  }
+  if digits == 0 || (digits > 1 && cs[begin] == '0') {
+    return false
+  }
+  if i < n && cs[i] == '.' {
+    i = i + 1
+    let mut frac = 0
+    while i < n && cs[i].to_int() >= 48 && cs[i].to_int() <= 57 {
+      frac = frac + 1
+      i = i + 1
+    }
+    if frac == 0 {
+      return false
+    }
+  }
+  if i < n && (cs[i] == 'e' || cs[i] == 'E') {
+    i = i + 1
+    if i < n && (cs[i] == '+' || cs[i] == '-') {
+      i = i + 1
+    }
+    let mut exp = 0
+    while i < n && cs[i].to_int() >= 48 && cs[i].to_int() <= 57 {
+      exp = exp + 1
+      i = i + 1
+    }
+    if exp == 0 {
+      return false
+    }
+  }
+  i == n
+}
+
+///|
 fn is_num_char(c : Char) -> Bool {
   (c >= '0' && c <= '9') ||
   c == '-' ||
@@ -543,11 +598,11 @@ fn Parser::parse_number(self : Parser) -> String? {
     return None
   }
   let raw = String::from_array(self.cs[start:self.i])
-  // 只做基本合法性检查：@string.parse_double 能解析就算数字
-  let ok = try {
-    let _ = @string.parse_double(raw.exact_view())
-    true
-  } catch {
+  if !is_json_number(raw) {
+    self.fail("C001", "无效 JSON 数字", start)
+    return None
+  }
+  let ok = @string.parse_double(raw.exact_view()).is_finite() catch {
     _ => false
   }
   if !ok {

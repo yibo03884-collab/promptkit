@@ -390,7 +390,7 @@ fn main {
   // 批量回归模式：PK_CONTRACT + PK_SUITE（样本清单 JSON）。工具壳负责把目录读成这份 JSON。
   match (@env.get_env_var("PK_CONTRACT"), @env.get_env_var("PK_SUITE")) {
     (Some(source_text), Some(suite_text)) =>
-      match @contract.compile_contract(decode_escapes(source_text)) {
+      match @contract.compile_contract(source_text) {
         Err(diags) => {
           println("契约解析失败：")
           println(@diag.render_all(diags))
@@ -411,7 +411,7 @@ fn main {
   // 输入通道优先级：两个命令行参数 > 环境变量（PK_CONTRACT / PK_OUTPUT）> 内置示例。
   // 环境变量这条路是给 CI 用的：文本里有引号、换行、空格时，命令行参数很容易被 shell 拆坏。
   let pair = if rest.length() >= 2 {
-    Some((rest[rest.length() - 2], rest[rest.length() - 1]))
+    Some((decode_escapes(rest[rest.length() - 2]), rest[rest.length() - 1]))
   } else {
     match (@env.get_env_var("PK_CONTRACT"), @env.get_env_var("PK_OUTPUT")) {
       (Some(c), Some(o)) => Some((c, o))
@@ -420,8 +420,8 @@ fn main {
   }
   match pair {
     Some((source_text, output_text)) => {
-      let source = decode_escapes(source_text)
-      let output = decode_escapes(output_text)
+      let source = source_text
+      let output = output_text
       match @contract.compile_contract(source) {
         Err(diags) => {
           println("契约解析失败：")
