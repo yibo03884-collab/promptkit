@@ -20,7 +20,7 @@ node tools/promptkit.mjs --suite examples/regression examples/contract/review.pc
 node tools/promptkit.mjs --compare examples/compare/v1 examples/compare/v2 examples/compare/receipt.pcontract --json
 ```
 
-Single and suite modes fail on any error. Comparison fails only for a pass that became a failure. Both directories must contain the same nonempty set of visible filenames. The last two examples intentionally return 1. Invalid input paths, pairing errors and invalid contracts return 2.
+Single and suite modes fail on any error. Comparison fails only for a pass that became a failure. Both directories must contain the same nonempty set of visible filenames. The last two examples intentionally return 1. Add --strict to catch newly introduced errors in samples that already failed. It compares the multiset of error codes and messages, ignoring positions. Use --summary for aggregate counts without names, messages or output text. The browser exports this compact report by default. Invalid input paths, pairing errors and invalid contracts return 2.
 
 ## Contracts
 
@@ -31,7 +31,7 @@ field /order/total number required min 0
 field status string required enum paid,pending
 ```
 
-Plain field names are literal. Leading slashes select JSON Pointer paths, including array indices. Numbers use double precision and inclusive limits. The engine checks structure, types, enums, length, regular expressions, forbidden words and snapshots. It does not judge semantics. Recognized wrappers are warnings. Inspect suggested edits before using them. Failure reduction preserves the diagnostic multiset and is line-based.
+Plain field names are literal. Leading slashes select JSON Pointer paths, including array indices. Numbers use double precision and inclusive limits. The engine checks structure, types, enums, length, regular expressions, forbidden words and snapshots. It does not judge semantics. Recognized wrappers are warnings. Inspect suggested edits before using them. Reduction first tries removing lines and then tries up to 96 structural edits on object members and trailing array elements. It preserves the diagnostic multiset. Reduced text is not anonymized.
 
 ## Build and verify
 
