@@ -69,3 +69,19 @@ test("recheck shrunk text and proposed repair",()=>{
   assert.ok(engine.evaluate(r.repair.output).ok);
   assert.ok(!engine.evaluate('{"order":{"amount":-1}}').ok);
 });
+
+test("invalid optional patterns cannot produce a green comparison",()=>{
+  assert.equal(engine.compile("version 1\nfield x string optional pattern (").diagnostics[0].code,"C011");
+});
+test("regular language subset agrees with JS on 2048 fixed cases",()=>{
+  const patterns=["^(a|ab)+c$","^(a|ba)*$","a*b","^[ab]{1,3}$","a+b?","(b|aa){2,}","a.*b","^a?b?$",
+    "^(a*)*$","^[^a]+$","b|ab","^(a+)+b$","^.{2,5}$","(ab|b)+a$","^a+$","a$"];
+  for (const p of patterns){
+    const oracle=new RegExp(p,"u");
+    assert.ok(engine.compile("version 1\nfield x string required pattern "+p).ok);
+    for(let n=0;n<128;n++){
+      const x=n.toString(2).slice(1).replaceAll("0","a").replaceAll("1","b")+(n%5===0?"c":"");
+      assert.equal(engine.evaluate(JSON.stringify({x})).ok,oracle.test(x),p+" "+x);
+    }
+  }
+});

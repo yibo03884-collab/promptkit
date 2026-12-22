@@ -132,3 +132,28 @@ test "语法错误都报人话" {
   assert_true(bad("[z-a]").contains("起点大于终点"))
   assert_true(bad("abc\\").contains("后面没有字符"))
 }
+
+///|
+test "overlapping branches keep all reachable states" {
+  assert_true(ok("^(a|ab)+c$", "ababc"))
+  assert_true(ok("^(ab|a){1,3}b$", "aab"))
+  assert_true(ok("^(x?){3}y$", "xy"))
+  assert_false(ok("^(a|ab)+c$", "ababb"))
+}
+
+///|
+test "long repetition uses no recursion over text" {
+  let s = StringBuilder()
+  for i = 0; i < 20000; i = i + 1 {
+    s.write_char('a')
+  }
+  assert_true(ok("^(a+)+$", s.to_string()))
+  assert_false(ok("^(a+)+b$", s.to_string()))
+}
+
+///|
+test "bounded regex compilation" {
+  assert_true(bad("x{2147483648}").contains("4096"))
+  assert_true(bad("(a{300}){300}").contains("展开"))
+  assert_true(bad("(x)\\1").contains("反向引用"))
+}

@@ -76,3 +76,12 @@ test "reject raw controls, leading zeros and invalid JSON numbers" {
     assert_false(validate("field x any required", "{\"x\":" + v + "}").ok)
   }
 }
+
+///|
+test "multiple objects and unapplied malformed rules cannot pass" {
+  assert_eq(validate("field x any optional", "{} {}").diags[0].code, "C014")
+  assert_eq(
+    validate("field x string optional pattern (", "{}").diags[0].code,
+    "C011",
+  )
+}

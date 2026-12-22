@@ -295,6 +295,19 @@ fn preview_of(s : String) -> String {
 /// 主入口：一条输出文本 → 体检报告。
 pub fn check(contract : @contract.Contract, output : String) -> Report {
   let diags : Array[@diag.Diag] = []
+  for field in contract.fields {
+    if field.pattern is Some(p) && regex_search(p, "") is Err(reason) {
+      diags.push(
+        @diag.Diag::error(
+          "C011",
+          "字段 " + field.name + " 正则无效，" + reason,
+        ),
+      )
+    }
+  }
+  if diags.length() > 0 {
+    return { ok: false, passed: 0, failed: 1, diags, }
+  }
   let parsed = parse_json_document(output)
   let doc = match parsed {
     Err(errs) => {

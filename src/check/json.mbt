@@ -650,7 +650,19 @@ fn parse_prefix(
     return Err([@diag.Diag::error("C001", "输出为空，里面没有 JSON")])
   }
   match p.parse_value() {
-    Some(v) => Ok(v)
+    Some(v) => {
+      p.skip_ws()
+      if p.peek() is Some(c) && (c == '{' || c == '[') {
+        return Err([
+          @diag.Diag::error_at(
+            "C014",
+            "同一输出包含多个 JSON 值",
+            p.sm.pos_at(p.i),
+          ),
+        ])
+      }
+      Ok(v)
+    }
     None => Err([@diag.Diag::error_at(p.err_code, p.err_msg, p.err_pos)])
   }
 }
@@ -713,7 +725,7 @@ pub fn parse_json_document(
     Some(start) =>
       match parse_prefix(text, start) {
         Ok(node) => return Ok({ node, wrap: Some(Wrap::Extracted), })
-        Err(_) => ()
+        Err(ds) => if ds[0].code == "C014" { return Err(ds) }
       }
     None => ()
   }

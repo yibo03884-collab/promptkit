@@ -68,6 +68,10 @@ pub fn compile() -> Int32 {
   match @contract.compile_contract(take()) {
     Err(ds) => emit({ "ok": false, "diagnostics": issues(ds) })
     Ok(c) => {
+      let malformed = @check.check(c, "{}").diags.filter(d => d.code == "C011")
+      if !malformed.is_empty() {
+        return emit({ "ok": false, "diagnostics": issues(malformed) })
+      }
       active.push(c)
       emit({ "ok": true })
     }

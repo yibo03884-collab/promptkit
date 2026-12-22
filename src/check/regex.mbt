@@ -1,5 +1,5 @@
 ///|
-/// R6 用的小型正则引擎：回溯匹配，只支持契约里真正用得到的子集。
+/// R6 用的小型正则引擎：Thompson NFA，只支持契约里真正用得到的子集。
 ///
 /// 支持：
 ///   - 字面量、`.`（任意一个字符）
@@ -7,10 +7,9 @@
 ///   - 转义类 `\d \D \w \W \s \S`、控制字符 `\n \t \r`、`\\` `\.` 等字面转义
 ///   - 字符类 `[abc]` `[a-z]` `[^0-9]`（类内支持 `\d \w \s` 与 `\-` `\]`）
 ///   - 分组 `(...)`、选择 `|`
-///   - 量词 `*` `+` `?` `{n}` `{n,}` `{n,m}`（贪婪，失败会回溯）
+///   - 量词 `*` `+` `?` `{n}` `{n,}` `{n,m}`
 ///
 /// 明确不支持：反向引用、lookahead / lookbehind、命名分组、内联标志 `(?i)`。
-/// 契约里 99% 的 pattern 是 `^[\u4e00-\u9fa5].*` 这类，够用；不支持的部分会当语法错误报出来。
 priv enum RxNode {
   NChar(Char)
   NAny
@@ -78,11 +77,12 @@ fn class_hit(ranges : Array[(Int32, Int32)], negated : Bool, c : Char) -> Bool {
 priv struct Rx {
   cs : Array[Char]
   mut i : Int32
+  mut depth : Int32
 }
 
 ///|
 fn Rx::new(p : String) -> Rx {
-  { cs: p.to_array(), i: 0, }
+  { cs: p.to_array(), i: 0, depth: 0, }
 }
 
 ///|
@@ -118,6 +118,9 @@ fn parse_digits(rx : Rx, what : String) -> Result[Int32, String] {
   let mut n = 0
   while !rx.at_end() && is_digit_char(rx.cs[rx.i]) {
     n = n * 10 + (rx.cs[rx.i].to_int() - 48)
+    if n > 4096 {
+      return Err("正则次数超过 4096")
+    }
     rx.eat()
   }
   Ok(n)
@@ -150,6 +153,9 @@ fn parse_class(rx : Rx) -> Result[RxNode, String] {
       }
       let esc = rx.cs[rx.i]
       rx.eat()
+      if is_digit_char(esc) {
+        return Err("不支持正则反向引用")
+      }
       match escape_set(esc) {
         Some(rs) =>
           for r in rs {
@@ -208,10 +214,15 @@ fn parse_atom(rx : Rx) -> Result[RxNode?, String] {
   }
   if c == '(' {
     rx.eat()
+    if rx.depth >= 48 {
+      return Err("正则分组超过 48 层")
+    }
+    rx.depth += 1
     let inner = match parse_alt(rx) {
       Ok(v) => v
       Err(e) => return Err(e)
     }
+    rx.depth -= 1
     match rx.peek() {
       Some(x) =>
         if x == ')' {
@@ -246,6 +257,9 @@ fn parse_atom(rx : Rx) -> Result[RxNode?, String] {
     }
     let esc = rx.cs[rx.i]
     rx.eat()
+    if is_digit_char(esc) {
+      return Err("不支持正则反向引用")
+    }
     match escape_set(esc) {
       Some(rs) => return Ok(Some(NClass(rs, false)))
       None => ()
@@ -391,6 +405,9 @@ fn parse_alt(rx : Rx) -> Result[Array[RxNode], String] {
 
 ///|
 fn compile_pattern(p : String) -> Result[Array[RxNode], String] {
+  if p.length() > 8192 {
+    return Err("正则长度超出限制")
+  }
   let rx = Rx::new(p)
   let nodes = match parse_alt(rx) {
     Ok(v) => v
@@ -406,148 +423,132 @@ fn compile_pattern(p : String) -> Result[Array[RxNode], String] {
 }
 
 ///|
-fn node_rest(nodes : Array[RxNode], from : Int32) -> Array[RxNode] {
-  let out : Array[RxNode] = []
-  let mut i = from
-  while i < nodes.length() {
-    out.push(nodes[i])
-    i = i + 1
-  }
-  out
+/// Thompson construction. State 0 accepts. Compile backwards into a shared
+/// continuation, so alternatives never copy the remaining expression.
+priv enum Step {
+  Accept
+  Split(Int32, Int32)
+  Match(RxNode, Int32)
 }
 
 ///|
-fn node_join(a : Array[RxNode], b : Array[RxNode]) -> Array[RxNode] {
-  let out : Array[RxNode] = []
-  for x in a {
-    out.push(x)
-  }
-  for x in b {
-    out.push(x)
-  }
-  out
+priv struct Program {
+  steps : Array[Step]
+  mut budget : Int32
 }
 
 ///|
-fn run_nodes(
-  nodes : Array[RxNode],
-  ci : Int32,
-  cs : Array[Char],
-  pos : Int32,
-) -> Int32? {
-  if ci >= nodes.length() {
-    return Some(pos)
-  }
-  match nodes[ci] {
-    NChar(c) =>
-      if pos < cs.length() && cs[pos] == c {
-        run_nodes(nodes, ci + 1, cs, pos + 1)
-      } else {
-        None
-      }
-    NAny =>
-      if pos < cs.length() {
-        run_nodes(nodes, ci + 1, cs, pos + 1)
-      } else {
-        None
-      }
-    NClass(ranges, negated) =>
-      if pos < cs.length() && class_hit(ranges, negated, cs[pos]) {
-        run_nodes(nodes, ci + 1, cs, pos + 1)
-      } else {
-        None
-      }
-    NStart => if pos == 0 { run_nodes(nodes, ci + 1, cs, pos) } else { None }
-    NEnd =>
-      if pos == cs.length() {
-        run_nodes(nodes, ci + 1, cs, pos)
-      } else {
-        None
-      }
-    NGroup(inner) => {
-      let combined = node_join(inner, node_rest(nodes, ci + 1))
-      run_nodes(combined, 0, cs, pos)
+fn Program::append(self : Program, step : Step) -> Int32 {
+  self.steps.push(step)
+  self.steps.length() - 1
+}
+
+///|
+fn Program::lower(self : Program, nodes : Array[RxNode], tail : Int32) -> Int32 {
+  let mut next = tail
+  let mut i = nodes.length()
+  while i > 0 {
+    self.budget -= 1
+    if self.budget <= 0 {
+      return 0
     }
-    NAlt(branches) => {
-      let rest = node_rest(nodes, ci + 1)
-      let mut found : Int32? = None
-      for b in branches {
-        if found is None {
-          let combined = node_join(b, rest)
-          match run_nodes(combined, 0, cs, pos) {
-            Some(e) => found = Some(e)
-            None => ()
+    i -= 1
+    match nodes[i] {
+      NGroup(inner) => next = self.lower(inner, next)
+      NAlt(branches) => {
+        let end = next
+        for j, branch in branches {
+          if self.budget <= 0 {
+            return 0
           }
+          let start = self.lower(branch, end)
+          next = if j == 0 { start } else { self.append(Split(start, next)) }
         }
       }
-      found
-    }
-    NRep(body, min, max) => run_rep(nodes, ci, body, min, max, 0, cs, pos)
-  }
-}
-
-///|
-fn run_rep(
-  nodes : Array[RxNode],
-  ci : Int32,
-  body : Array[RxNode],
-  min : Int32,
-  max : Int32?,
-  count : Int32,
-  cs : Array[Char],
-  pos : Int32,
-) -> Int32? {
-  let rest = node_rest(nodes, ci + 1)
-  if count < min {
-    match run_nodes(body, 0, cs, pos) {
-      Some(q) =>
-        if q == pos {
-          None
-        } else {
-          run_rep(nodes, ci, body, min, max, count + 1, cs, q)
-        }
-      None => None
-    }
-  } else {
-    let can_more = match max {
-      Some(m) => count < m
-      None => true
-    }
-    if can_more {
-      match run_nodes(body, 0, cs, pos) {
-        Some(q) =>
-          if q > pos {
-            match run_rep(nodes, ci, body, min, max, count + 1, cs, q) {
-              Some(e) => Some(e)
-              None => run_nodes(rest, 0, cs, pos)
+      NRep(body, lo, hi) => {
+        match hi {
+          None => {
+            let loop_id = self.append(Accept)
+            let start = self.lower(body, loop_id)
+            self.steps[loop_id] = Split(start, next)
+            next = loop_id
+          }
+          Some(maximum) => {
+            let mut count = maximum
+            while count > lo && self.budget > 0 {
+              let start = self.lower(body, next)
+              next = self.append(Split(start, next))
+              count -= 1
             }
-          } else {
-            run_nodes(rest, 0, cs, pos)
           }
-        None => run_nodes(rest, 0, cs, pos)
+        }
+        let mut n = 0
+        while n < lo && self.budget > 0 {
+          next = self.lower(body, next)
+          n += 1
+        }
       }
-    } else {
-      run_nodes(rest, 0, cs, pos)
+      atom => next = self.append(Match(atom, next))
     }
   }
+  next
 }
 
 ///|
-/// 契约里的正则校验入口：pattern 不合法时返回 Err（人话原因）。
-/// 语义是「在文本里找得到一处匹配」，不是整串匹配；要整串匹配就在 pattern 里写 `^...$`。
+/// Visit each state once per character, including zero-width loops. Starting
+/// another match at every offset implements unanchored search in one pass.
 fn regex_search(pattern : String, text : String) -> Result[Bool, String] {
   let nodes = match compile_pattern(pattern) {
     Ok(v) => v
     Err(e) => return Err(e)
   }
+  let program : Program = { steps: [Accept], budget: 8192, }
+  let start = program.lower(nodes, 0)
+  if program.budget <= 0 {
+    return Err("正则展开超过 8191 个节点")
+  }
   let cs = text.to_array()
-  let mut i = 0
-  while i <= cs.length() {
-    match run_nodes(nodes, 0, cs, i) {
-      Some(_) => return Ok(true)
-      None => ()
+  let seen = Array::make(program.steps.length(), -1)
+  let mut active : Array[Int32] = []
+  let mut pending : Array[Int32] = []
+  let mut pos = 0
+  while pos <= cs.length() {
+    active.push(start)
+    let mut i = 0
+    while i < active.length() {
+      let id = active[i]
+      i += 1
+      if seen[id] == pos {
+        continue
+      }
+      seen[id] = pos
+      match program.steps[id] {
+        Accept => return Ok(true)
+        Split(a, b) => {
+          active.push(a)
+          active.push(b)
+        }
+        Match(NStart, next) => if pos == 0 { active.push(next) }
+        Match(NEnd, next) => if pos == cs.length() { active.push(next) }
+        Match(atom, next) =>
+          if pos < cs.length() {
+            let hit = match atom {
+              NChar(c) => cs[pos] == c
+              NAny => true
+              NClass(rs, neg) => class_hit(rs, neg, cs[pos])
+              _ => false
+            }
+            if hit {
+              pending.push(next)
+            }
+          }
+      }
     }
-    i = i + 1
+    active.clear()
+    let tmp = active
+    active = pending
+    pending = tmp
+    pos += 1
   }
   Ok(false)
 }
