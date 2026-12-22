@@ -1,3 +1,5 @@
+import {createEngine} from "./engine.mjs";
+import {checkOrders,ordersText} from "./orders.mjs";
 import {selectedSamples} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
@@ -17,6 +19,8 @@ function clear() {
   $("rows").replaceChildren();$("tablebox").hidden=true;$("run").disabled=false;
 }
 function mode(value){
+  $("quick").hidden=true;$("advanced").hidden=false;
+  $("orders").classList.toggle("active",false);
   batch=value; clear(); resetUndo();
   $("one").hidden=batch;$("comparison").hidden=!batch;
   $("batch").classList.toggle("active",batch);$("single").classList.toggle("active",!batch);
@@ -172,9 +176,105 @@ $("licensePane").ontoggle=async()=>{
   if(!$("licensePane").open)return;
   $("licenses").textContent=embedded?.license|| (await Promise.all(["NOTICE","LICENSE","third_party/moonbit-core/LICENSE"].map(p=>fetch("../"+p).then(r=>r.text())))).join("\n\n");
 };
+function openOrders(){
+  clear();resetUndo();
+  $("quick").hidden=false;$("advanced").hidden=true;
+  for(const id of ["orders","batch","single"])$(id).classList.toggle("active",id==="orders");
+}
+$("orders").onclick=openOrders;
+const initialOrders='订单号\t金额\nA01\t89.90\nA02\t36\nA03\t20.50\nA04\t"5"';
+let orderEngine,orderState,priorOrders;
+function reviewOrders(source,demo=false,prior=null){
+  orderEngine??=createEngine(bytes);
+  const rows=checkOrders(orderEngine,source);
+  const issues=rows.filter(row=>row.issue).length;
+  const fixes=rows.filter(row=>row.suggestion).length;
+  const done=issues+fixes===0;
+  priorOrders=prior;
+  orderState={source,rows,demo};
+  $("editOrders").hidden=true;$("orderReview").hidden=false;$("pasteOrders").hidden=false;
+  $("manualCopy").value="";$("manualCopy").hidden=true;
+  $("orderSource").value="";$("orderNotice").textContent="";
+  $("orderCount").textContent=(demo?"示例订单":"我的订单")+" · "+rows.length+" 笔";
+  $("orderLead").classList.toggle("done",done);
+  $("orderHeadline").textContent=done?(prior?"修好了，":"")+rows.length+" 笔订单格式全部通过":
+    [fixes?fixes+" 笔可以修复":"",issues?issues+" 笔需要核对":""].filter(Boolean).join("，");
+  $("orderHint").textContent=done?"复制结果后，可以直接粘贴到表格里。":
+    demo?'A04 的金额是文字 "5"，去掉引号就能当数字用。':
+    issues?"点红色行的「去修改」核对原文。金额有疑问时会原样保留。":"请确认下方建议。修复只改格式，原文件不变。";
+  $("orderFilter").hidden=done||rows.length===issues+fixes;
+  $("issuesOnly").checked=false;
+  const body=$("orderRows");body.replaceChildren();
+  body.parentElement?.parentElement?.scrollTo(0,0);
+  for(const row of rows){
+    const tr=add(body,"tr","",row.issue?"fail":row.suggestion?"suggest":"");
+    add(tr,"td",row.id||"（空）");add(tr,"td",row.amount||"（空）");
+    const status=add(tr,"td",row.issue?"第 "+row.line+" 行 · "+row.issue:row.suggestion?"建议改为 "+row.suggestion:"✓ 通过",
+      row.issue?"bad":row.suggestion?"warn":"ok");
+    if(row.issue)add(status,"button","去修改").onclick=()=>{
+      editOrders(source);
+      const field=$("orderSource"), lines=field.value.split("\n");
+      const offset=lines.slice(0,row.line-1).reduce((sum,s)=>sum+s.length+1,0);
+      field.setSelectionRange(offset,offset+lines[row.line-1].length);
+      field.scrollTop=Math.max(0,(row.line-2)*parseFloat(getComputedStyle(field).lineHeight));
+    };
+  }
+  $("fixOrders").hidden=!fixes;$("copyOrders").hidden=!done;
+  $("changeOrders").classList.toggle("primary",!done&&!fixes);
+  $("undoOrders").hidden=!prior;
+}
+$("issuesOnly").onchange=()=>{
+  for(const tr of $("orderRows").children)tr.hidden=$("issuesOnly").checked && !tr.className;
+};
+function editOrders(value){
+  $("orderReview").hidden=true;$("pasteOrders").hidden=true;$("editOrders").hidden=false;
+  $("ordersError").textContent="";$("orderSource").value=value;$("orderSource").focus();
+}
+$("pasteOrders").onclick=()=>editOrders("");
+$("changeOrders").onclick=()=>editOrders(orderState.source);
+$("cancelOrders").onclick=()=>{
+  $("orderSource").value="";$("editOrders").hidden=true;$("orderReview").hidden=false;$("pasteOrders").hidden=false;
+};
+$("checkOrders").onclick=()=>{
+  try{reviewOrders($("orderSource").value)}
+  catch(e){$("ordersError").textContent=e.message}
+};
+$("orderSource").oninput=()=>{$("ordersError").textContent=""};
+$("fixOrders").onclick=()=>{
+  const {source,rows,demo}=orderState;
+  const lines=source.replace(/\r\n?/g,"\n").split("\n");
+  for(const row of rows)if(row.suggestion){
+    const index=row.line-1;
+    // The amount is always in the last column. Keep all other cells exactly as pasted.
+    const offset=lines[index].lastIndexOf(row.amount);
+    if(offset<0)throw Error("未找到原金额");
+    lines[index]=lines[index].slice(0,offset)+row.suggestion+lines[index].slice(offset+row.amount.length);
+  }
+  reviewOrders(lines.join("\n"),demo,orderState);
+};
+$("undoOrders").onclick=()=>reviewOrders(priorOrders.source,priorOrders.demo);
+$("resetOrders").onclick=()=>reviewOrders(initialOrders,true);
+$("copyOrders").onclick=async()=>{
+  const state=orderState, text=ordersText(state.rows);
+  const tip="如需保留开头的 0 或长编号，请先把表格的订单号列设为文本。";
+  try{
+    await navigator.clipboard.writeText(text);
+    if(state===orderState)$("orderNotice").textContent="已复制。"+tip;
+  }catch{
+    if(state!==orderState || $("orderReview").hidden || $("quick").hidden)return;
+    const field=$("manualCopy");field.value=text;field.hidden=false;field.focus();field.select();
+    $("orderNotice").textContent="请按 Ctrl+C 或长按选中的内容复制。"+tip;
+  }
+};
+reviewOrders(initialOrders,true);
 const params=new URLSearchParams(location.search);
 const sample=params.get("case");
 if(Object.hasOwn(examples,sample)){
   mode(false);$("contract").value=$("batchrule").value=rule;$("output").value=examples[sample];
   await run();if(params.get("fix")==="1")$("fix").click();
-}else reset();
+}else{
+  $("contract").value=$("batchrule").value=rule;
+  $("output").value=examples.repair;
+  if(params.get("mode")==="compare"){mode(true);reset()}
+  else openOrders();
+}

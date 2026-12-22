@@ -6,6 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createEngine,compare,summary} from "../web/engine.mjs";
 
+import {checkOrders,ordersText} from "../web/orders.mjs";
 import {parseJsonl,selectedSamples} from "../web/samples.mjs";
 
 const bytes=readFileSync("dist/promptkit.wasm");
@@ -186,4 +187,30 @@ test("1000 JSONL pairs retain regressions and new errors in already failing rows
   const report=summary(compare(engine,parseJsonl(batch(false).join("\n")),parseJsonl(batch(true).reverse().join("\n")),true));
   assert.deepEqual([report.before.passed,report.after.passed,report.regressions,report.improvements,
     report.persistent,report.changedFailures,report.ok],[500,500,250,250,250,250,false]);
+});
+
+test("pasted order tables retain exact decimal text and require rechecking before copy",()=>{
+  const rows=checkOrders(engine,'\uFEFF订单号\t金额（元）\r\n0001\t￥99.00\r\nB-2\t"0.10"\r\n华北3\t1.20元\r\nD\t0\r\n');
+  assert.deepEqual(rows.map(x=>x.suggestion),["99.00","0.10","1.20",undefined]);
+  assert.throws(()=>ordersText(rows),/先处理/);
+  const fixed=checkOrders(engine,"0001\t99.00\nB-2\t0.10\n华北3\t1.20\nD\t0");
+  assert.equal(ordersText(fixed),"订单号\t金额\n0001\t99.00\nB-2\t0.10\n华北3\t1.20\nD\t0");
+  assert.deepEqual(checkOrders(engine,"| 订单号 | 金额 |\n| :--- | ---: |\n| A | 8.90元 |"),[
+    {line:3,id:"A",amount:"8.90元",suggestion:"8.90"}]);
+});
+test("ambiguous amounts, missing IDs, duplicate rows and formula-like values stay unresolved",()=>{
+  const rows=checkOrders(engine,"A 3元\nA 4\n\t20\nB\t\n=SUM(1)\t0\n@x 12\n+X 12\n-X 1\nX\u202e123 1");
+  assert.equal(rows.filter(x=>x.issue&&!x.suggestion).length,9);
+  assert.equal(rows.filter(x=>x.issue.includes("重复")).length,2);
+  assert.throws(()=>ordersText(rows));
+  for(const amount of ["-1","-0","￥-5","1.234","¥5","$9","5%","1e3","00","1,200","=1+2","1 23","1000000000000","9".repeat(1000)]){
+    const [row]=checkOrders(engine,"A\t"+amount);
+    assert.ok(row.issue && !row.suggestion,amount);
+  }
+});
+test("order input refuses extra fields, oversized data and header-only tables",()=>{
+  for(const text of ["", "订单号\t金额","A\t1\tx","| A | 3 | x |","A 1\n".repeat(501),"X".repeat(100001)])
+    assert.throws(()=>checkOrders(engine,text));
+  const input=Array.from({length:500},(_,i)=>"A"+i+"\t999999999999.99").join("\n");
+  assert.equal(ordersText(checkOrders(engine,input)),"订单号\t金额\n"+input);
 });

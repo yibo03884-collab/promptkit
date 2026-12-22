@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>promptkit · 输出回归工作台</title>
+<title>promptkit · AI 输出检查</title><link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#192535;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}
 header{background:#fff;border-bottom:1px solid #dfe4ea}.wrap{width:min(1180px,93%);margin:auto}
@@ -47,11 +47,56 @@ button[aria-pressed=true]{background:#e8efff;color:#164acb}
 .diff .next mark{background:#cdf2df;color:#0c6138}.diff small{font-weight:600}
 #strict{accent-color:#2357dd}#selection{display:flex;align-items:center;gap:8px}#selection input{margin:0}
 @media(max-width:500px){.filters{width:100%}#query{flex:1}td:first-child{max-width:84px}.diff pre{font-size:13px}.actions select{max-width:150px}}
+#quick{max-width:880px;margin:auto}#quick .title{gap:8px}
+#quick .muted{font-size:14px}#quick .lead{padding:20px;background:#edf3ff;border-bottom:1px solid #dce5f5}
+#quick .lead.done{background:#e7f6ef}#quick h2{font-size:20px}
+#quick td,#quick th{white-space:normal;overflow-wrap:anywhere}
+#quick td:nth-child(2){font-variant-numeric:tabular-nums}
+#quick td:first-child{max-width:200px}
+#quick .suggest{background:#fff9e9}#quick .fail{background:#fff4f3}
+#quick .scroll{max-height:350px;overflow:auto}#quick th{position:sticky;top:0}
+#quick textarea{border:1px solid #bccbdd;border-radius:8px;padding:12px;background:#fbfcfe;min-height:110px}
+#quick .note{margin:10px 0;color:#475a71}#quick .notice{margin-top:8px;overflow-wrap:anywhere}
+#quick .actions{gap:8px}#quick .scroll td{padding-block:13px}
+#quick button.primary{min-height:43px}#quick .toolbar{border-top:1px solid #e5ebf2}
+#quick .notice:empty{display:none}
+#quick #orderFilter{font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px}
+#quick #issuesOnly{display:inline;margin:0;accent-color:#215adc}
+#quick .fail button{margin-left:8px;background:transparent}
+#quick .fail button:hover{text-decoration:underline}
+@media(max-width:580px){nav button{padding:7px 3px;white-space:nowrap}
+#quick h1{font-size:21px}#quick h2{font-size:17px}#quick .lead{padding:14px}
+#quick .actions button{flex:auto}#quick .toolbar{display:grid;gap:10px}
+#quick td:first-child{max-width:95px}#quick table{font-size:13px}}
 </style></head>
 <body><header><div class="wrap"><div class="brand"><span class="mark">{✓}</span>promptkit</div>
-<nav><button id="batch" class="active">版本对比</button><button id="single">单条检查</button></nav>
-<span id="runtime" class="badge">MoonBit · WebAssembly</span></div></header>
+<nav><button id="orders" class="active">订单检查</button><button id="batch">版本对比</button><button id="single">单条检查</button></nav>
+<span id="runtime" class="badge">本机处理，不上传</span></div></header>
 <main class="wrap">
+<section id="quick">
+<div class="title"><div><h1>检查 AI 整理的订单</h1><p class="muted">只检查编号和金额格式。实际金额请对照原单。</p></div>
+<button id="pasteOrders">粘贴我的订单</button></div>
+<div class="panel pad" id="editOrders" hidden>
+<label for="orderSource"><b>第一列是订单号，第二列是金额（元）</b></label>
+<p class="note">从 Excel 或 AI 表格复制两列，或每行写一笔，例如 A01 35.50。最多 500 笔。</p>
+<textarea id="orderSource" rows="5" spellcheck="false" placeholder="A01 35.50&#10;A02 18元"></textarea>
+<div class="actions card"><button class="primary" id="checkOrders">检查这批订单</button><button id="cancelOrders">取消</button></div>
+<p id="ordersError" class="notice bad" role="alert"></p></div>
+<div class="panel" id="orderReview">
+<div id="orderLead" class="lead" aria-live="polite">
+<div class="row"><small id="orderCount"></small>
+<label id="orderFilter" hidden><input id="issuesOnly" type="checkbox">只看有问题的订单</label></div><h2 id="orderHeadline"></h2><p id="orderHint"></p></div>
+<div class="scroll"><table><thead><tr><th>订单号</th><th>金额（元）</th><th>检查结果</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+<div class="pad toolbar">
+<div class="row"><div class="actions"><button id="fixOrders" class="primary">一键修复并复查</button>
+<button id="copyOrders" class="primary" hidden>复制到表格</button>
+<button id="changeOrders">修改数据</button><button id="undoOrders" hidden>撤销</button></div><button id="resetOrders">恢复示例</button></div>
+<p id="orderNotice" class="notice" role="status"></p>
+<textarea id="manualCopy" class="card" aria-label="待复制的表格" readonly hidden></textarea>
+</div></div>
+<details class="card muted"><summary>能检查什么？</summary><p class="note">订单号以文字或数字开头，支持点、短横线和下划线，最多 64 个字符。重复编号、负数和缺失值需要手动核对。金额限非负数，整数部分最多 12 位，小数最多 2 位。工具只建议去掉数字外的英文双引号、￥ 或「元」，保留原始小数位，不会改动原表。</p></details>
+</section>
+<div id="advanced" hidden>
 <div class="title"><div><h1 id="heading">输出质量对比</h1><p class="muted" id="subtitle">同一份契约，逐项比较两个版本的输出。所有检查均在本机完成。</p></div>
 <div class="actions"><button id="reset">恢复示例</button><select id="privacy" aria-label="导出内容"><option value="brief">仅统计，不含原文</option><option value="full">完整报告，含原文</option></select><button id="download" disabled>导出 JSON</button><button id="run" class="primary">运行对比</button></div></div>
 <section id="comparison">
@@ -71,7 +116,7 @@ button[aria-pressed=true]{background:#e8efff;color:#164acb}
 <div class="row card"><div class="actions"><button id="good">合规样本</button><button id="sample">多处错误</button><button id="repair">可修复样本</button></div>
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
-</main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.2 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+</div></main>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.3 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

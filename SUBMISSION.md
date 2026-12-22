@@ -4,9 +4,9 @@
 
 **项目仓库**　https://github.com/yibo03884-collab/promptkit
 
-**0.2.2 代码与演示**　[开发分支](https://github.com/yibo03884-collab/promptkit/tree/feature/jsonl) · [离线网页](dist/promptkit.html)
+**0.2.3 代码与演示**　[开发分支](https://github.com/yibo03884-collab/promptkit/tree/feature/jsonl) · [离线网页](dist/promptkit.html)
 
-**版本与许可**　0.2.2 · Apache-2.0
+**版本与许可**　0.2.3 · Apache-2.0
 
 ## 问题
 
@@ -25,6 +25,6 @@
 
 ## 演示与归属
 
-运行 `node tools/serve.mjs`，打开本地工作台，查看订单 04 并应用修复复查。也可按 README 使用 CLI 或生成离线 HTML。
+双击 dist/promptkit.html，点击「一键修复并复查」，再切换至「版本对比」查看订单 04 的变化。也可粘贴两列订单，检查缺失金额和重复编号。也可按 README 使用 CLI 或生成离线 HTML。
 
 项目由参赛者使用 AI 辅助开发。结构规则参考 JSON Schema 与 JSON Pointer，缩减参考 delta debugging。编译产物包含 MoonBit 标准库，随附根目录与 third_party/moonbit-core 下的归属声明及许可证。外部语料不随项目分发。
