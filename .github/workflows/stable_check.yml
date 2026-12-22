@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/acceptance
   pull_request:
 
 jobs:
@@ -50,7 +51,9 @@ jobs:
           moon test --target all --release
 
       - name: Test distributed CLI, comparison and browser module
-        run: node --test tools/integration.test.mjs
+        run: |
+          node --test tools/integration.test.mjs
+          node tools/consumer.mjs
 
       - name: Build browser module
         run: moon build cmd/browser --target wasm --release
