@@ -86,6 +86,10 @@ export function compare(engine, base, next, strict=false, references) {
   if (missing.length || added.length) throw Error("两组样本的文件名或 ID 必须一致。缺少 " + JSON.stringify(missing) + "，新增 " + JSON.stringify(added));
   const before = suite(engine,base,references);
   const after = suite(engine,new Map([...base.keys()].map(id=>[id,next.get(id)])),references);
+  return compareSuites(before,after,strict);
+}
+
+function compareSuites(before,after,strict) {
   const regressions = [], improvements = [], unchangedFailures = [], newErrors = [];
   for (let i=0; i<before.total; i++) {
     const a=before.results[i], b=after.results[i];
@@ -99,6 +103,26 @@ export function compare(engine, base, next, strict=false, references) {
   }
   return {before,after,regressions,improvements,unchangedFailures,
     strict,newErrors,delta:after.passRate-before.passRate,ok:!regressions.length && !(strict && newErrors.length)};
+}
+
+// Keep the original comparison intact. Recheck each changed output through
+// the full validator, including its own reference, before using the copy.
+export function previewRepairs(engine,original,next,references) {
+  const revised=new Map(next), fixed=new Set();
+  const results=original.after.results.map(row=>{
+    const {id,repair}=row;
+    if(row.ok || !repair.ok || !repair.applied.length || repair.output===next.get(id))return row;
+    const checked=engine.evaluate(repair.output,references?.get(id));
+    if(!checked.ok)return row;
+    revised.set(id,repair.output);
+    fixed.add(id);
+    return {id,...checked};
+  });
+  if(!fixed.size)return null;
+  const total=results.length, passed=results.filter(row=>row.ok).length;
+  const after={total,passed,passRate:passed/total,results};
+  const result=compareSuites(original.before,after,original.strict);
+  return {result,brief:summary(result),fixed,revised};
 }
 
 // Deliberately construct a new object. Diagnostic messages can contain raw values.

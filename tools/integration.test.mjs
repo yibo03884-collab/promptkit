@@ -7,10 +7,10 @@ import {join} from "node:path";
 import {trialRating} from "../examples/review-run/trial.mjs";
 import {renderReview} from "../examples/review-run/render.mjs";
 import {orderReportHTML} from "../web/order-report.mjs";
-import {createEngine,compare,summary} from "../web/engine.mjs";
+import {createEngine,compare,summary,previewRepairs} from "../web/engine.mjs";
 
 import {correctOrders,undoOrderChanges,checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
-import {parseJsonl,selectedSamples} from "../web/samples.mjs";
+import {parseJsonl,selectedSamples,samplesJsonl} from "../web/samples.mjs";
 
 const bytes=readFileSync("dist/promptkit.wasm");
 const engine=createEngine(bytes);
@@ -632,4 +632,62 @@ test("published order report reproduces the two corrected demo rows without hidd
   assert.equal((report.match(/class="r1"/g)??[]).length,2);
   assert.match(report,/全部 4 笔核对一致/);
   assert.doesNotMatch(report,/<script|<input|<iframe|<form|<img|https?:\/\//);
+});
+
+test("batch repairs recheck by ID and preserve the original comparison",()=>{
+  const engine=createEngine(bytes);
+  assert.ok(engine.compile("version 1\nfield rating number required").ok);
+  const base=new Map([["甲",'{"rating":3.5}'],["乙",'{"rating":2}'],["丙",'{"rating":4}']]);
+  const next=new Map([["丙",'{"rating":"4"}'],["乙",'{"rating":"9"}'],["甲",'{"rating":"3.5"}']]);
+  const expected=structuredClone(next);
+  const original=compare(engine,base,next,true,base);
+  const snapshot=structuredClone(original);
+  const trial=previewRepairs(engine,original,next,base);
+  assert.deepEqual(trial.fixed,new Set(["甲","丙"]));
+  assert.equal(trial.revised.get("乙"),next.get("乙"));
+  assert.deepEqual(trial.result.regressions,["乙"]);
+  assert.equal(trial.result.after.passed,2);
+  assert.deepEqual(trial.result,compare(engine,base,trial.revised,true,base));
+  assert.deepEqual(original,snapshot);
+  assert.deepEqual(next,expected);
+  assert.deepEqual([...parseJsonl(samplesJsonl(trial.revised))],[...trial.revised]);
+  assert.deepEqual([...trial.revised.keys()],[...next.keys()]);
+  assert.doesNotMatch(JSON.stringify(trial.brief),/甲|乙|丙|rating/);
+  assert.equal(previewRepairs(engine,trial.result,trial.revised,base),null);
+});
+
+test("preview never trusts a suggested repair without validating it against its reference",()=>{
+  const engine=createEngine(bytes);
+  assert.ok(engine.compile("version 1\nfield x number required").ok);
+  const base=new Map([["a",'{"x":5}']]), next=new Map([["a",'{"x":"5"}']]);
+  const original=compare(engine,base,next,false,base);
+  assert.ok(original.after.results[0].repair.ok);
+  original.after.results[0].repair.output='{"x":6}';
+  assert.equal(previewRepairs(engine,original,next,base),null);
+});
+
+test("trial retains strict failures and never rewrites passed, empty or invalid outputs",()=>{
+  const engine=createEngine(bytes);
+  assert.ok(engine.compile("version 1\nfield x number required min 0\nfield y string required").ok);
+  const good='  { "x": 1, "y": "ok" }\n';
+  const next=new Map([["ok",good],["fix",'{"x":"1","y":"ok"}'],["both","{}"],["empty",""],["bad","{oops"]]);
+  const base=new Map(next);
+  base.set("both",'{"x":1}');
+  const original=compare(engine,base,next,true);
+  const trial=previewRepairs(engine,original,next);
+  assert.deepEqual([...trial.fixed],["fix"]);
+  assert.deepEqual(trial.result.regressions,[]);
+  assert.deepEqual(trial.result.newErrors.map(item=>item.id),["both"]);
+  assert.equal(trial.result.ok,false);
+  assert.equal(trial.result.after.passed,2);
+  for(const [id,text] of next)if(id!=="fix")assert.equal(trial.revised.get(id),text);
+  assert.deepEqual(trial.result,compare(engine,base,trial.revised,true));
+});
+
+test("preview JSONL round trips multiline samples and unusual IDs without extra fields",()=>{
+  const samples=new Map([['💡"\\','\r\n{"note":"你好"}\n'],["__proto__",""],["a","</script>"]]);
+  const text=samplesJsonl(samples);
+  assert.deepEqual(parseJsonl(text),samples);
+  assert.equal(text.split("\n").length,4);
+  for(const line of text.trim().split("\n"))assert.deepEqual(Object.keys(JSON.parse(line)),["id","text"]);
 });

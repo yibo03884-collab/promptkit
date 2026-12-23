@@ -4,6 +4,12 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## Preview batch repairs offline
+
+Download the [workbench](dist/promptkit.html), open it locally and select **版本对比 → 试修并复查**. In the four-order demo, changing the string "5" to the number 5 brings the copy from three passes to four. **返回原结果** restores the original comparison. [See the preview](docs/repair-preview.png).
+
+Only failed samples that pass a fresh check against the same contract and optional reference change. Without references, passing only confirms the rules. The default JSON report contains counts, including the original summary under preview.original. **下载副本（含原文）** separately saves all candidate outputs in candidate order as JSONL with only id and text. This file contains raw data and can be reimported.
+
 ## Missing fields on an already failing row
 
 In [this order](examples/missing-fields/), the first output lacks the order ID and the second lacks both ID and amount. Both pass rates are zero. Strict comparison blocks the newly missing amount. The report lists both missing fields even though they share a source position.

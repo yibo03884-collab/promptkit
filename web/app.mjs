@@ -1,7 +1,7 @@
 import {orderReportHTML} from "./order-report.mjs";
 import {createEngine} from "./engine.mjs";
 import {checkOrders,ordersText,reconcileOrders,correctOrders,undoOrderChanges,orderDifferences} from "./orders.mjs";
-import {decodeInput,selectedSamples} from "./samples.mjs";
+import {decodeInput,selectedSamples,samplesJsonl} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
 $("openReview").onclick=()=>{
@@ -20,10 +20,11 @@ const rule="version 1\nfield /order/id string required\nfield /order/total numbe
 const order=(i,total)=>JSON.stringify({order:{id:"A0"+i,total},status:"paid"},null,2);
 const samples=values=>new Map(values.map((v,i)=>["order-0"+(i+1)+".json",order(i+1,v)]));
 const examples={good:order(1,89),repair:"\x60\x60\x60json\n"+order(4,"5")+"\n\x60\x60\x60",messy:'{\n  "order": {\n    "total": -8\n  },\n  "status": "ready",\n  "note": "机密"\n}'};
-let lastReferences;
+let lastReferences, comparisonSession, activeTrial;
 let batch=true, result=null, lastBefore=null,lastAfter=null,brief=null,undo=null, revision=0, worker=null, timer;
 function resetUndo(){undo=null;$("undo").disabled=true}
 function clear() {
+  comparisonSession=activeTrial=null;$("repairBar").hidden=true;
   revision++; clearTimeout(timer);worker?.terminate();worker=null;
   result=null;brief=null;$("fix").disabled=$("download").disabled=true;
   $("status").textContent="";$("report").replaceChildren();$("stats").replaceChildren();
@@ -90,7 +91,9 @@ function show(r,name){
   }
   if(batch){
     for(const row of $("rows").children)row.querySelector("button").setAttribute("aria-pressed",String(row.firstElementChild.textContent===name));
-    diff(box,lastBefore.get(name),lastAfter.get(name),"原版","新版");
+    if(activeTrial?.fixed.has(name)){
+      diff(box,comparisonSession.raw.get(name),lastAfter.get(name),"新版原文","试修副本",true);
+    }else diff(box,lastBefore.get(name),lastAfter.get(name),"原版","新版");
   }
   if(r.repair.applied.length){
     if(!batch)diff(box,$("output").value,r.repair.output,"当前文本","修复预览",true);
@@ -110,12 +113,40 @@ function show(r,name){
     mode(false);run();window.scrollTo(0,0);
   };
 }
+function displayComparison(copy){
+  if(!comparisonSession)return;
+  const {original,raw,trial}=comparisonSession;
+  activeTrial=copy?trial:null;
+  const view=activeTrial||original;
+  result=view.result;brief=view.brief;lastAfter=activeTrial?.revised||raw;
+  for(const id of ["stats","rows","report"])$(id).replaceChildren();
+  const start=original.result, failed=start.after.total-start.after.passed;
+  $("repairBar").hidden=!failed;
+  $("tryBatch").hidden=!!activeTrial||!trial;
+  $("restoreBatch").hidden=$("saveBatch").hidden=!activeTrial;
+  $("repairLabel").textContent=activeTrial
+    ?"试修副本 · 新版通过 "+start.after.passed+" → "+result.after.passed+" 条 · 新增失败 "+start.regressions.length+" → "+result.regressions.length+" 条"
+    :"新版有 "+failed+" 条未通过，"+(trial?trial.fixed.size+" 条可试修":"需要人工核对");
+  $("repairHint").textContent=activeTrial
+    ?"只替换复查通过的输出。下载包含全部新版样本，请妥善保管。"
+    :trial?"在副本中按原规则复查，原文件保持不变。":"没有能通过复查的修复建议。";
+  paint(result);
+}
+$("tryBatch").onclick=()=>displayComparison(true);
+$("restoreBatch").onclick=()=>displayComparison(false);
+$("saveBatch").onclick=()=>{
+  if(!activeTrial)return;
+  const link=document.createElement("a");
+  link.download="promptkit-preview.jsonl";
+  link.href=URL.createObjectURL(new Blob([samplesJsonl(activeTrial.revised)],{type:"application/x-ndjson"}));
+  link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+};
 function paint(data){
   const {before:a,after:b,improvements,regressions}=data;
   const pct=n=>(100*n).toFixed(1).replace(/\.0$/,"")+"%";
   for(const [title,value,color,rate] of [
     ["原版本通过率",pct(a.passRate),"",a.passRate],
-    ["新版本通过率",pct(b.passRate),"",b.passRate],
+    [activeTrial?"新版副本通过率":"新版本通过率",pct(b.passRate),"",b.passRate],
     ["已解决",improvements.length+" 条","ok",improvements.length/a.total],
     ["新增失败",regressions.length+" 条",regressions.length?"bad":"ok",regressions.length/a.total]]){
     const el=add($("stats"),"div","","metric panel");add(el,"small",title);add(el,"b",value,color);
@@ -123,7 +154,7 @@ function paint(data){
     if(color)bar.style.background=color==="ok"?"#13966c":"#da514d";
   }
   $("tablebox").hidden=false;
-  $("caption").textContent=($("after").files.length?"本地文件":"示例订单")+" · "+a.total+" 组";
+  $("caption").textContent=(activeTrial?"试修副本 · ":"")+($("after").files.length?"本地文件":"示例订单")+" · "+a.total+" 组";
   const changed=new Set(data.newErrors.map(x=>x.id));
   $("summary").textContent=(data.ok?"对比通过":"对比未通过")+(changed.size?" · "+changed.size+" 条旧样本出现新问题":"");$("summary").className=data.ok?"ok":"bad";
   for(const [i,r] of b.results.entries()){
@@ -132,14 +163,15 @@ function paint(data){
     row.dataset.kinds=[old.ok&&!r.ok?"new":"",altered?"changed":"",!old.ok&&r.ok?"fixed":"",!r.ok?"failed":"",r.diagnostics.some(d=>d.severity==="warning")?"warning":""].join(" ");
     add(row,"td",r.id).title=r.id;
     for(const entry of [old,r]) add(row,"td",entry.ok?(entry.diagnostics.length?"有警告":"✓ 通过"):"× 失败",entry.ok?(entry.diagnostics.length?"warn":"ok"):"bad");
-    add(row,"td",altered?"新问题":old.ok===r.ok?(r.ok?"保持通过":"持续失败"):r.ok?"已解决":"新增失败",altered?"warn":old.ok===r.ok?"muted":r.ok?"ok":"bad");
+    if(activeTrial?.fixed.has(r.id))add(row,"td","试修通过","ok");
+    else add(row,"td",altered?"新问题":old.ok===r.ok?(r.ok?"保持通过":"持续失败"):r.ok?"已解决":"新增失败",altered?"warn":old.ok===r.ok?"muted":r.ok?"ok":"bad");
     if((old.ok&&!r.ok)||(altered&&data.strict)) row.className="focus";
     add(add(row,"td",""),"button","查看 →").onclick=()=>{
       show(r,r.id);$("report").scrollIntoView({block:"nearest"});
     };
   }
   $("query").value="";$("filter").value="all";$("empty").hidden=true;
-  const first=b.results.find(x=>x.id===regressions[0])||b.results.find(x=>changed.has(x.id))||b.results.find(x=>!x.ok);
+  const first=b.results.find(x=>x.id===regressions[0])||b.results.find(x=>changed.has(x.id))||b.results.find(x=>!x.ok)||b.results.find(x=>activeTrial?.fixed.has(x.id));
   if(first)show(first,first.id);
 }
 async function files(id) {
@@ -174,7 +206,10 @@ async function run(){
     if(response.error)throw Error(response.error);
     result=response.result;brief=response.brief;
     $("status").textContent="";$("download").disabled=false;
-    if(batch)paint(result);
+    if(batch){
+      comparisonSession={original:{result,brief},raw:lastAfter,trial:response.trial};
+      displayComparison(false);
+    }
     else{show(result,"当前输出");$("fix").disabled=!result.repair.applied.length}
   }catch(e){if(token===revision)$("status").textContent=e.message}
   finally{if(token===revision){clearTimeout(timer);worker?.terminate();$("run").disabled=false}}
@@ -199,8 +234,10 @@ $("fix").onclick=()=>{if(result){undo=$("output").value;$("undo").disabled=false
 $("undo").onclick=()=>{if(undo!==null){$("output").value=undo;resetUndo();run()}};
 $("download").onclick=()=>{
   if(!result)return;
-  const a=document.createElement("a");a.download=batch?"comparison.json":"check.json";
-  a.href=URL.createObjectURL(new Blob([JSON.stringify($("privacy").value==="brief"?brief:result,null,2)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  const a=document.createElement("a");a.download=activeTrial?"comparison-preview.json":batch?"comparison.json":"check.json";
+  const report=$("privacy").value==="brief"?brief:result;
+  const payload=activeTrial?{...report,preview:{fixed:activeTrial.fixed.size,original:comparisonSession.original.brief}}:report;
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 $("licensePane").ontoggle=async()=>{
   if(!$("licensePane").open)return;
@@ -517,7 +554,7 @@ if(Object.hasOwn(examples,sample)){
 }else{
   $("contract").value=$("batchrule").value=rule;
   $("output").value=examples.repair;
-  if(params.get("mode")==="compare"){mode(true);reset()}
+  if(params.get("mode")==="compare" || document.body.dataset.example==="compare"){mode(true);reset()}
   else if(params.get("mode")==="orders")openOrders();
   else {
     openPairs();

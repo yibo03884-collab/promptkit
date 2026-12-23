@@ -45,6 +45,10 @@ export function parseJsonl(source) {
   return samples;
 }
 
+export function samplesJsonl(samples) {
+  return Array.from(samples,([id,text])=>JSON.stringify({id,text})+"\n").join("");
+}
+
 export function selectedSamples(files) {
   for(const [name,source] of files){
     if(!/\.jsonl$/i.test(name))continue;
