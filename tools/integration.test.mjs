@@ -691,3 +691,66 @@ test("preview JSONL round trips multiline samples and unusual IDs without extra 
   assert.equal(text.split("\n").length,4);
   for(const line of text.trim().split("\n"))assert.deepEqual(Object.keys(JSON.parse(line)),["id","text"]);
 });
+
+test("decimal repair guard matches a BigInt oracle across 3000 decimal tokens",()=>{
+  const engine=createEngine(bytes);
+  assert.ok(engine.compile("version 1\nfield x number required").ok);
+  // Independent decimal comparison. Strip powers of ten only from integers.
+  function key(text){
+    const [mantissa,power=0]=text.toLowerCase().split("e");
+    const parts=mantissa.split(".");
+    let d=BigInt(parts.join(""));
+    if(d===0n)return "0";
+    let exp=Number(power)-(parts[1]?.length||0);
+    while(d%10n===0n){d/=10n;exp++}
+    return d+"e"+exp;
+  }
+  let seed=321;
+  function next(limit){seed=seed*16807%2147483647;return seed%limit}
+  for(let i=0;i<3000;i++){
+    const head=(i%2?"-":"")+(next(9)+1);
+    const fraction=Array.from({length:next(22)+1},()=>next(10)).join("");
+    const raw=head+"."+fraction+"e"+(i%3?next(36)-20:next(345)-330);
+    const n=Number(raw);
+    const ok=Math.abs(n)<=Number.MAX_SAFE_INTEGER && key(raw)===key(String(n));
+    const text=JSON.stringify({x:raw});
+    const r=engine.evaluate(text).repair;
+    assert.equal(r.ok,ok,raw);
+    assert.equal(r.output,ok?'{"x":'+raw+'}':text);
+  }
+});
+
+test("decimal protection survives batch preview, JSONL download and reference checking",()=>{
+  const engine=createEngine(bytes);
+  assert.ok(engine.compile("version 1\nfield total number required").ok);
+  const base=new Map([["safe",'{"total":89.9}'],["long",'{"total":89.900000000000001}']]);
+  const next=new Map([["long",'{"total":"89.900000000000001"}'],["safe",'{"total":"89.90"}']]);
+  for(const refs of [undefined,base]){
+    const r=compare(engine,base,next,true,refs);
+    const trial=previewRepairs(engine,r,next,refs);
+    assert.deepEqual([...trial.fixed],["safe"]);
+    assert.deepEqual(trial.result.regressions,["long"]);
+    const copy=parseJsonl(samplesJsonl(trial.revised));
+    assert.equal(copy.get("long"),next.get("long"));
+    assert.equal(copy.get("safe"),'{"total":89.90}');
+    assert.deepEqual(compare(engine,base,copy,true,refs),trial.result);
+    assert.doesNotMatch(JSON.stringify(trial.brief),/89\.9|long/);
+  }
+});
+
+test("CLI reports precision loss without suggesting a lossy conversion",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-decimal-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const c=join(dir,"rule.pcontract"),sample=join(dir,"sample.json");
+  const input='{"total":"0.10000000000000001"}';
+  writeFileSync(c,"version 1\nfield total number required");
+  writeFileSync(sample,input);
+  const result=cli(1,c,sample);
+  assert.equal(result.repair.output,input);
+  assert.deepEqual(result.repair.applied,[]);
+  assert.match(result.diagnostics[0].message,/精度/);
+  const stats=cli(1,"--summary",c,sample);
+  assert.equal(stats.passingAfterRepair,false);
+  assert.deepEqual(stats.codes,{C004:1});
+  assert.doesNotMatch(JSON.stringify(stats),/0\.1|total/);
+});

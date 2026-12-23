@@ -16,6 +16,8 @@ pub fn find_member(Array[Member], String) -> Member?
 
 pub fn is_json_number(String) -> Bool
 
+pub fn is_repairable_number(String) -> Bool
+
 pub fn parse_json_document(String) -> Result[ParsedDoc, Array[@diag.Diag]]
 
 pub fn resolve_member(Array[Member], String) -> Member?

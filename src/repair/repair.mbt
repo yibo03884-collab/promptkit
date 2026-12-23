@@ -199,34 +199,6 @@ fn safe_edit(
 }
 
 ///|
-/// Converting long numeric identifiers to IEEE-754 can discard information.
-fn safe_number(s : String) -> Bool {
-  if !@check.is_json_number(s) {
-    return false
-  }
-  let doc = match @check.parse_json_document(s) {
-    Ok(d) => d
-    Err(_) => return false
-  }
-  if doc.node.value is VNum(n, _) {
-    if n > 9007199254740991.0 || n < -9007199254740991.0 {
-      return false
-    }
-    let mut nonzero = false
-    for ch in s {
-      if ch == 'E' || ch == 'e' {
-        break
-      }
-      if ch >= '1' && ch <= '9' {
-        nonzero = true
-      }
-    }
-    return n != 0.0 || !nonzero
-  }
-  false
-}
-
-///|
 /// 自动修复入口。修完的输出自己再跑一遍 check 就知道还剩什么问题。
 pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
   let applied : Array[String] = []
@@ -311,7 +283,7 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
         Some(m) =>
           match m.value.value {
             VStr(s) =>
-              if safe_number(s) {
+              if @check.is_repairable_number(s) {
                 let cs = text.to_array()
                 let start = m.value.pos.offset
                 let end = scan_string_end(cs, start)
@@ -355,7 +327,7 @@ pub fn repair(contract : @contract.Contract, output : String) -> RepairResult {
       }
       let close_pos = end - 1
       let sep = if members.length() > 0 { ", " } else { "" }
-      if field.ty is TNumber && !safe_number(dflt) {
+      if field.ty is TNumber && !@check.is_repairable_number(dflt) {
         continue
       }
       let literal = render_default(field, dflt)

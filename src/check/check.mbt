@@ -67,6 +67,14 @@ fn check_type_of(
     }
     return true
   }
+  let hint = if field.ty is TNumber &&
+    m.value.value is VStr(raw) &&
+    is_json_number(raw) &&
+    !is_repairable_number(raw) {
+    "。转成数字可能丢失精度或超出范围，请人工核对"
+  } else {
+    ""
+  }
   diags.push(
     @diag.Diag::error_at(
       "C004",
@@ -76,7 +84,8 @@ fn check_type_of(
       field.ty.label() +
       "，实际是 " +
       value_kind(m.value.value) +
-      "（R3）",
+      "（R3）" +
+      hint,
       m.value.pos,
     ),
   )

@@ -237,3 +237,63 @@ test "ambiguous containers are neither accepted nor extracted" {
   }
   assert_true(@check.check(c, "Result: {\"x\":1,\"note\":\"[]{}\"} done").ok)
 }
+
+///|
+test "reject decimal rounding during numeric repair without exposing raw data" {
+  let c = trusted_contract("total number required")
+  for
+    raw in [
+      "89.900000000000001", "0.10000000000000001", "-1.0000000000000001", "9007199254740991.1",
+      "10000000000000001e-16", "1e-400", "1e999",
+    ] {
+    let source = "{\"total\":\"" + raw + "\"}"
+    let r = @repair.repair(c, source)
+    assert_false(@check.is_repairable_number(raw))
+    assert_eq(r.output, source)
+    assert_eq(r.applied.length(), 0)
+    assert_eq(r.leftover[0].code, "C004")
+    assert_true(r.leftover[0].msg.contains("精度"))
+    assert_false(r.leftover[0].msg.contains(raw))
+  }
+}
+
+///|
+test "allow decimal-equivalent spelling and keep all original digits" {
+  let c = trusted_contract("x number required")
+  for
+    raw in [
+      "89.90", "0.1", "-0.00", "0.0000001", "1.2300e+2", "-5E-8", "1.00e-30", "9007199254740991",
+      "0.10000000000000000",
+    ] {
+    assert_true(@check.is_repairable_number(raw))
+    let r = @repair.repair(c, "{\"x\":\"" + raw + "\"}")
+    assert_eq(r.output, "{\"x\":" + raw + "}")
+    assert_eq(r.leftover.length(), 0)
+  }
+}
+
+///|
+test "numeric defaults and nested fields share the precision guard" {
+  let lossy = trusted_contract("x number required default 1.0000000000000001")
+  let safe = trusted_contract("x number required default 1.0000")
+  assert_eq(@repair.repair(lossy, "{}").output, "{}")
+  assert_eq(@repair.repair(safe, "{}").output, "{\"x\": 1.0000}")
+  let c = trusted_contract("/order/0/total number required")
+  let s = "{\"order\":[{\"total\":\"89.900000000000001\"}]}"
+  assert_eq(@repair.repair(c, s).output, s)
+  assert_true(
+    @check.check(c, "{\"order\":[{\"total\":89.900000000000001}]}").ok,
+  )
+}
+
+///|
+test "ordinary type mismatches do not imply loss of precision" {
+  let c = trusted_contract("x number required")
+  for raw in ["", "0.", "01", "+1", "abc", "1e", "NaN", " 5"] {
+    assert_false(@check.is_repairable_number(raw))
+    let text = "{\"x\":\"" + raw + "\"}"
+    let r = @repair.repair(c, text)
+    assert_eq(r.output, text)
+    assert_false(r.leftover[0].msg.contains("精度"))
+  }
+}

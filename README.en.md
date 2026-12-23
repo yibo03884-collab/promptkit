@@ -10,6 +10,12 @@ Download the [workbench](dist/promptkit.html), open it locally and select **版�
 
 Only failed samples that pass a fresh check against the same contract and optional reference change. Without references, passing only confirms the rules. The default JSON report contains counts, including the original summary under preview.original. **下载副本（含原文）** separately saves all candidate outputs in candidate order as JSONL with only id and text. This file contains raw data and can be reimported.
 
+### Decimal precision
+
+From the default comparison, choose **试试长小数 → 试修并复查** to see [two simulated amounts](docs/precision.png). The copy unquotes "89.90" and keeps the trailing zero. It leaves "89.900000000000001" quoted because a double would round it to 89.9.
+
+MoonBit callers can preflight a numeric string with @check.is_repairable_number(raw). Converting strings and inserting number defaults requires a finite value within ±(2^53−1) and an equal decimal value after a Double round trip. The exponent limit for decimal comparison also applies. This guard does not change how existing numeric fields or min/max bounds use double precision.
+
 ## Missing fields on an already failing row
 
 In [this order](examples/missing-fields/), the first output lacks the order ID and the second lacks both ID and amount. Both pass rates are zero. Strict comparison blocks the newly missing amount. The report lists both missing fields even though they share a source position.

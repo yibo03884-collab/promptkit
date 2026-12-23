@@ -21,9 +21,12 @@ const order=(i,total)=>JSON.stringify({order:{id:"A0"+i,total},status:"paid"},nu
 const samples=values=>new Map(values.map((v,i)=>["order-0"+(i+1)+".json",order(i+1,v)]));
 const examples={good:order(1,89),repair:"\x60\x60\x60json\n"+order(4,"5")+"\n\x60\x60\x60",messy:'{\n  "order": {\n    "total": -8\n  },\n  "status": "ready",\n  "note": "机密"\n}'};
 let lastReferences, comparisonSession, activeTrial;
+let precisionDemo=false;
+const precisionValues=["89.90","89.900000000000001"];
 let batch=true, result=null, lastBefore=null,lastAfter=null,brief=null,undo=null, revision=0, worker=null, timer;
 function resetUndo(){undo=null;$("undo").disabled=true}
 function clear() {
+  $("precisionGuide").hidden=$("precisionDemo").hidden=true;
   comparisonSession=activeTrial=null;$("repairBar").hidden=true;
   revision++; clearTimeout(timer);worker?.terminate();worker=null;
   result=null;brief=null;$("fix").disabled=$("download").disabled=true;
@@ -113,6 +116,24 @@ function show(r,name){
     mode(false);run();window.scrollTo(0,0);
   };
 }
+function showPrecisionDemo(){
+  const example=!$("after").files.length && $("batchrule").value===rule;
+  $("precisionDemo").hidden=!example||precisionDemo;
+  $("precisionGuide").hidden=!example||!precisionDemo;
+  if($("precisionGuide").hidden)return;
+  const container=$("precisionValues");
+  container.replaceChildren();
+  for(const [i,row] of result.after.results.entries()){
+    const item=add(container,"div","");
+    const converted=activeTrial?.fixed.has(row.id);
+    const canFix=comparisonSession.trial?.fixed.has(row.id);
+    add(item,"small","第 "+(i+1)+" 笔 · "+(converted?"已转换，复查通过":canFix?"可转换":"保留原文，需核对"),canFix?"ok":"warn");
+    add(item,"code",converted?precisionValues[i]:JSON.stringify(precisionValues[i]));
+    add(item,"span",canFix?"去掉引号，金额不变。":"按双精度读取会变成 "+Number(precisionValues[i])+"，末尾的 1 会丢失。");
+  }
+  $("precisionNote").textContent=activeTrial?"副本只改了第 1 笔。请先核对第 2 笔的原始金额，再决定如何处理。":"点下方「试修并复查」，看看哪一笔能通过。";
+}
+$("precisionDemo").onclick=()=>{precisionDemo=true;run();window.scrollTo(0,0)};
 function displayComparison(copy){
   if(!comparisonSession)return;
   const {original,raw,trial}=comparisonSession;
@@ -130,6 +151,7 @@ function displayComparison(copy){
   $("repairHint").textContent=activeTrial
     ?"只替换复查通过的输出。下载包含全部新版样本，请妥善保管。"
     :trial?"在副本中按原规则复查，原文件保持不变。":"没有能通过复查的修复建议。";
+  showPrecisionDemo();
   paint(result);
 }
 $("tryBatch").onclick=()=>displayComparison(true);
@@ -192,8 +214,9 @@ async function run(){
       const demo=!a.size&&!b.size;
       if(refs.size && demo)throw Error("请同时选择原版本和新版本的输出。");
       data.references=lastReferences=refs.size?refs:undefined;
-      data.before=lastBefore=demo?samples([89,"36",-20,5]):a;
-      data.after=lastAfter=demo?samples([89,36,20,"5"]):b;
+      const precision=demo && precisionDemo && data.rule===rule;
+      data.before=lastBefore=demo?samples(precision?[89.9,89.9]:[89,"36",-20,5]):a;
+      data.after=lastAfter=demo?samples(precision?precisionValues:[89,36,20,"5"]):b;
     }
     if(!batch && $("expected").value.trim())data.reference=$("expected").value;
     const response=await new Promise((resolve,reject)=>{
@@ -215,13 +238,17 @@ async function run(){
   finally{if(token===revision){clearTimeout(timer);worker?.terminate();$("run").disabled=false}}
 }
 function reset(){
+  precisionDemo=false;
   resetUndo();$("strict").checked=false;$("privacy").value="brief";
   $("before").value=$("after").value=$("refFiles").value=$("expected").value="";
   $("contract").value=$("batchrule").value=rule;
   $("output").value=examples.repair;$("settings").open=false;
   run();
 }
-for(const id of ["contract","output","batchrule","before","after","strict","expected","refFiles"])$(id).oninput=()=>{resetUndo();clear()};
+for(const id of ["contract","output","batchrule","before","after","strict","expected","refFiles"])$(id).oninput=()=>{
+  if(["batchrule","before","after","refFiles"].includes(id))precisionDemo=false;
+  resetUndo();clear();
+};
 $("single").onclick=()=>{mode(false);run()};$("batch").onclick=()=>{mode(true);run()};
 $("run").onclick=run;$("reset").onclick=reset;
 const ratingRule="version 1\nfield rating number required";
@@ -554,7 +581,9 @@ if(Object.hasOwn(examples,sample)){
 }else{
   $("contract").value=$("batchrule").value=rule;
   $("output").value=examples.repair;
-  if(params.get("mode")==="compare" || document.body.dataset.example==="compare"){mode(true);reset()}
+  if(params.get("mode")==="precision" || document.body.dataset.example==="precision"){
+    precisionDemo=true;mode(true);run();
+  }else if(params.get("mode")==="compare" || document.body.dataset.example==="compare"){mode(true);reset()}
   else if(params.get("mode")==="orders")openOrders();
   else {
     openPairs();

@@ -45,6 +45,24 @@ fn decimal_key(raw : String) -> String? {
 }
 
 ///|
+/// Can a numeric string be unquoted without changing its decimal value
+/// after reading and writing it as a Double? Keep the original spelling
+/// on success. Reject overflow, underflow and integers beyond the safe range.
+pub fn is_repairable_number(raw : String) -> Bool {
+  if !is_json_number(raw) {
+    return false
+  }
+  let n = @string.parse_double(raw.exact_view()) catch { _ => return false }
+  if !n.is_finite() || n > 9007199254740991.0 || n < -9007199254740991.0 {
+    return false
+  }
+  match decimal_key(raw) {
+    None => false
+    Some(key) => decimal_key(n.to_string()) == Some(key)
+  }
+}
+
+///|
 fn same_scalar(expected : Value, actual : Value) -> Bool {
   match (expected, actual) {
     (VNull, VNull) => true
