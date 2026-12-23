@@ -22,26 +22,66 @@ pub(all) struct DiffEntry {
 }
 
 ///|
-/// 行尾归一化：CRLF → LF，去掉末尾多余的换行。
-fn normalize_snapshot_text(s : String) -> String {
-  let buf = StringBuilder()
-  let cs = s.to_array()
-  let mut i = 0
-  while i < cs.length() {
-    let c = cs[i]
-    if c == '\r' && i + 1 < cs.length() && cs[i + 1] == '\n' {
-      // 丢掉 \r，下一轮处理 \n
-      i = i + 1
-      continue
+/// Skip trailing LF and CRLF in one pass. A lone CR is significant.
+fn content_end(cs : Array[Char]) -> Int32 {
+  let mut end = cs.length()
+  while end > 0 && cs[end - 1] == '\n' {
+    end -= 1
+    if end > 0 && cs[end - 1] == '\r' {
+      end -= 1
     }
-    buf.write_char(c)
-    i = i + 1
   }
-  let mut out = buf.to_string()
-  while out.length() > 0 && out[out.length() - 1] == '\n' {
-    out = out[:out.length() - 1].to_owned()
+  end
+}
+
+///|
+fn at_crlf(cs : Array[Char], i : Int32, end : Int32) -> Bool {
+  i + 1 < end && cs[i] == '\r' && cs[i + 1] == '\n'
+}
+
+///|
+fn normalize_snapshot_text(s : String) -> String {
+  let cs = s.to_array()
+  let end = content_end(cs)
+  let buf = StringBuilder()
+  for i = 0; i < end; i = i + 1 {
+    if !at_crlf(cs, i, end) {
+      buf.write_char(cs[i])
+    }
   }
-  out
+  buf.to_string()
+}
+
+///|
+/// First differing code points (None means end of text) and position in
+/// the original output. Columns are one-based. CRLF occupies two offsets.
+pub fn first_mismatch(old : String, new : String) -> (@diag.Pos, Char?, Char?)? {
+  let a = old.to_array()
+  let b = new.to_array()
+  let left = content_end(a)
+  let right = content_end(b)
+  let mut i = 0
+  let mut j = 0
+  let mut line = 1
+  let mut column = 1
+  while i < left || j < right {
+    let x = if at_crlf(a, i, left) { i + 1 } else { i }
+    let y = if at_crlf(b, j, right) { j + 1 } else { j }
+    if x == left || y == right || a[x] != b[y] {
+      let expected = if x < left { Some(a[x]) } else { None }
+      let actual = if y < right { Some(b[y]) } else { None }
+      return Some((@diag.Pos::new(j, line, column), expected, actual))
+    }
+    if b[y] == '\n' {
+      line += 1
+      column = 1
+    } else {
+      column += 1
+    }
+    i = x + 1
+    j = y + 1
+  }
+  None
 }
 
 ///|
@@ -89,5 +129,5 @@ pub fn diff_snapshot(old : String, new : String) -> Array[DiffEntry] {
 ///|
 /// 有没有差异（给 check 用，省得每处都手写循环）。
 pub fn snapshot_equal(old : String, new : String) -> Bool {
-  normalize_snapshot_text(old) == normalize_snapshot_text(new)
+  first_mismatch(old, new) is None
 }

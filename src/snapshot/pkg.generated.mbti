@@ -9,6 +9,8 @@ import {
 // Values
 pub fn diff_snapshot(String, String) -> Array[DiffEntry]
 
+pub fn first_mismatch(String, String) -> (@diag.Pos, Char?, Char?)?
+
 pub fn snapshot_equal(String, String) -> Bool
 
 // Errors

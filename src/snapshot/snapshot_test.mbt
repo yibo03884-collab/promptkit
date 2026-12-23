@@ -57,3 +57,39 @@ test "空快照 vs 空输出：相等" {
   assert_true(@snapshot.snapshot_equal("", ""))
   assert_true(@snapshot.snapshot_equal("", "\n\n"))
 }
+
+///|
+test "snapshot first mismatch handles mixed endings, gaps and text boundaries" {
+  for
+    (a, b, offset, line, column, x, y) in [
+      ("🙂a\n\nb", "🙂a\r\n\r\nc", 6, 3, 1, Some('b'), Some('c')),
+      ("a\nb", "a\r\n", 1, 1, 2, Some('\n'), None),
+      ("a", "a\r\nb", 1, 1, 2, None, Some('\n')),
+      ("a\r", "a", 1, 1, 2, Some('\r'), None),
+      ("", "猫", 0, 1, 1, None, Some('猫')),
+      ("a b", "a\tb", 1, 1, 2, Some(' '), Some('\t')),
+    ] {
+    guard @snapshot.first_mismatch(a, b) is Some((p, old, new)) else {
+      abort("missing difference")
+    }
+    assert_eq(p.offset, offset)
+    assert_eq(p.line, line)
+    assert_eq(p.column, column)
+    assert_eq(old, x)
+    assert_eq(new, y)
+  }
+}
+
+///|
+test "snapshot skips many trailing line endings but keeps interior blank lines" {
+  let buf = StringBuilder()
+  buf.write_string("猫\r\n🙂")
+  for i = 0; i < 20000; i = i + 1 {
+    buf.write_string("\r\n\n")
+  }
+  let text = buf.to_string()
+  assert_true(@snapshot.first_mismatch("猫\n🙂", text) is None)
+  assert_true(@snapshot.snapshot_equal("猫\n🙂", text))
+  assert_eq(@snapshot.diff_snapshot("猫\n🙂", text).length(), 2)
+  assert_false(@snapshot.snapshot_equal("猫\n\n🙂", text))
+}

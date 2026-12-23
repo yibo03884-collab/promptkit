@@ -419,3 +419,36 @@ test "R8 反例：多行文本第 2 行不同" {
   }
   assert_eq(line, 2)
 }
+
+///|
+test "snapshot pinpoints the different digit after a long Unicode prefix" {
+  let prefix = "{\"订单\":\"🙂20261222-01234567890123456789\",\"金额\":89.9"
+  let rule = "version 1\nfield 金额 number required\nsnapshot " +
+    prefix +
+    "0}"
+  guard @contract.compile_contract(rule) is Ok(c) else {
+    abort("invalid fixture")
+  }
+  let r = @check.check(c, prefix + "9}")
+  let d = r.diags[0]
+  assert_eq(d.code, "C009")
+  guard d.pos is Some(p) else { abort("no location") }
+  assert_eq(p.column, prefix.char_length() + 1)
+  assert_eq(p.offset, prefix.char_length())
+  assert_true(d.msg.contains("「0」"))
+  assert_true(d.msg.contains("「9」"))
+  assert_false(d.msg.contains("20261222"))
+}
+
+///|
+test "snapshot column is local to the line but offset uses original CRLF" {
+  let rule = "version 1\nfield a number required\nsnapshot {\\n \"a\":1\\n}"
+  guard @contract.compile_contract(rule) is Ok(c) else {
+    abort("invalid fixture")
+  }
+  let r = @check.check(c, "{\r\n \"a\":2\r\n}\r\n")
+  guard r.diags[0].pos is Some(p) else { abort("no location") }
+  assert_eq(p.line, 2)
+  assert_eq(p.column, 6)
+  assert_eq(p.offset, 8)
+}

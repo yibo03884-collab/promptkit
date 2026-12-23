@@ -510,6 +510,14 @@ fn parse_snapshot(
     st.err("P016", "snapshot 后面缺少内容", sm.pos_at(kw_off))
     return
   }
+  if st.snapshot is Some(_) {
+    st.err(
+      "P016",
+      "snapshot 只能声明一次，请保留一份对照文本",
+      sm.pos_at(kw_off),
+    )
+    return
+  }
   st.snapshot = Some(unquote(text))
 }
 

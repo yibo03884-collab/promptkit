@@ -25,6 +25,61 @@ test("self-contained Wasm, no host imports, no stale contract",()=>{
   assert.ok(!engine.compile("oops").ok);
   assert.ok(!engine.evaluate('{"x":"ok"}').ok);
 });
+test("package, MoonBit module and workbench announce the same version",()=>{
+  const {version}=JSON.parse(readFileSync("package.json","utf8"));
+  assert.equal(readFileSync("moon.mod","utf8").match(/^version = "([^"]+)"/m)[1],version);
+  for(const file of ["web/index.html","dist/promptkit.html"]){
+    assert.ok(readFileSync(file,"utf8").includes("<span>promptkit "+version+" ·"),file);
+  }
+});
+test("Wasm locates the first snapshot change in Unicode text with mixed line endings",()=>{
+  const normalize=s=>Array.from(s.replaceAll("\r\n","\n").replace(/\n+$/u,""));
+  const baseline=(prefix,separator)=>'{'+separator+'"x":"'+prefix+'0"}';
+  let count=0;
+  for(const prefix of ["","猫","🐱","👩‍💻","汉🙂字".repeat(35)]){
+    for(const sep of ["","\n","\r\n","\n\n"]){
+      const old=baseline(prefix,sep);
+      assert.ok(engine.compile("version 1\nfield x string required\nsnapshot "+JSON.stringify(old)).ok);
+      for(const split of ["","\n","\r\n","\n\n"]){
+        for(const digit of ["0","9","猫","🙂",""]){
+          const output=baseline(prefix,split).replace('0"}',digit+'"}')+"\r\n\n";
+          const a=normalize(old),b=normalize(output);
+          const d=engine.evaluate(output).diagnostics.find(d=>d.code==="C009");
+          let i=0;
+          while(i<a.length&&i<b.length&&a[i]===b[i])i++;
+          if(i===a.length&&i===b.length)assert.equal(d,undefined);
+          else{
+            const lines=b.slice(0,i).join("").split("\n");
+            assert.deepEqual([d.line,d.column],[lines.length,Array.from(lines.at(-1)).length+1]);
+          }
+          count++;
+        }
+      }
+    }
+  }
+  assert.equal(count,400);
+});
+test("CLI shows the changed digit and rejects a conflicting second snapshot",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-snapshot-"));
+  try{
+    const c=join(dir,"contract"),f=join(dir,"sample.json");
+    const original='{"订单号":"A20261222-031","状态":"已付款","金额":89.90}';
+    const changed=original.replace("89.90","89.99");
+    const rule="version 1\nfield 金额 number required\nsnapshot "+original;
+    writeFileSync(c,rule);
+    writeFileSync(f,changed);
+    const d=cli(1,c,f).diagnostics.find(d=>d.code==="C009");
+    assert.deepEqual([d.line,d.column],[1,44]);
+    assert.match(d.message,/「0」.*「9」/);
+    assert.ok(!d.message.includes("A2026"));
+    writeFileSync(c,rule+"\nsnapshot "+changed);
+    const error=cli(2,c,f).diagnostics[0];
+    assert.deepEqual([error.code,error.line,error.column],["P016",4,1]);
+    writeFileSync(c,rule);
+    writeFileSync(f,original+"\r\n");
+    assert.ok(cli(0,c,f).ok);
+  }finally{rmSync(dir,{recursive:true,force:true})}
+});
 test("compare alerts even when the aggregate improves",()=>{
   const r=cli(1,"--compare","examples/compare/v1","examples/compare/v2","examples/compare/receipt.pcontract");
   assert.equal(r.delta,0.25);

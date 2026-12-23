@@ -283,21 +283,15 @@ fn check_banned_of(
 }
 
 ///|
-/// 诊断信息里只放一行预览，太长会把人劝退。
-fn preview_of(s : String) -> String {
-  let limit = 30
-  if s.char_length() <= limit {
-    return s
+fn snapshot_symbol(ch : Char?) -> String {
+  match ch {
+    None => "文本结束"
+    Some('\n') => "换行"
+    Some('\r') => "回车"
+    Some('\t') => "制表符"
+    Some(' ') => "空格"
+    Some(c) => "「" + c.to_string() + "」"
   }
-  let cs = s.to_array()
-  let buf = StringBuilder()
-  let mut i = 0
-  while i < limit && i < cs.length() {
-    buf.write_char(cs[i])
-    i = i + 1
-  }
-  buf.write_string("…")
-  buf.to_string()
 }
 
 ///|
@@ -473,35 +467,20 @@ pub fn check(contract : @contract.Contract, output : String) -> Report {
   }
   // R8：逐字快照。只归一化行尾（CRLF→LF、末尾换行不计），其余必须一字不差。
   let mut r8 = true
-  match contract.snapshot {
-    Some(snap) =>
-      if !@snapshot.snapshot_equal(snap, output) {
-        r8 = false
-        let mut line = 1
-        let mut old = ""
-        let mut nw = ""
-        for e in @snapshot.diff_snapshot(snap, output) {
-          if e.kind == @snapshot.DiffKind::FirstDiff {
-            line = e.pos.line
-            old = e.old
-            nw = e.new
-          }
-        }
-        diags.push(
-          @diag.Diag::error_at(
-            "C009",
-            "输出与契约快照不一致：第 " +
-            line.to_string() +
-            " 行起不同；快照是 \"" +
-            preview_of(old) +
-            "\"，实际是 \"" +
-            preview_of(nw) +
-            "\"（R8）",
-            @diag.Pos::new(0, line, 1),
-          ),
-        )
-      }
-    None => ()
+  if contract.snapshot is Some(snap) &&
+    @snapshot.first_mismatch(snap, output) is Some((pos, expected, actual)) {
+    r8 = false
+    diags.push(
+      @diag.Diag::error_at(
+        "C009",
+        "首处差异，快照是" +
+        snapshot_symbol(expected) +
+        "，实际是" +
+        snapshot_symbol(actual) +
+        "（R8）",
+        pos,
+      ),
+    )
   }
   let mut passed = 0
   let mut failed = 0

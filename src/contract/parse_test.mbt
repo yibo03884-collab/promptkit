@@ -282,3 +282,18 @@ test "field paths validate escapes before decoding adjacent tokens" {
     )
   }
 }
+
+///|
+test "snapshot cannot silently override a previous baseline" {
+  for value in ["{}", "{\"x\":1}"] {
+    let rule = "version 1\nfield x number optional\nsnapshot {}\n  snapshot " +
+      value
+    guard @contract.compile_contract(rule) is Err(ds) else {
+      abort("second snapshot accepted")
+    }
+    assert_eq(ds[0].code, "P016")
+    guard ds[0].pos is Some(p) else { abort("missing declaration location") }
+    assert_eq(p.line, 4)
+    assert_eq(p.column, 3)
+  }
+}

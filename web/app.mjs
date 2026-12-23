@@ -48,6 +48,7 @@ $("recoverReview").onclick=()=>{
   if(item)restoreProgress(null,item);
 };
 function clear() {
+  $("centPanel").hidden=true;
   const history=rememberReview(recent,comparisonSession,lastBefore,lastReferences);
   if(history!==recent){recent=history;renderRecent()}
   lastBefore=lastAfter=lastReferences=null;
@@ -109,6 +110,22 @@ function filterRows(){
   if($("report").firstChild&&!Array.from($("rows").children).some(row=>!row.hidden&&row.querySelector("button").getAttribute("aria-pressed")==="true"))$("report").replaceChildren();
 }
 $("query").oninput=filterRows;$("filter").onchange=filterRows;
+// MoonBit columns count Unicode scalars. Textarea selections use UTF-16 offsets.
+function selectDifference({line,column}){
+  const field=$("output"), text=field.value;
+  let start=0;
+  for(let n=1;n<line;n++){
+    const end=text.indexOf("\n",start);
+    if(end<0)return;
+    start=end+1;
+  }
+  for(let n=1;n<column && start<text.length;n++){
+    start+=text.codePointAt(start)>0xffff?2:1;
+  }
+  const width=start===text.length?0:text.codePointAt(start)>0xffff?2:1;
+  field.focus();
+  field.setSelectionRange(start,start+width);
+}
 function show(r,name){
   $("report").replaceChildren();
   const box=add($("report"),"section","","panel card pad");
@@ -120,6 +137,11 @@ function show(r,name){
   for(const d of r.diagnostics){
     const prefix=added?.has(d)?"本次新增 · ":"";
     add(box,"div",prefix+d.code+"　"+d.line+" 行 "+d.column+" 列　"+d.message,"error "+(d.severity==="warning"?"warn":"bad"));
+  }
+  if(!batch){
+    const mismatch=r.diagnostics.find(d=>d.code==="C009");
+    if(mismatch)add(box,"button","定位首处差异").onclick=()=>selectDifference(mismatch);
+    renderSnapshotDemo(r,mismatch);
   }
   if(batch){
     for(const row of $("rows").children)row.querySelector("button").setAttribute("aria-pressed",String(row.firstElementChild.textContent===name));
@@ -649,8 +671,38 @@ for(const id of ["contract","output","batchrule","before","after","strict","expe
 };
 $("single").onclick=()=>{mode(false);run()};$("batch").onclick=()=>{mode(true);run()};
 $("run").onclick=run;$("reset").onclick=reset;
+const originalOrder='{"订单号":"A20261222-031","状态":"已付款","金额":89.90}';
+const copiedOrder=originalOrder.replace("89.90","89.99");
+const snapshotRule="version 1\nfield 金额 number required\nsnapshot "+originalOrder;
+function loadSnapshotDemo(){
+  resetUndo();
+  $("expected").value="";
+  $("contract").value=snapshotRule;
+  $("output").value=copiedOrder;
+  return run();
+}
+$("snapshotDemo").onclick=loadSnapshotDemo;
+function renderSnapshotDemo(r,mismatch){
+  // The shortcut applies only to this exact fixture, never to user data.
+  const value=$("output").value;
+  if($("contract").value!==snapshotRule || $("expected").value!=="" ||
+     !(r.ok && value===originalOrder || mismatch && value===copiedOrder))return;
+  $("centPanel").hidden=false;
+  $("centTitle").textContent=r.ok?"复查通过，金额与原单一致":"模拟订单 · AI 多抄了 9 分钱";
+  $("centHint").textContent=r.ok?"逐字核对通过。可撤销修复，回到原来的示例。":"第 "+mismatch.column+" 列，末位的 0 被写成了 9。";
+  $("centDigit").textContent=r.ok?"0":"9";
+  $("centDigit").classList.toggle("wrong",!r.ok);
+  $("centAction").textContent=r.ok?"再试一次":"改回 89.90 并复查";
+  $("centAction").onclick=()=>{
+    if($("centPanel").hidden || $("output").value!==value || $("contract").value!==snapshotRule || $("expected").value!=="")return;
+    if(r.ok)return loadSnapshotDemo();
+    undo=value;$("undo").disabled=false;
+    $("output").value=originalOrder;
+    run();
+  };
+}
 const ratingRule="version 1\nfield rating number required";
-for(const id of ["good","repair","sample"])$(id).onclick=()=>{resetUndo();$("expected").value="";if($("contract").value===ratingRule)$("contract").value=rule;$("output").value=examples[id]||examples.messy;run()};
+for(const id of ["good","repair","sample"])$(id).onclick=()=>{resetUndo();$("expected").value="";if([ratingRule,snapshotRule].includes($("contract").value))$("contract").value=rule;$("output").value=examples[id]||examples.messy;run()};
 $("ratingDemo").onclick=()=>{
   resetUndo();$("contract").value=ratingRule;
   $("expected").value='{"rating":3.5}';$("output").value='{"rating":3}';run();
@@ -983,7 +1035,9 @@ if(Object.hasOwn(examples,sample)){
 }else{
   $("contract").value=$("batchrule").value=rule;
   $("output").value=examples.repair;
-  if(params.get("mode")==="recovery" || document.body.dataset.example==="recovery"){
+  if(params.get("mode")==="snapshot" || document.body.dataset.example==="snapshot"){
+    mode(false);await loadSnapshotDemo();
+  }else if(params.get("mode")==="recovery" || document.body.dataset.example==="recovery"){
     // Demonstrate the actual preview and rerun on the four bundled orders.
     mode(true);
     const pending=run(), token=revision;

@@ -4,6 +4,12 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## Find the first changed digit
+
+Open the [offline workbench](dist/promptkit.html) and choose **单条检查 → 金额差一位**. The [simulated order](docs/snapshot.png) shows 89.99 instead of 89.90. Select **定位首处差异** to highlight the last digit, or **改回 89.90 并复查** to recheck the original amount. This shortcut applies only to the bundled example.
+
+Declare one `snapshot` per contract. C009 reports the first mismatch using one-based lines and Unicode code point columns. CRLF and LF compare equal and trailing newlines are ignored. Spacing and key order still matter. Use a reference to compare only selected fields.
+
 ## Review failures by cause
 
 In the [offline workbench](dist/promptkit.html) select **版本对比 → 核对实测回复**. The [review dialog](docs/failure-review.png) opens on the rating mismatch in reply 09. Of 20 candidate replies, 11 failed. Reply 20 has both a length and a type error. A reply counts once within each cause.
