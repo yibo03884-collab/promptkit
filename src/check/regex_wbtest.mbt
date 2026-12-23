@@ -157,3 +157,45 @@ test "bounded regex compilation" {
   assert_true(bad("(a{300}){300}").contains("展开"))
   assert_true(bad("(x)\\1").contains("反向引用"))
 }
+
+///|
+test "class escapes reject non-digits under double negation" {
+  assert_true(ok("^[^\\D]+$", "0123"))
+  for value in ["12X", "12-", "１２", "一", "🙂", " ", "\n"] {
+    assert_false(ok("^[^\\D]+$", value))
+  }
+}
+
+///|
+test "class escapes combine complements before outer negation" {
+  for value in ["\u{0}", "5", "x", "_", " ", "\r", "汉", "🙂", "\u{10ffff}"] {
+    assert_true(ok("^[\\s\\S]$", value))
+    assert_false(ok("^[^\\w\\W]$", value))
+    assert_eq(ok("^[\\D]$", value), ok("^\\D$", value))
+    assert_eq(ok("^[\\W]$", value), ok("^\\W$", value))
+    assert_eq(ok("^[\\S]$", value), ok("^\\S$", value))
+  }
+  assert_true(ok("^[\\D0]+$", "0汉!"))
+  assert_false(ok("^[\\D0]+$", "1"))
+  assert_true(ok("^[^\\W_]+$", "A0z"))
+  assert_false(ok("^[^\\W_]+$", "_"))
+  assert_false(ok("^[^\\W_]+$", "汉"))
+}
+
+///|
+test "class escapes allow single-character range endpoints" {
+  assert_true(ok("^[\\t-\\r]$", "\n"))
+  assert_false(ok("^[\\t-\\r]$", "-"))
+  assert_true(ok("^[A-\\]]$", "]"))
+  assert_true(ok("^[\\--0]$", "/"))
+  assert_true(ok("^[-\\d]+$", "-9"))
+  assert_true(ok("^[\\d-]+$", "9-"))
+  assert_true(ok("^[\\d\\-Z]+$", "9-Z"))
+}
+
+///|
+test "class escapes cannot use sets as range endpoints" {
+  for pattern in ["[A-\\d]", "[\\W-z]", "[\\s-\\S]", "[a-\\1]"] {
+    assert_true(bad(pattern).length() > 0)
+  }
+}

@@ -14,6 +14,12 @@ moon run examples/quickstart
 
 Sample 09 has a numeric rating of 3. The type check succeeds. Comparing it with the reference of 3.5 reports C017. The example removes unrelated fields and prints `sample 09 reduced = {"rating":3}`. In a copy of the example, change the rating in `reply` to 3.5 and run it again. The reference check now passes. See the [local workspace guide](examples/quickstart/) for use from a second module.
 
+## Why two 50% pass rates can hide a regression
+
+In the [offline workbench](dist/promptkit.html), choose **版本对比 → 样本、契约与严格模式 → 试试订单号对比**. Order 02 improves from `45X` to `456`, while order 01 changes from `123` to `12X`. Both versions pass one out of two samples. The tool flags the new failure and leaves the original text intact. This demo checks only the three-digit format. Use a reference to verify the actual number.
+
+The example uses `^[^\D]{3}$`, equivalent to `^[0-9]{3}$`. The ASCII classes `\d`, `\w`, `\s` and their complements `\D`, `\W`, `\S` work inside and outside brackets. A range requires single-character endpoints. Write `[A\d-]` for A, digits or a literal hyphen. A range such as `[A-\d]` now reports C011.
+
 ## Review conflicting amounts
 
 Open the [offline workbench](dist/promptkit.html) and choose **版本对比 → 看看金额冲突**. The first simulated reply contains `{"金额":"89"},"金额":99`. Even with 89 as the reference, the workbench preserves the entire reply for review (C014). It converts `"36"` to a number in the second reply and checks the copy again. Choose **逐条核对** to inspect the remaining conflict.

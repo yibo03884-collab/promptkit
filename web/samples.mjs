@@ -109,3 +109,13 @@ export function rememberReview(history,session,before,references){
   const entry={source,total:before.size,manual:session.edits.size,automatic:session.autoIds.size};
   return [entry,...history.filter(item=>item.source!==source)].slice(0,3);
 }
+
+// Equal pass rates can hide a regression. Pair on stable sample IDs, never
+// on the extracted order number that we are testing.
+export function orderCodeExample(){
+  const rows=(a,b)=>new Map([["订单-01",JSON.stringify({订单号:a})],["订单-02",JSON.stringify({订单号:b})]]);
+  return {
+    rule:"version 1\nfield 订单号 string required pattern ^[^\\D]{3}$",
+    before:rows("123","45X"),after:rows("12X","456")
+  };
+}

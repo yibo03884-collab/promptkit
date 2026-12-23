@@ -1,7 +1,7 @@
 import {orderReportHTML} from "./order-report.mjs";
 import {createEngine,failureGroups,reviewedCopy} from "./engine.mjs";
 import {checkOrders,ordersText,reconcileOrders,correctOrders,undoOrderChanges,orderDifferences} from "./orders.mjs";
-import {decodeInput,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "./samples.mjs";
+import {orderCodeExample,decodeInput,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
 $("openReview").onclick=()=>{
@@ -21,7 +21,11 @@ const order=(i,total)=>JSON.stringify({order:{id:"A0"+i,total},status:"paid"},nu
 const samples=values=>new Map(values.map((v,i)=>["order-0"+(i+1)+".json",order(i+1,v)]));
 const examples={good:order(1,89),repair:"\x60\x60\x60json\n"+order(4,"5")+"\n\x60\x60\x60",messy:'{\n  "order": {\n    "total": -8\n  },\n  "status": "ready",\n  "note": "机密"\n}'};
 let lastReferences, comparisonSession, activeTrial;
-let precisionDemo=false, measuredReviews=false, conflictDemo=false;
+let precisionDemo=false, measuredReviews=false, orderDemo=null;
+function clearDemoKind(){
+  precisionDemo=measuredReviews=false;
+  orderDemo=null;
+}
 const precisionValues=["89.90","89.900000000000001"];
 let batch=true, result=null, lastBefore=null,lastAfter=null,brief=null,undo=null, revision=0, running=null;
 function resetUndo(){undo=null;$("undo").disabled=true}
@@ -56,7 +60,7 @@ function clear() {
   closeFailures();
   $("saveProgress").disabled=true;
   progressMessage("下次接着核对");
-  $("conflictDemo").hidden=$("reviewCases").hidden=true;
+  $("codeDemo").hidden=$("conflictDemo").hidden=$("reviewCases").hidden=true;
   comparisonSession=activeTrial=null;$("repairBar").hidden=true;
   revision++;running?.abort();running=null;
   result=null;brief=null;$("fix").disabled=$("download").disabled=true;
@@ -446,7 +450,7 @@ async function restoreProgress(file,item=null){
       renderRecent();
       mode(true);
     }else clear();
-    conflictDemo=measuredReviews=precisionDemo=false;
+    clearDemoKind();
     $("before").files=lists[0];$("after").files=lists[1];
     if(data.references)$("refFiles").files=lists[2];else $("refFiles").value="";
     $("batchrule").value=data.rule;
@@ -496,29 +500,32 @@ async function loadReviewCases(){
   finally{$("reviewCases").disabled=false}
 }
 $("reviewCases").onclick=loadReviewCases;
-// Run the two simulated orders through the same JSONL import and trial as local files.
-async function loadConflictDemo(){
+// Use the same JSONL import and validation path as user-supplied files.
+async function loadOrderDemo(kind){
   if(["before","after","refFiles"].some(id=>$(id).files.length) || $("batchrule").value!==rule)return;
-  const before=new Map([["订单-01",'{"金额":89}'],["订单-02",'{"金额":36}']]);
-  const after=new Map([["订单-01",'{"金额":"89"},"金额":99'],["订单-02",'{"金额":"36"}']]);
-  for(const [id,rows] of [["before",before],["after",after],["refFiles",before]]){
-    $(id).files=sampleFile(id+".jsonl",samplesJsonl(rows));
-  }
-  measuredReviews=precisionDemo=false;
-  conflictDemo=true;
-  $("batchrule").value="version 1\nfield 金额 number required";
+  const {before,after,rule:contract}=kind==="code"?orderCodeExample():{
+    before:new Map([["订单-01",'{"金额":89}'],["订单-02",'{"金额":36}']]),
+    after:new Map([["订单-01",'{"金额":"89"},"金额":99'],["订单-02",'{"金额":"36"}']]),
+    rule:"version 1\nfield 金额 number required"
+  };
+  const inputs=[["before",before],["after",after]];
+  if(kind==="conflict")inputs.push(["refFiles",before]);
+  for(const [id,rows] of inputs)$(id).files=sampleFile(id+".jsonl",samplesJsonl(rows));
+  clearDemoKind();
+  orderDemo=kind;
+  $("batchrule").value=contract;
   $("settings").open=false;
   const pending=run(), token=revision;
   await pending;
-  if(token===revision && comparisonSession?.trial){
-    $("tryBatch").click();
-    window.scrollTo(0,0);
-  }
+  if(token!==revision)return;
+  if(kind==="conflict" && comparisonSession?.trial)$("tryBatch").click();
+  window.scrollTo(0,0);
 }
-$("conflictDemo").onclick=loadConflictDemo;
+$("conflictDemo").onclick=()=>loadOrderDemo("conflict");
+$("codeDemo").onclick=()=>loadOrderDemo("code");
 function showPrecisionDemo(){
   const example=!$("after").files.length && $("batchrule").value===rule;
-  $("conflictDemo").hidden=!example||!!$("before").files.length||!!$("refFiles").files.length;
+  $("codeDemo").hidden=$("conflictDemo").hidden=!example||!!$("before").files.length||!!$("refFiles").files.length;
   $("reviewCases").hidden=!example;
   $("precisionDemo").hidden=!example||precisionDemo;
   $("precisionGuide").hidden=!example||!precisionDemo||!!(activeTrial && comparisonSession.edits.size);
@@ -562,9 +569,13 @@ function displayComparison(copy){
   $("repairHint").textContent=activeTrial
     ?"只替换复查通过的输出。下载包含全部新版样本，请妥善保管。"
     :trial?"在副本中按原规则复查，原文件保持不变。":"没有能通过复查的修复建议。";
-  if(conflictDemo && activeTrial?.fixed.has("订单-02") && !edits.size && result.regressions.includes("订单-01")){
+  if(orderDemo==="conflict" && activeTrial?.fixed.has("订单-02") && !edits.size && result.regressions.includes("订单-01")){
     $("repairLabel").textContent="2 笔模拟订单 · 1 笔已修好，1 笔等你核对";
     $("repairHint").textContent="第 2 笔只改了格式，金额还是 36 元。第 1 笔同时写了 89 和 99 元，已保留原文。点「逐条核对」查看。";
+  }
+  if(orderDemo==="code" && !activeTrial && !resume && result.regressions.includes("订单-01")){
+    $("repairLabel").textContent="两版都通过了 1 笔，出错的订单却换了";
+    $("repairHint").textContent="订单号要有 3 位数字。第 2 笔改对了，第 1 笔却把 123 写成了 12X。点「逐条核对」查看。";
   }
   if(edits.size||resume){
     $("repairHint").textContent=activeTrial
@@ -612,7 +623,7 @@ function paint(data){
     if(color)bar.style.background=color==="ok"?"#13966c":"#da514d";
   }
   $("tablebox").hidden=false;
-  $("caption").textContent=(activeTrial?"试修副本 · ":"")+(measuredReviews?"评分实测":conflictDemo?"模拟订单":$("after").files.length?"本地文件":"示例订单")+" · "+a.total+" 组";
+  $("caption").textContent=(activeTrial?"试修副本 · ":"")+(measuredReviews?"评分实测":orderDemo?"模拟订单":$("after").files.length?"本地文件":"示例订单")+" · "+a.total+" 组";
   const changed=new Set(data.newErrors.map(x=>x.id));
   $("summary").textContent=(data.ok?"对比通过":"对比未通过")+(changed.size?" · "+changed.size+" 条旧样本出现新问题":"");$("summary").className=data.ok?"ok":"bad";
   for(const [i,r] of b.results.entries()){
@@ -693,7 +704,7 @@ async function run(){
   finally{if(token===revision){running=null;$("run").disabled=false}}
 }
 function reset(){
-  conflictDemo=precisionDemo=measuredReviews=false;
+  clearDemoKind();
   resetUndo();$("strict").checked=false;$("privacy").value="brief";
   $("before").value=$("after").value=$("refFiles").value=$("expected").value="";
   $("contract").value=$("batchrule").value=rule;
@@ -701,7 +712,7 @@ function reset(){
   run();
 }
 for(const id of ["contract","output","batchrule","before","after","strict","expected","refFiles"])$(id).oninput=()=>{
-  if(["batchrule","before","after","refFiles"].includes(id))conflictDemo=precisionDemo=measuredReviews=false;
+  if(["batchrule","before","after","refFiles"].includes(id))clearDemoKind();
   resetUndo();clear();
 };
 $("single").onclick=()=>{mode(false);run()};$("batch").onclick=()=>{mode(true);run()};
@@ -1089,7 +1100,9 @@ if(Object.hasOwn(examples,sample)){
   }else if(params.get("mode")==="failures" || document.body.dataset.example==="failures"){
     mode(true);await loadReviewCases();
   }else if(params.get("mode")==="conflict" || document.body.dataset.example==="conflict"){
-    mode(true);await loadConflictDemo();
+    mode(true);await loadOrderDemo("conflict");
+  }else if(params.get("mode")==="code" || document.body.dataset.example==="code"){
+    mode(true);await loadOrderDemo("code");
   }else if(params.get("mode")==="precision" || document.body.dataset.example==="precision"){
     precisionDemo=true;mode(true);run();
   }else if(params.get("mode")==="compare" || document.body.dataset.example==="compare"){mode(true);reset()}

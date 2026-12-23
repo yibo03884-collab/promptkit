@@ -11,7 +11,7 @@
 ```moonbit
 name = "sample/client"
 version = "0.1.0"
-import { "promptkit/promptkit@0.2.22", }
+import { "promptkit/promptkit@0.2.23", }
 ```
 
 2. 创建 `client/quickstart`，把 [moon.pkg](moon.pkg) 和 [main.mbt](main.mbt) 原样复制进去。

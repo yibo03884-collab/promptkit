@@ -5,7 +5,7 @@
 ///   - 字面量、`.`（任意一个字符）
 ///   - 锚点 `^` `$`（只认整串首尾，不认多行模式）
 ///   - 转义类 `\d \D \w \W \s \S`、控制字符 `\n \t \r`、`\\` `\.` 等字面转义
-///   - 字符类 `[abc]` `[a-z]` `[^0-9]`（类内支持 `\d \w \s` 与 `\-` `\]`）
+///   - 字符类 `[abc]` `[a-z]` `[^0-9]`（类内支持 `\d \D \w \W \s \S` 与 `\-` `\]`）
 ///   - 分组 `(...)`、选择 `|`
 ///   - 量词 `*` `+` `?` `{n}` `{n,}` `{n,m}`
 ///
@@ -37,40 +37,73 @@ fn space_ranges() -> Array[(Int32, Int32)] {
 }
 
 ///|
-fn escape_set(c : Char) -> Array[(Int32, Int32)]? {
-  match c {
-    'd' => Some(digit_ranges())
-    'w' => Some(word_ranges())
-    's' => Some(space_ranges())
-    _ => None
+/// Only used on the ordered, non-overlapping built-in ranges above.
+/// Expand a complement before unioning it with other class members.
+fn complement_ranges(ranges : Array[(Int32, Int32)]) -> Array[(Int32, Int32)] {
+  let result = []
+  let mut next = 0
+  for (lo, hi) in ranges {
+    if next < lo {
+      result.push((next, lo - 1))
+    }
+    next = hi + 1
+  }
+  if next <= 0x10ffff {
+    result.push((next, 0x10ffff))
+  }
+  result
+}
+
+///|
+priv enum ClassItem {
+  Literal(Char)
+  Ranges(Array[(Int32, Int32)])
+}
+
+///|
+/// Read one character or escape in a bracket expression or after an atom's backslash.
+fn read_escape(rx : Rx) -> Result[ClassItem, String] {
+  guard rx.peek() is Some(esc) else {
+    return Err("正则里 `\\` 后面没有字符")
+  }
+  rx.eat()
+  if is_digit_char(esc) {
+    return Err("不支持正则反向引用")
+  }
+  match esc {
+    'd' => Ok(Ranges(digit_ranges()))
+    'w' => Ok(Ranges(word_ranges()))
+    's' => Ok(Ranges(space_ranges()))
+    'D' => Ok(Ranges(complement_ranges(digit_ranges())))
+    'W' => Ok(Ranges(complement_ranges(word_ranges())))
+    'S' => Ok(Ranges(complement_ranges(space_ranges())))
+    'n' => Ok(Literal('\n'))
+    't' => Ok(Literal('\t'))
+    'r' => Ok(Literal('\r'))
+    _ => Ok(Literal(esc))
   }
 }
 
 ///|
-fn escape_control(c : Char) -> Char? {
-  match c {
-    'n' => Some('\n')
-    't' => Some('\t')
-    'r' => Some('\r')
-    _ => None
+fn read_class_item(rx : Rx) -> Result[ClassItem, String] {
+  let ch = rx.cs[rx.i]
+  rx.eat()
+  if ch == '\\' {
+    read_escape(rx)
+  } else {
+    Ok(Literal(ch))
   }
 }
 
 ///|
 fn class_hit(ranges : Array[(Int32, Int32)], negated : Bool, c : Char) -> Bool {
   let v = c.to_int()
-  let mut hit = false
-  for r in ranges {
-    let (lo, hi) = r
+  for (lo, hi) in ranges {
     if v >= lo && v <= hi {
-      hit = true
+      return !negated
     }
   }
-  if negated {
-    !hit
-  } else {
-    hit
-  }
+  negated
 }
 
 ///|
@@ -140,57 +173,45 @@ fn parse_class(rx : Rx) -> Result[RxNode, String] {
   let items : Array[(Int32, Int32)] = []
   let mut closed = false
   while !rx.at_end() {
-    let ch = rx.cs[rx.i]
-    if ch == ']' {
+    if rx.cs[rx.i] == ']' {
       rx.eat()
       closed = true
       break
     }
-    rx.eat()
-    if ch == '\\' {
-      if rx.at_end() {
-        return Err("正则字符类里 `\\` 后面没有字符")
-      }
-      let esc = rx.cs[rx.i]
+    let item = match read_class_item(rx) {
+      Ok(v) => v
+      Err(e) => return Err(e)
+    }
+    // A trailing hyphen is literal. Range endpoints must each be one code point.
+    if rx.i + 1 < rx.cs.length() && rx.cs[rx.i] == '-' && rx.cs[rx.i + 1] != ']' {
       rx.eat()
-      if is_digit_char(esc) {
-        return Err("不支持正则反向引用")
+      let end = match read_class_item(rx) {
+        Ok(v) => v
+        Err(e) => return Err(e)
       }
-      match escape_set(esc) {
-        Some(rs) =>
+      guard item is Literal(lo) && end is Literal(hi) else {
+        return Err(
+          "正则字符类区间两端必须是单个字符，字面连字符请写 \\-",
+        )
+      }
+      if hi.to_int() < lo.to_int() {
+        return Err(
+          "正则字符类区间 [" +
+          lo.to_string() +
+          "-" +
+          hi.to_string() +
+          "] 起点大于终点",
+        )
+      }
+      items.push((lo.to_int(), hi.to_int()))
+    } else {
+      match item {
+        Literal(c) => items.push((c.to_int(), c.to_int()))
+        Ranges(rs) =>
           for r in rs {
             items.push(r)
           }
-        None =>
-          match escape_control(esc) {
-            Some(cc) => items.push((cc.to_int(), cc.to_int()))
-            None => items.push((esc.to_int(), esc.to_int()))
-          }
       }
-      continue
-    }
-    // 区间 a-z
-    let mut is_range = false
-    if rx.peek() is Some(d) {
-      if d == '-' && rx.i + 1 < rx.cs.length() && rx.cs[rx.i + 1] != ']' {
-        rx.eat()
-        let hi = rx.cs[rx.i]
-        rx.eat()
-        if hi.to_int() < ch.to_int() {
-          return Err(
-            "正则字符类区间 [" +
-            ch.to_string() +
-            "-" +
-            hi.to_string() +
-            "] 起点大于终点",
-          )
-        }
-        items.push((ch.to_int(), hi.to_int()))
-        is_range = true
-      }
-    }
-    if !is_range {
-      items.push((ch.to_int(), ch.to_int()))
     }
   }
   if !closed {
@@ -252,27 +273,10 @@ fn parse_atom(rx : Rx) -> Result[RxNode?, String] {
     return Ok(Some(NEnd))
   }
   if c == '\\' {
-    if rx.at_end() {
-      return Err("正则里 `\\` 后面没有字符")
-    }
-    let esc = rx.cs[rx.i]
-    rx.eat()
-    if is_digit_char(esc) {
-      return Err("不支持正则反向引用")
-    }
-    match escape_set(esc) {
-      Some(rs) => return Ok(Some(NClass(rs, false)))
-      None => ()
-    }
-    match esc {
-      'D' => return Ok(Some(NClass(digit_ranges(), true)))
-      'W' => return Ok(Some(NClass(word_ranges(), true)))
-      'S' => return Ok(Some(NClass(space_ranges(), true)))
-      _ => ()
-    }
-    match escape_control(esc) {
-      Some(cc) => return Ok(Some(NChar(cc)))
-      None => return Ok(Some(NChar(esc)))
+    return match read_escape(rx) {
+      Ok(Literal(ch)) => Ok(Some(NChar(ch)))
+      Ok(Ranges(rs)) => Ok(Some(NClass(rs, false)))
+      Err(e) => Err(e)
     }
   }
   Ok(Some(NChar(c)))

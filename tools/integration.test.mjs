@@ -10,7 +10,7 @@ import {orderReportHTML} from "../web/order-report.mjs";
 import {formatInputDiagnostic,createEngine,compare,summary,previewRepairs,failureGroups,reviewedCopy,recheckProgress} from "../web/engine.mjs";
 
 import {correctOrders,undoOrderChanges,checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
-import {parseJsonl,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "../web/samples.mjs";
+import {orderCodeExample,parseJsonl,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "../web/samples.mjs";
 
 const bytes=readFileSync("dist/promptkit.wasm");
 const engine=createEngine(bytes);
@@ -1244,4 +1244,66 @@ test("CLI returns a regression and counts C014 in the anonymous JSONL summary",t
   assert.equal(stats.regressions,1);
   assert.equal(stats.after.codes.C014,1);
   assert.doesNotMatch(JSON.stringify(stats),/private-order|amount|89|99/);
+});
+
+test("bracket escapes agree with Unicode JS regex on shared ASCII classes and literal ranges",()=>{
+  const e=createEngine(bytes);
+  const classes=["\\D","\\S","\\W","^\\D","^\\W","^\\S","\\s\\S","^\\w\\W",
+    "\\D0","^\\W_","A-Z\\d-","\\t-\\r","\\--0","A-\\]","^\\D5","\\W_"];
+  const chars=Array.from({length:128},(_,n)=>String.fromCodePoint(n))
+    .concat(["汉","９","🙂","\u{10ffff}"]);
+  for(const body of classes){
+    const pattern="^["+body+"]$";
+    const oracle=new RegExp(pattern,"u");
+    assert.ok(e.compile("version 1\nfield x string required pattern "+pattern).ok,pattern);
+    for(const x of chars){
+      assert.equal(e.evaluate(JSON.stringify({x})).ok,oracle.test(x),pattern+" "+x.codePointAt(0));
+    }
+  }
+  assert.equal(e.evaluate('{"x":"_"}').ok,true);
+  assert.ok(e.compile("version 1\nfield x string required\npattern ^[\\s\\S]+$").ok);
+  assert.ok(e.evaluate(JSON.stringify({x:"汉\n😊"})).ok);
+});
+
+test("order code example finds the lost pass even when the pass rate is unchanged",()=>{
+  const e=createEngine(bytes);
+  const {rule,before,after}=orderCodeExample();
+  assert.ok(e.compile(rule).ok);
+  for(const strict of [false,true]){
+    const result=compare(e,before,new Map([...after].reverse()),strict);
+    assert.equal(result.ok,false);
+    assert.equal(result.before.passRate,0.5);
+    assert.equal(result.after.passRate,0.5);
+    assert.deepEqual(result.regressions,["订单-01"]);
+    assert.deepEqual(result.improvements,["订单-02"]);
+    assert.equal(summary(result).after.codes.C007,1);
+    assert.equal(previewRepairs(e,result,after),null);
+    const failed=failureGroups(result).byCode.get("C007");
+    assert.equal(failed.length,1);
+    assert.equal(parseJsonl(failureJsonl(after,failed)).get("订单-01"),'{"订单号":"12X"}');
+  }
+});
+
+test("CLI separates mismatched IDs from invalid class ranges even for optional fields",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-range-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const {rule,before,after}=orderCodeExample();
+  const c=join(dir,"rule.pcontract"),a=join(dir,"a.jsonl"),b=join(dir,"b.jsonl");
+  writeFileSync(c,rule);
+  writeFileSync(a,samplesJsonl(before));
+  writeFileSync(b,samplesJsonl(after));
+  const args=["--compare",a,b,c];
+  assert.deepEqual(cli(1,...args).regressions,["订单-01"]);
+  const stats=cli(1,"--summary",...args);
+  assert.equal(stats.after.codes.C007,1);
+  assert.doesNotMatch(JSON.stringify(stats),/订单|12X|45X/);
+  const e=createEngine(bytes);
+  for(const pattern of ["[A-\\d]","[\\S-Z]","[a-\\1]"]){
+    const bad="version 1\nfield unused string optional pattern "+pattern;
+    writeFileSync(c,bad);
+    const r=e.compile(bad);
+    assert.equal(r.ok,false);
+    assert.equal(r.diagnostics[0].code,"C011");
+    assert.deepEqual(cli(2,"--summary",...args).codes,["C011"]);
+  }
 });
