@@ -1,0 +1,3 @@
+version 1
+field id string required pattern ^A[0-9]{4}$
+field paid number required min 0

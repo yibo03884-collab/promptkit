@@ -4,6 +4,16 @@
 
 [English](README.en.md) · [验证数据](docs/validation.md) · [项目说明](SUBMISSION.md) · [设计](DESIGN.md)
 
+## 1,200 条回复里，格式检查漏掉了什么？
+
+在 300 条模拟输入上，用同系列两款本地模型分别回答两版提示词。详细版答对 **520 / 600**，简短版答对 **423 / 600**。总数变好，仍有 **12 组从对变错**，其中 7 组的新版格式完全合格。例如第 016 条，商品得了 3 分，详细版却填了快递的 3.5 分。
+
+[下载离线报告](https://github.com/yibo03884-collab/promptkit/raw/main/docs/paired-run.html)后双击，点「下一条」看其他失败。点「查看错值」可复查 85 组里格式合格却填错的 129 条回复。也可查看[实验方法和原文](examples/paired-run/)或在源码根目录离线重算。
+
+```sh
+node examples/paired-run/report.mjs --check
+```
+
 ## 30 秒看一次评分复查
 
 1. 打开[评分演示文件](docs/review-run.html)，点 GitHub 右上角的下载按钮 **Download raw file**，双击下载的文件即可离线使用。

@@ -1375,3 +1375,25 @@ test("partial restore rejects ambiguous ownership, unknown IDs, broken inputs an
   ])assert.throws(()=>inspectSavedReview(JSON.stringify({...base,...change})),
     /编号|重复|缺少副本修改|均未通过复查/);
 });
+
+test("saved extraction replies reproduce the report and six CLI comparisons",()=>{
+  const dir="examples/paired-run/";
+  const run=spawnSync(process.execPath,[dir+"report.mjs","--check"],{encoding:"utf8"});
+  assert.equal(run.status,0,run.stderr);
+  const data=JSON.parse(readFileSync(dir+"results.json","utf8"));
+  assert.equal(data.inputs,300);
+  assert.equal(data.replies,1200);
+  assert.equal(data.stops.eogToken+data.stops.maxTokens,data.replies);
+  for(const name of ["orders","returns","ratings"])for(const size of ["small","large"]){
+    const file=dir+"data/"+name,group=file+"-"+size;
+    const result=data.raw[name+"-"+size];
+    const actual=cli(result.regressions?1:0,"--summary","--compare",group+"-a.jsonl",group+"-b.jsonl",
+      file+".pcontract","--reference",file+"-reference.jsonl");
+    assert.equal(actual.before.total,100);
+    assert.equal(actual.before.passed,result.a.pass);
+    assert.equal(actual.after.passed,result.b.pass);
+    assert.equal(actual.regressions,result.regressions);
+    assert.equal(actual.improvements,result.improvements);
+    assert.equal(actual.persistent,result.neither);
+  }
+});

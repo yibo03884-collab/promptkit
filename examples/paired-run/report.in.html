@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>promptkit · 双模型实测</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#172d29;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1020px,94%);margin:auto;padding-bottom:36px}
+header,.row,nav,.lead,.filters,.legend{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
+header{border-bottom:1px solid #cad5cb;padding:15px 0;color:#46645d;font-size:13px}
+header b{font-size:20px;letter-spacing:-.8px;color:#123930}header b:before{content:"";display:inline-block;width:14px;height:14px;border:4px solid #097864;border-radius:50% 50% 50% 0;margin-right:8px;vertical-align:-3px}
+h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em;line-height:1.38;margin:0 0 6px}
+h2{font-size:17px;margin:0}p{margin:0}.lead{padding:24px 0}.lead p,footer,summary,.muted{color:#52675e}
+strong{color:#a5401b}button,select{font:inherit;color:inherit;border:1px solid #bacbc2;background:#fff;padding:7px 12px;border-radius:9px;cursor:pointer}
+button:hover,select:hover{border-color:#0b725f}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #3d79ea;outline-offset:2px}
+section{background:#fff;border:1px solid #d7dfd7;border-radius:17px;padding:20px 24px;margin-bottom:15px}
+.legend{font-size:13px;justify-content:flex-start;gap:14px}.legend span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:3px}
+.pass:before,.bar .pass{background:#157866}.wrong:before,.bar .wrong{background:#e57f48}.invalid:before,.bar .invalid{background:#aebdb8}
+.chart{display:grid;grid-template-columns:92px 1fr 110px;align-items:center;gap:12px;margin-top:12px}
+.bar{display:flex;overflow:hidden;border-radius:5px;height:19px}.chart b{text-align:right}
+#stats{margin-top:14px;font-size:14px;color:#51615e}
+#tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-bottom:15px}
+#tabs button{padding:10px 14px;text-align:left;font-size:14px}
+#tabs button b{font-size:22px;float:right;line-height:1.1}
+#missed[aria-pressed=true],#tabs button[aria-pressed=true]{background:#123e36;color:white;border-color:#123e36}
+nav{font-size:14px;gap:8px}nav button{padding:5px 10px}
+.question{background:#f1f6f1;padding:13px 16px;border-radius:10px;margin:15px 0}
+#input{font-size:18px;font-weight:650;margin-bottom:4px}
+#expected{color:#366359}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+pre{font:14px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #dae2dd;border-radius:9px;padding:12px;margin:8px 0 0;background:#fcfcfa}
+em{font-size:13px;font-style:normal;padding:3px 9px;border-radius:6px;background:#e6efec;color:#1f5e52}
+em.wrong{background:#fff0e5;color:#a23d0e}em.invalid{background:#eceff0;color:#495854}
+summary{cursor:pointer;font-size:14px}details{margin-top:14px}footer{font-size:13px;padding:4px}
+#empty{margin-top:12px}.filters{font-size:14px}
+@media(max-width:850px){#tabs button b{display:block;float:none;margin-top:6px}.lead{padding:16px 0}.filters{width:100%}.filters select{flex:1;min-width:0}section{padding:15px}}
+@media(max-width:580px){.pair{grid-template-columns:1fr}#tabs{gap:4px}#tabs button{font-size:12px;padding:9px 2px;text-align:center}#tabs button b{font-size:19px}.chart{grid-template-columns:69px 1fr 80px;font-size:13px;gap:6px}.bar{height:15px}.legend{gap:9px;font-size:12px}.question{padding:10px}#input{font-size:16px}header{font-size:12px}header b{font-size:17px}.filters{gap:6px}.filters select{padding:7px 4px}nav{width:100%}}
+</style>
+<main>
+<header><b>promptkit</b><span>双模型实测　/　离线回放</span></header>
+<div class="lead">
+<div><h1>只看格式，会漏掉 <strong id="miss"></strong> 条错值</h1><p id="caption"></p></div>
+<div class="filters">
+<select id="model" aria-label="模型"><option value="">两款模型</option><option value="small">Qwen2.5 0.5B</option><option value="large">Qwen2.5 1.5B</option></select>
+<select id="task" aria-label="任务"><option value="">全部任务</option></select></div>
+</div>
+<section aria-label="两版提示词对比">
+<div class="row"><h2>换成详细提示词后，哪些回复变了？</h2><div class="legend"><span class="pass">答对</span><span class="wrong">格式对，值错</span><span class="invalid">未过格式检查</span></div></div>
+<div class="chart"><span>A · 简短</span><div class="bar" id="ba"></div><b id="pa"></b>
+<span>B · 详细</span><div class="bar" id="bb"></div><b id="pb"></b></div>
+<div class="row" id="stats"><p id="numbers"></p><button id="missed" aria-pressed="false">只看格式对、值错的组</button></div>
+</section>
+<div id="tabs" role="group" aria-label="按两版结果筛选样本"></div>
+<section>
+<div class="row"><h2 id="case">逐条复查</h2><nav aria-label="翻页"><button id="prev">上一条</button><span id="position" aria-live="polite"></span><button id="next">下一条</button></nav></div>
+<p id="empty" hidden>当前筛选没有匹配的样本。点「全部」查看其他回复。</p>
+<div id="detail">
+<div class="question"><p id="input"></p><p id="expected"></p></div>
+<div class="pair">
+<div><div class="row"><b>A · 简短提示词</b><em id="sa"></em></div><pre id="a"></pre></div>
+<div><div class="row"><b>B · 详细提示词</b><em id="sb"></em></div><pre id="b"></pre></div>
+</div>
+<details><summary>查看两版提示词</summary><pre id="prompts"></pre></details>
+</div>
+</section>
+<footer><p id="method"></p><p id="note"></p></footer>
+</main>
+<script>
+const {records,info,prompts}=/*DATA*/;
+const el=id=>document.getElementById(id), put=(id,s)=>el(id).textContent=s;
+const labels={pass:"答对",wrong:"格式对，值错",invalid:"未过格式检查"};
+const types={
+  "新增失败":r=>r.a.raw==="pass"&&r.b.raw!=="pass",
+  "变好":r=>r.a.raw!=="pass"&&r.b.raw==="pass",
+  "都答对":r=>r.a.raw==="pass"&&r.b.raw==="pass",
+  "都失败":r=>r.a.raw!=="pass"&&r.b.raw!=="pass",
+  "全部":()=>true
+};
+let selected="新增失败",list=[],index=0;
+for(const [name,t] of Object.entries(prompts))el("task").add(new Option(t.label,name));
+function show(){
+  const r=list[index];
+  el("empty").hidden=!!r;
+  el("detail").hidden=!r;
+  el("prev").disabled=el("next").disabled=list.length<2;
+  put("position",(r?index+1:0)+" / "+list.length);
+  if(!r){put("case","逐条复查");return}
+  const t=prompts[r.name];
+  put("case",t.label+" · "+r.id+"　/　Qwen2.5 "+(r.size==="small"?"0.5B":"1.5B"));
+  put("input",r.input);
+  const [code,value]=Object.values(r.expected);
+  put("expected","正确答案　"+code+"　·　"+value+({ratings:" 分",orders:" 元",returns:" 件"})[r.name]);
+  for(const key of ["a","b"]){
+    put(key,r[key].text);
+    put("s"+key,labels[r[key].raw]);
+    el("s"+key).className=r[key].raw;
+  }
+  put("prompts","系统　"+t.system+"\n\nA　"+t.a+"\n\nB　"+t.b+"\n\n两版末尾都另起一行附上「材料："+r.input+"」");
+}
+function refresh(){
+  const rows=records.filter(r=>(!el("model").value||el("model").value===r.size)&&(!el("task").value||el("task").value===r.name));
+  const total=rows.length, counts={};
+  for(const k of ["a","b"]){
+    const bar=el("b"+k),c=counts[k]={};
+    bar.replaceChildren();
+    for(const status of Object.keys(labels)){
+      c[status]=rows.filter(r=>r[k].raw===status).length;
+      const part=document.createElement("span");
+      part.style.width=c[status]*100/total+"%";part.className=status;
+      bar.append(part);
+    }
+    bar.title=Object.keys(labels).map(s=>labels[s]+" "+c[s]).join(" · ");
+    bar.setAttribute("role","img");bar.setAttribute("aria-label",bar.title);
+    put("p"+k,c.pass+" / "+total+" 对");
+  }
+  put("miss",counts.a.wrong+counts.b.wrong);
+  put("caption",new Set(rows.map(r=>r.input)).size+" 条模拟输入　·　"+total+" 组对比　·　"+(total*2).toLocaleString("en-US")+" 条回复");
+  put("numbers","格式合格但值错的回复，A 有 "+counts.a.wrong+" 条，B 有 "+counts.b.wrong+" 条。点下方分类查看原文。");
+  const missed=rows.filter(r=>r.a.raw==="wrong"||r.b.raw==="wrong");
+  el("missed").setAttribute("aria-pressed",String(selected==="missed"));
+  put("missed","查看错值 · "+missed.length+" 组");
+  if(selected==="missed")list=missed;
+  for(const [key,predicate] of Object.entries(types)){
+    const tab=el("tabs").children[Object.keys(types).indexOf(key)];
+    const subset=rows.filter(predicate);
+    tab.querySelector("b").textContent=subset.length;
+    tab.setAttribute("aria-pressed",String(key===selected));
+    if(key===selected)list=key==="新增失败"?subset.sort((a,b)=>Number(b.b.raw==="wrong")-Number(a.b.raw==="wrong")):subset;
+  }
+  index=0;show();
+}
+for(const key of Object.keys(types)){
+  const tab=document.createElement("button");
+  tab.append(key,document.createElement("b"));
+  tab.onclick=()=>{selected=key;refresh()};
+  el("tabs").append(tab);
+}
+el("missed").onclick=()=>{selected="missed";refresh()};
+el("model").onchange=el("task").onchange=refresh;
+el("prev").onclick=()=>{index=(index+list.length-1)%list.length;show()};
+el("next").onclick=()=>{index=(index+1)%list.length;show()};
+put("method","全量实验使用 "+info.inputs+" 条模拟输入，每条由同系列两款本地模型各答两遍，每版提示词各一次。"+info.replies+" 条回复按原文去重后有 "+info.distinctTexts+" 种。没有使用真实客户数据。");
+const changes=records.reduce((n,r)=>n+["a","b"].filter(k=>r[k].raw!==r[k].unwrapped).length,0);
+put("note","MoonBit 检查编号、字段类型、范围和参考值，允许 JSON 外有代码框。单独去掉 "+info.fences+" 个完整代码框复查，"+changes+" 条分类改变。打开本页只回放已保存的结果。");
+refresh();
+</script>
+</html>

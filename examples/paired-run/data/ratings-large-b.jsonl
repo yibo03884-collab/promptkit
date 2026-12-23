@@ -1,0 +1,100 @@
+{"id":"001","text":"{\"id\": \"P1019\", \"score\": 1.0}","stop":"eogToken"}
+{"id":"002","text":"{\n  \"id\": \"P1092\",\n  \"score\": 3.5\n}","stop":"eogToken"}
+{"id":"003","text":"{\n  \"id\": \"P1165\",\n  \"score\": 1.5\n}","stop":"eogToken"}
+{"id":"004","text":"{\n  \"id\": \"P1238\",\n  \"score\": 4\n}","stop":"eogToken"}
+{"id":"005","text":"{\"id\":\"P1311\",\"score\":2.0}","stop":"eogToken"}
+{"id":"006","text":"{\n  \"id\": \"P1384\",\n  \"score\": 4.5\n}","stop":"eogToken"}
+{"id":"007","text":"{\"id\":\"P1457\",\"score\":2.5}","stop":"eogToken"}
+{"id":"008","text":"{\"id\":\"P1530\",\"score\":5.0}","stop":"eogToken"}
+{"id":"009","text":"{\n  \"id\": \"P1603\",\n  \"score\": 3.0\n}","stop":"eogToken"}
+{"id":"010","text":"```json\n{\n  \"id\": \"P1676\",\n  \"score\": 1\n}\n```","stop":"eogToken"}
+{"id":"011","text":"{\"id\":\"P1749\",\"score\":4.0}","stop":"eogToken"}
+{"id":"012","text":"{\n  \"id\": \"P1822\",\n  \"score\": 2\n}","stop":"eogToken"}
+{"id":"013","text":"{\n  \"id\": \"P1895\",\n  \"score\": 4.5\n}","stop":"eogToken"}
+{"id":"014","text":"{\n  \"id\": \"P1968\",\n  \"score\": 2.5\n}","stop":"eogToken"}
+{"id":"015","text":"{\"id\":\"P2041\",\"score\":4.5}","stop":"eogToken"}
+{"id":"016","text":"{\n  \"id\": \"P2114\",\n  \"score\": 3.5\n}","stop":"eogToken"}
+{"id":"017","text":"{\"id\":\"P0002\",\"score\":1.0}","stop":"eogToken"}
+{"id":"018","text":"{\"id\":\"P2260\",\"score\":3.5}","stop":"eogToken"}
+{"id":"019","text":"{\"id\":\"P2333\",\"score\":1.5}","stop":"eogToken"}
+{"id":"020","text":"{\n  \"id\": \"P2406\",\n  \"score\": 4\n}","stop":"eogToken"}
+{"id":"021","text":"{\"id\":\"P2479\",\"score\":2.5}","stop":"eogToken"}
+{"id":"022","text":"{\n  \"id\": \"P2552\",\n  \"score\": 5\n}","stop":"eogToken"}
+{"id":"023","text":"{\n  \"id\": \"P2625\",\n  \"score\": 3\n}","stop":"eogToken"}
+{"id":"024","text":"{\n  \"id\": \"P2698\",\n  \"score\": 1\n}","stop":"eogToken"}
+{"id":"025","text":"{\"id\":\"P2771\",\"score\":3.5}","stop":"eogToken"}
+{"id":"026","text":"{\n  \"id\": \"P2844\",\n  \"score\": 1.5\n}","stop":"eogToken"}
+{"id":"027","text":"{\"id\":\"P0002\",\"score\":4.0}","stop":"eogToken"}
+{"id":"028","text":"{\"id\":\"P2990\",\"score\":2.0}","stop":"eogToken"}
+{"id":"029","text":"{\"id\":\"P3063\",\"score\":4.5}","stop":"eogToken"}
+{"id":"030","text":"{\"id\":\"P3136\",\"score\":2.5}","stop":"eogToken"}
+{"id":"031","text":"{\"id\":\"P3209\",\"score\":1.0}","stop":"eogToken"}
+{"id":"032","text":"{\n  \"id\": \"P3282\",\n  \"score\": 3.5\n}","stop":"eogToken"}
+{"id":"033","text":"{\n  \"id\": \"P3355\",\n  \"score\": 1.5\n}","stop":"eogToken"}
+{"id":"034","text":"{\n  \"id\": \"P3428\",\n  \"score\": 4\n}","stop":"eogToken"}
+{"id":"035","text":"{\"id\":\"P3501\",\"score\":2.0}","stop":"eogToken"}
+{"id":"036","text":"{\n  \"id\": \"P3574\",\n  \"score\": 4.5\n}","stop":"eogToken"}
+{"id":"037","text":"{\"id\":\"P3647\",\"score\":2.5}","stop":"eogToken"}
+{"id":"038","text":"{\"id\":\"P3720\",\"score\":5.0}","stop":"eogToken"}
+{"id":"039","text":"{\n  \"id\": \"P3793\",\n  \"score\": 3.0\n}","stop":"eogToken"}
+{"id":"040","text":"```json\n{\n  \"id\": \"P3866\",\n  \"score\": 1\n}\n```","stop":"eogToken"}
+{"id":"041","text":"{\"id\":\"P3939\",\"score\":4.0}","stop":"eogToken"}
+{"id":"042","text":"{\n  \"id\": \"P4012\",\n  \"score\": 2\n}","stop":"eogToken"}
+{"id":"043","text":"{\n  \"id\": \"P4085\",\n  \"score\": 4.5\n}","stop":"eogToken"}
+{"id":"044","text":"{\n  \"id\": \"P4158\",\n  \"score\": 2.5\n}","stop":"eogToken"}
+{"id":"045","text":"{\"id\":\"P4231\",\"score\":4.5}","stop":"eogToken"}
+{"id":"046","text":"{\n  \"id\": \"P4304\",\n  \"score\": 3.5\n}","stop":"eogToken"}
+{"id":"047","text":"{\"id\":\"P0002\",\"score\":1.0}","stop":"eogToken"}
+{"id":"048","text":"{\"id\":\"P4450\",\"score\":3.5}","stop":"eogToken"}
+{"id":"049","text":"{\"id\":\"P4523\",\"score\":1.5}","stop":"eogToken"}
+{"id":"050","text":"{\n  \"id\": \"P4596\",\n  \"score\": 4\n}","stop":"eogToken"}
+{"id":"051","text":"{\"id\": \"P4669\", \"score\": 2.5}","stop":"eogToken"}
+{"id":"052","text":"{\n  \"id\": \"P4742\",\n  \"score\": 5\n}","stop":"eogToken"}
+{"id":"053","text":"{\n  \"id\": \"P4815\",\n  \"score\": 3\n}","stop":"eogToken"}
+{"id":"054","text":"{\n  \"id\": \"P4888\",\n  \"score\": 1\n}","stop":"eogToken"}
+{"id":"055","text":"{\"id\":\"P4961\",\"score\":3.5}","stop":"eogToken"}
+{"id":"056","text":"{\n  \"id\": \"P5034\",\n  \"score\": 1.5\n}","stop":"eogToken"}
+{"id":"057","text":"{\"id\":\"P0002\",\"score\":4.0}","stop":"eogToken"}
+{"id":"058","text":"{\n  \"id\": \"P5180\",\n  \"score\": 2.0\n}","stop":"eogToken"}
+{"id":"059","text":"{\"id\":\"P5253\",\"score\":4.5}","stop":"eogToken"}
+{"id":"060","text":"{\"id\":\"P5326\",\"score\":2.5}","stop":"eogToken"}
+{"id":"061","text":"{\"id\":\"P5399\",\"score\":1.0}","stop":"eogToken"}
+{"id":"062","text":"{\n  \"id\": \"P5472\",\n  \"score\": 3.5\n}","stop":"eogToken"}
+{"id":"063","text":"{\n  \"id\": \"P5545\",\n  \"score\": 1.5\n}","stop":"eogToken"}
+{"id":"064","text":"{\n  \"id\": \"P5618\",\n  \"score\": 4\n}","stop":"eogToken"}
+{"id":"065","text":"{\"id\":\"P5691\",\"score\":2.0}","stop":"eogToken"}
+{"id":"066","text":"{\n  \"id\": \"P5764\",\n  \"score\": 4.5\n}","stop":"eogToken"}
+{"id":"067","text":"{\"id\":\"P0002\",\"score\":2.5}","stop":"eogToken"}
+{"id":"068","text":"{\"id\":\"P5910\",\"score\":5.0}","stop":"eogToken"}
+{"id":"069","text":"{\n  \"id\": \"P5983\",\n  \"score\": 3\n}","stop":"eogToken"}
+{"id":"070","text":"```json\n{\n  \"id\": \"P6056\",\n  \"score\": 1\n}\n```","stop":"eogToken"}
+{"id":"071","text":"{\"id\":\"P6129\",\"score\":4.0}","stop":"eogToken"}
+{"id":"072","text":"{\n  \"id\": \"P6202\",\n  \"score\": 2\n}","stop":"eogToken"}
+{"id":"073","text":"{\n  \"id\": \"P6275\",\n  \"score\": 4.5\n}","stop":"eogToken"}
+{"id":"074","text":"{\n  \"id\": \"P6348\",\n  \"score\": 2.5\n}","stop":"eogToken"}
+{"id":"075","text":"{\"id\":\"P6421\",\"score\":5.0}","stop":"eogToken"}
+{"id":"076","text":"{\n  \"id\": \"P6494\",\n  \"score\": 3.5\n}","stop":"eogToken"}
+{"id":"077","text":"{\"id\":\"P0002\",\"score\":1.0}","stop":"eogToken"}
+{"id":"078","text":"{\"id\":\"P6640\",\"score\":3.5}","stop":"eogToken"}
+{"id":"079","text":"{\"id\":\"P6713\",\"score\":1.5}","stop":"eogToken"}
+{"id":"080","text":"```json\n{\n  \"id\": \"P6786\",\n  \"score\": 4\n}\n```","stop":"eogToken"}
+{"id":"081","text":"{\"id\":\"P6859\",\"score\":2.5}","stop":"eogToken"}
+{"id":"082","text":"{\n  \"id\": \"P6932\",\n  \"score\": 5\n}","stop":"eogToken"}
+{"id":"083","text":"{\n  \"id\": \"P7005\",\n  \"score\": 3\n}","stop":"eogToken"}
+{"id":"084","text":"{\n  \"id\": \"P7078\",\n  \"score\": 1\n}","stop":"eogToken"}
+{"id":"085","text":"{\"id\":\"P7151\",\"score\":3.5}","stop":"eogToken"}
+{"id":"086","text":"{\n  \"id\": \"P7224\",\n  \"score\": 1.5\n}","stop":"eogToken"}
+{"id":"087","text":"{\"id\":\"P0002\",\"score\":4.0}","stop":"eogToken"}
+{"id":"088","text":"{\"id\":\"P7370\",\"score\":2.0}","stop":"eogToken"}
+{"id":"089","text":"{\n  \"id\": \"P7443\",\n  \"score\": 4.5\n}","stop":"eogToken"}
+{"id":"090","text":"{\"id\":\"P7516\",\"score\":2.5}","stop":"eogToken"}
+{"id":"091","text":"{\"id\":\"P7589\",\"score\":1.0}","stop":"eogToken"}
+{"id":"092","text":"{\n  \"id\": \"P7662\",\n  \"score\": 3.5\n}","stop":"eogToken"}
+{"id":"093","text":"{\n  \"id\": \"P7735\",\n  \"score\": 1.5\n}","stop":"eogToken"}
+{"id":"094","text":"{\n  \"id\": \"P7808\",\n  \"score\": 4\n}","stop":"eogToken"}
+{"id":"095","text":"{\"id\":\"P7881\",\"score\":2.0}","stop":"eogToken"}
+{"id":"096","text":"{\n  \"id\": \"P7954\",\n  \"score\": 4.5\n}","stop":"eogToken"}
+{"id":"097","text":"{\"id\":\"P0002\",\"score\":2.5}","stop":"eogToken"}
+{"id":"098","text":"{\"id\":\"P8100\",\"score\":5.0}","stop":"eogToken"}
+{"id":"099","text":"{\n  \"id\": \"P8173\",\n  \"score\": 3.0\n}","stop":"eogToken"}
+{"id":"100","text":"```json\n{\n  \"id\": \"P8246\",\n  \"score\": 1\n}\n```","stop":"eogToken"}

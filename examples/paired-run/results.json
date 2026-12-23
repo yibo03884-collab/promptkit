@@ -1,0 +1,388 @@
+{
+  "inputs": 300,
+  "replies": 1200,
+  "distinctTexts": 675,
+  "stops": {
+    "eogToken": 1200,
+    "maxTokens": 0
+  },
+  "fences": 1002,
+  "raw": {
+    "all": {
+      "pairs": 600,
+      "a": {
+        "pass": 423,
+        "wrong": 64,
+        "invalid": 113
+      },
+      "b": {
+        "pass": 520,
+        "wrong": 65,
+        "invalid": 15
+      },
+      "improvements": 109,
+      "regressions": 12,
+      "both": 411,
+      "neither": 68,
+      "missed": 129,
+      "pairsWithMiss": 85,
+      "silentRegressions": 7
+    },
+    "small": {
+      "pairs": 300,
+      "a": {
+        "pass": 174,
+        "wrong": 46,
+        "invalid": 80
+      },
+      "b": {
+        "pass": 245,
+        "wrong": 48,
+        "invalid": 7
+      },
+      "improvements": 77,
+      "regressions": 6,
+      "both": 168,
+      "neither": 49,
+      "missed": 94,
+      "pairsWithMiss": 65,
+      "silentRegressions": 5
+    },
+    "orders-small": {
+      "pairs": 100,
+      "a": {
+        "pass": 38,
+        "wrong": 2,
+        "invalid": 60
+      },
+      "b": {
+        "pass": 89,
+        "wrong": 11,
+        "invalid": 0
+      },
+      "improvements": 51,
+      "regressions": 0,
+      "both": 38,
+      "neither": 11,
+      "missed": 13,
+      "pairsWithMiss": 11,
+      "silentRegressions": 0
+    },
+    "returns-small": {
+      "pairs": 100,
+      "a": {
+        "pass": 73,
+        "wrong": 27,
+        "invalid": 0
+      },
+      "b": {
+        "pass": 86,
+        "wrong": 14,
+        "invalid": 0
+      },
+      "improvements": 13,
+      "regressions": 0,
+      "both": 73,
+      "neither": 14,
+      "missed": 41,
+      "pairsWithMiss": 27,
+      "silentRegressions": 0
+    },
+    "ratings-small": {
+      "pairs": 100,
+      "a": {
+        "pass": 63,
+        "wrong": 17,
+        "invalid": 20
+      },
+      "b": {
+        "pass": 70,
+        "wrong": 23,
+        "invalid": 7
+      },
+      "improvements": 13,
+      "regressions": 6,
+      "both": 57,
+      "neither": 24,
+      "missed": 40,
+      "pairsWithMiss": 27,
+      "silentRegressions": 5
+    },
+    "large": {
+      "pairs": 300,
+      "a": {
+        "pass": 249,
+        "wrong": 18,
+        "invalid": 33
+      },
+      "b": {
+        "pass": 275,
+        "wrong": 17,
+        "invalid": 8
+      },
+      "improvements": 32,
+      "regressions": 6,
+      "both": 243,
+      "neither": 19,
+      "missed": 35,
+      "pairsWithMiss": 20,
+      "silentRegressions": 2
+    },
+    "orders-large": {
+      "pairs": 100,
+      "a": {
+        "pass": 83,
+        "wrong": 4,
+        "invalid": 13
+      },
+      "b": {
+        "pass": 92,
+        "wrong": 4,
+        "invalid": 4
+      },
+      "improvements": 9,
+      "regressions": 0,
+      "both": 83,
+      "neither": 8,
+      "missed": 8,
+      "pairsWithMiss": 4,
+      "silentRegressions": 0
+    },
+    "returns-large": {
+      "pairs": 100,
+      "a": {
+        "pass": 89,
+        "wrong": 1,
+        "invalid": 10
+      },
+      "b": {
+        "pass": 96,
+        "wrong": 0,
+        "invalid": 4
+      },
+      "improvements": 11,
+      "regressions": 4,
+      "both": 85,
+      "neither": 0,
+      "missed": 1,
+      "pairsWithMiss": 1,
+      "silentRegressions": 0
+    },
+    "ratings-large": {
+      "pairs": 100,
+      "a": {
+        "pass": 77,
+        "wrong": 13,
+        "invalid": 10
+      },
+      "b": {
+        "pass": 87,
+        "wrong": 13,
+        "invalid": 0
+      },
+      "improvements": 12,
+      "regressions": 2,
+      "both": 75,
+      "neither": 11,
+      "missed": 26,
+      "pairsWithMiss": 15,
+      "silentRegressions": 2
+    }
+  },
+  "unwrapped": {
+    "all": {
+      "pairs": 600,
+      "a": {
+        "pass": 423,
+        "wrong": 64,
+        "invalid": 113
+      },
+      "b": {
+        "pass": 520,
+        "wrong": 65,
+        "invalid": 15
+      },
+      "improvements": 109,
+      "regressions": 12,
+      "both": 411,
+      "neither": 68,
+      "missed": 129,
+      "pairsWithMiss": 85,
+      "silentRegressions": 7
+    },
+    "small": {
+      "pairs": 300,
+      "a": {
+        "pass": 174,
+        "wrong": 46,
+        "invalid": 80
+      },
+      "b": {
+        "pass": 245,
+        "wrong": 48,
+        "invalid": 7
+      },
+      "improvements": 77,
+      "regressions": 6,
+      "both": 168,
+      "neither": 49,
+      "missed": 94,
+      "pairsWithMiss": 65,
+      "silentRegressions": 5
+    },
+    "orders-small": {
+      "pairs": 100,
+      "a": {
+        "pass": 38,
+        "wrong": 2,
+        "invalid": 60
+      },
+      "b": {
+        "pass": 89,
+        "wrong": 11,
+        "invalid": 0
+      },
+      "improvements": 51,
+      "regressions": 0,
+      "both": 38,
+      "neither": 11,
+      "missed": 13,
+      "pairsWithMiss": 11,
+      "silentRegressions": 0
+    },
+    "returns-small": {
+      "pairs": 100,
+      "a": {
+        "pass": 73,
+        "wrong": 27,
+        "invalid": 0
+      },
+      "b": {
+        "pass": 86,
+        "wrong": 14,
+        "invalid": 0
+      },
+      "improvements": 13,
+      "regressions": 0,
+      "both": 73,
+      "neither": 14,
+      "missed": 41,
+      "pairsWithMiss": 27,
+      "silentRegressions": 0
+    },
+    "ratings-small": {
+      "pairs": 100,
+      "a": {
+        "pass": 63,
+        "wrong": 17,
+        "invalid": 20
+      },
+      "b": {
+        "pass": 70,
+        "wrong": 23,
+        "invalid": 7
+      },
+      "improvements": 13,
+      "regressions": 6,
+      "both": 57,
+      "neither": 24,
+      "missed": 40,
+      "pairsWithMiss": 27,
+      "silentRegressions": 5
+    },
+    "large": {
+      "pairs": 300,
+      "a": {
+        "pass": 249,
+        "wrong": 18,
+        "invalid": 33
+      },
+      "b": {
+        "pass": 275,
+        "wrong": 17,
+        "invalid": 8
+      },
+      "improvements": 32,
+      "regressions": 6,
+      "both": 243,
+      "neither": 19,
+      "missed": 35,
+      "pairsWithMiss": 20,
+      "silentRegressions": 2
+    },
+    "orders-large": {
+      "pairs": 100,
+      "a": {
+        "pass": 83,
+        "wrong": 4,
+        "invalid": 13
+      },
+      "b": {
+        "pass": 92,
+        "wrong": 4,
+        "invalid": 4
+      },
+      "improvements": 9,
+      "regressions": 0,
+      "both": 83,
+      "neither": 8,
+      "missed": 8,
+      "pairsWithMiss": 4,
+      "silentRegressions": 0
+    },
+    "returns-large": {
+      "pairs": 100,
+      "a": {
+        "pass": 89,
+        "wrong": 1,
+        "invalid": 10
+      },
+      "b": {
+        "pass": 96,
+        "wrong": 0,
+        "invalid": 4
+      },
+      "improvements": 11,
+      "regressions": 4,
+      "both": 85,
+      "neither": 0,
+      "missed": 1,
+      "pairsWithMiss": 1,
+      "silentRegressions": 0
+    },
+    "ratings-large": {
+      "pairs": 100,
+      "a": {
+        "pass": 77,
+        "wrong": 13,
+        "invalid": 10
+      },
+      "b": {
+        "pass": 87,
+        "wrong": 13,
+        "invalid": 0
+      },
+      "improvements": 12,
+      "regressions": 2,
+      "both": 75,
+      "neither": 11,
+      "missed": 26,
+      "pairsWithMiss": 15,
+      "silentRegressions": 2
+    }
+  },
+  "sha256": {
+    "orders-small-a.jsonl": "6296312606e7ea6b1b2413a069b6e1af7b61d3ce407157621fea79bea381bbe7",
+    "orders-small-b.jsonl": "817dd2a95c44309632e8660ce87aec07891aefa699afd59e1175b3cbfc32b3bd",
+    "orders-large-a.jsonl": "d60229950f07a8c6608a4fa3cbdf0fa4d9a006e316e7c58d38a604518eb34fa2",
+    "orders-large-b.jsonl": "b111f76a5ba5afd909647ed25deebca2454a0d5caca7d498ae7901a2a42fe500",
+    "returns-small-a.jsonl": "8511b99362926e04dbdfbd91e741f0429c1b82ca35d12d3472a06dd17921a5f3",
+    "returns-small-b.jsonl": "220fc391a43c8ad43f6d2aebfa551bc9111aa51fd7e4fd89588631f8e9ec81a9",
+    "returns-large-a.jsonl": "98043a2a071dcc3eeafd587bac7aedeb70a510599e861b5559c9e300bfcdbf8a",
+    "returns-large-b.jsonl": "e41e890b760df17e1ee3e6e2bdc4666677b72588432811bab2ab772e3650460d",
+    "ratings-small-a.jsonl": "5aa0af5e7246978a4dd8ad6ca332f1a784ce19607bc69217bd192579015a68fa",
+    "ratings-small-b.jsonl": "1b936ccb92404b611f7794ee7f6d4b34059188c1d6b314a15906e1872d45ede2",
+    "ratings-large-a.jsonl": "13cc29d860307d67250c762117800485f7a923ea91ac0865b40cf055eed69f47",
+    "ratings-large-b.jsonl": "9533ad1f5e761b87cb9be03ddbdec86af06474f04e927eb06a4db5c22fd5d0ab"
+  }
+}

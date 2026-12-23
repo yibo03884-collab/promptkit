@@ -4,6 +4,16 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## Replay 1,200 recorded replies
+
+Two sizes of Qwen2.5 Instruct each answered 300 synthetic inputs with two prompts. The detailed prompt passed 520 of 600 checks, up from 423, but 12 previously correct answers failed. Seven of those still passed structural checks. Across both prompts, 129 structurally valid replies disagreed with the reference fields. The 1,200 replies contain 675 distinct texts.
+
+[Download the offline report in Chinese](https://github.com/yibo03884-collab/promptkit/raw/main/docs/paired-run.html) or inspect the [data and procedure](examples/paired-run/). Recompute the scores locally without installing a model.
+
+```sh
+node examples/paired-run/report.mjs --check
+```
+
 ## Run the MoonBit example
 
 From the root of the source checkout, run the [quickstart](examples/quickstart/main.mbt) with MoonBit. The default Wasm target needs no browser, Node.js or model key.

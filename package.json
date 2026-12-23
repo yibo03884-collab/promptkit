@@ -25,6 +25,8 @@
     "dist/promptkit.html",
     "examples/compare/",
     "examples/review-run/",
+    "examples/paired-run/",
+    "docs/paired-run.html",
     "docs/review-run.html",
     "README.en.md",
     "docs/rating-trial.png",
