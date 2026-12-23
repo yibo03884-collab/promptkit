@@ -10,7 +10,7 @@ import {orderReportHTML} from "../web/order-report.mjs";
 import {createEngine,compare,summary,previewRepairs,failureGroups,reviewedCopy,recheckProgress} from "../web/engine.mjs";
 
 import {correctOrders,undoOrderChanges,checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
-import {parseJsonl,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress} from "../web/samples.mjs";
+import {parseJsonl,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "../web/samples.mjs";
 
 const bytes=readFileSync("dist/promptkit.wasm");
 const engine=createEngine(bytes);
@@ -934,4 +934,52 @@ test("progress without references can restore a clean comparison or a failure fi
   const clean=loadProgress(reviewProgress(session,raw,undefined,false,null));
   assert.equal(clean.original.after.passed,1);
   assert.equal(clean.data.current,null);
+});
+
+test("recent reviews recheck the original inputs and retain manual undo order",()=>{
+  const {data,original,trial,restored}=loadProgress(mixedProgress());
+  const session={original:{result:original},rule:data.rule,raw:data.after,trial,...restored};
+  const recent=rememberReview([],session,data.before,data.references);
+  assert.equal(recent.length,1);
+  assert.deepEqual([recent[0].total,recent[0].manual,recent[0].automatic],[4,2,1]);
+  session.edits.clear();
+  session.autoIds.clear();
+  data.after.set("a","later input");
+  data.references.clear();
+  const recovered=loadProgress(recent[0].source);
+  assert.equal(recovered.data.copy,true);
+  assert.equal(recovered.data.strict,true);
+  assert.deepEqual([...recovered.restored.edits.keys()],["b","c"]);
+  assert.deepEqual([...recovered.restored.autoIds],["a"]);
+  assert.equal(recovered.data.after.get("a"),'{\r\n"x":"1"\r\n}');
+  assert.equal(recovered.data.references.size,4);
+});
+
+test("recent reviews keep three distinct changed batches and ignore unchanged comparisons",()=>{
+  const {data,original,trial,restored}=loadProgress(mixedProgress());
+  const session={original:{result:original},rule:data.rule,raw:data.after,trial,...restored};
+  let history=[];
+  for(const name of ["first","second","third","second","fourth"]){
+    const raw=new Map(data.after);
+    raw.set("d",name);
+    history=rememberReview(history,{...session,raw},data.before,data.references);
+  }
+  assert.deepEqual(history.map(saved=>loadProgress(saved.source).data.after.get("d")),["fourth","second","third"]);
+  assert.equal(rememberReview(history,null),history);
+  assert.equal(rememberReview(history,{edits:new Map(),autoIds:new Set()}),history);
+});
+
+test("automatic-only recovery preserves exact candidate text and excludes unrelated state",()=>{
+  const engine=createEngine(bytes),rule="version 1\nfield x number required";
+  assert.ok(engine.compile(rule).ok);
+  const before=new Map([["💡",'{"x":1}']]);
+  const raw=new Map([["💡",'{"x":"1.00"}']]);
+  const result=compare(engine,before,raw);
+  const trial=previewRepairs(engine,result,raw);
+  const [saved]=rememberReview([],{rule,raw,trial,original:{result},edits:new Map(),
+    autoIds:new Set(["💡"]),draft:"not reviewed"},before);
+  assert.doesNotMatch(saved.source,/not reviewed|diagnostics/);
+  const state=loadProgress(saved.source);
+  assert.equal(state.trial.revised.get("💡"),'{"x":1.00}');
+  assert.equal(state.data.references,undefined);
 });

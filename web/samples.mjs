@@ -100,3 +100,12 @@ export function parseReviewProgress(source){
     current:saved.current,reason:saved.reason
   };
 }
+
+// Only keep verified changes. A view of the original results may still have
+// an edited copy behind it. Use the inputs from the completed run, not the form.
+export function rememberReview(history,session,before,references){
+  if(!session || (!session.edits.size && !session.autoIds.size))return history;
+  const source=reviewProgress(session,before,references,true,null);
+  const entry={source,total:before.size,manual:session.edits.size,automatic:session.autoIds.size};
+  return [entry,...history.filter(item=>item.source!==source)].slice(0,3);
+}

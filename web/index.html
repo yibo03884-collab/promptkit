@@ -133,6 +133,13 @@ body:has(#reviewDialog[open]){overflow:hidden}
 #savePreview{width:100%;flex:1;min-height:0;border:1px solid #dce4ef;border-radius:10px}
 #saveDialog #saveHint{font-size:13px;margin:0}
 @media(max-width:520px){#saveDialog{padding:10px;width:100%;height:100dvh;border-radius:0}#saveDialog .primary{padding:8px 12px}}
+#recentPanel{padding:14px 18px;margin-bottom:18px;background:#edf5ff;border-color:#c4dafb;overflow-wrap:anywhere}
+#recentPanel strong{font-size:16px;color:#153f82}
+#recentPanel p{color:#455f82;margin:3px 0 0}
+#recentPanel .actions{gap:8px;min-width:0}
+#recentSelect{max-width:100%;min-width:0}
+#recentPanel .forget{background:transparent;border-color:transparent;color:#485c76}
+@media(max-width:540px){#recentPanel{padding:12px}#recentPanel .actions{width:100%}#recentSelect{width:100%}}
 #progressTools{padding:12px 16px;margin-bottom:16px}
 #progressTools strong{display:block}
 #progressStatus{overflow-wrap:anywhere}
@@ -194,7 +201,16 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="row"><strong>评分复查 · 本机演示</strong><button id="closeReview" autofocus>返回工作台</button></div>
 <iframe title="评分复查" sandbox="allow-scripts" id="reviewPage"></iframe>
 </dialog>
+<dialog id="progressBusy"><div class="row"><strong>正在重新核对…</strong><button id="cancelRestore">取消</button></div></dialog>
 <main class="wrap">
+<section class="panel row" id="recentPanel" hidden aria-label="找回修改副本">
+<div><strong id="recentTitle" role="status"></strong>
+<p id="recentHint">本页只暂存最近 3 份。刷新或关闭前，请找回副本并保存进度。</p></div>
+<div class="actions">
+<select id="recentSelect" aria-label="选择暂存的副本"></select>
+<button id="recoverReview" class="primary">找回副本</button>
+<button id="forgetReview" class="forget">移除这份暂存</button>
+</div></section>
 <section id="pairs">
 <div class="title"><div><h1>AI 有没有抄错金额？</h1>
 <p class="muted">按订单号逐笔核对，顺序打乱也能找出差异。</p></div>
@@ -271,7 +287,6 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="actions"><button id="saveProgress" disabled>保存进度</button><button id="openProgress">打开进度</button>
 <input type="file" id="progressFile" accept=".json,application/json" hidden></div>
 </div>
-<dialog id="progressBusy"><div class="row"><strong>正在重新核对进度文件…</strong><button id="cancelRestore">取消</button></div></dialog>
 <div class="panel pad" id="precisionGuide" hidden>
 <div class="row"><h2>两个金额，为什么只转换一个？</h2><span class="muted">模拟订单 · 本机演示</span></div>
 <div class="grid card" id="precisionValues"></div>
@@ -303,6 +318,6 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.16 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.17 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

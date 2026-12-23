@@ -1,7 +1,7 @@
 import {orderReportHTML} from "./order-report.mjs";
 import {createEngine,failureGroups,reviewedCopy} from "./engine.mjs";
 import {checkOrders,ordersText,reconcileOrders,correctOrders,undoOrderChanges,orderDifferences} from "./orders.mjs";
-import {decodeInput,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress} from "./samples.mjs";
+import {decodeInput,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
 $("openReview").onclick=()=>{
@@ -25,7 +25,32 @@ let precisionDemo=false, measuredReviews=false;
 const precisionValues=["89.90","89.900000000000001"];
 let batch=true, result=null, lastBefore=null,lastAfter=null,brief=null,undo=null, revision=0, running=null;
 function resetUndo(){undo=null;$("undo").disabled=true}
+let recent=[];
+function renderRecent(){
+  $("recentPanel").hidden=!recent.length;
+  const list=$("recentSelect");
+  list.replaceChildren();
+  list.hidden=recent.length<2;
+  if(!recent.length)return;
+  $("recentHint").textContent="本页只暂存最近 3 份。刷新或关闭前，请找回副本并保存进度。";
+  const describe=item=>item.total+" 组 · 手改 "+item.manual+" 条 · 自动修复 "+item.automatic+" 条";
+  for(const [i,item] of recent.entries()){
+    list.add(new Option((i===0?"最近":i===1?"上一次":"更早")+" · "+describe(item),String(i)));
+  }
+  $("recentTitle").textContent=recent.length===1?"刚才的修改还在 · "+describe(recent[0]):"本页有 "+recent.length+" 份修改副本可找回";
+}
+$("forgetReview").onclick=()=>{
+  recent.splice($("recentSelect").selectedIndex,1);
+  renderRecent();
+};
+$("recoverReview").onclick=()=>{
+  const item=recent[$("recentSelect").selectedIndex];
+  if(item)restoreProgress(null,item);
+};
 function clear() {
+  const history=rememberReview(recent,comparisonSession,lastBefore,lastReferences);
+  if(history!==recent){recent=history;renderRecent()}
+  lastBefore=lastAfter=lastReferences=null;
   $("precisionGuide").hidden=$("precisionDemo").hidden=true;
   closeFailures();
   $("saveProgress").disabled=true;
@@ -369,14 +394,16 @@ function sampleFile(name,source){
 $("progressFile").onchange=async()=>{
   const file=$("progressFile").files[0];
   $("progressFile").value="";
-  if(!file)return;
+  if(file)await restoreProgress(file);
+};
+async function restoreProgress(file,item=null){
   const token=revision, controller=new AbortController();
   const busy=$("progressBusy");
   busy.oncancel=()=>controller.abort();
   $("cancelRestore").onclick=()=>{controller.abort();busy.close()};
   busy.showModal();
   try{
-    const source=decodeInput(await file.arrayBuffer());
+    const source=item?item.source:decodeInput(await file.arrayBuffer());
     if(controller.signal.aborted||token!==revision)return;
     const data=parseReviewProgress(source);
     const response=await checkInWorker({...data,bytes,batch:true,restore:true},controller.signal);
@@ -385,8 +412,12 @@ $("progressFile").onchange=async()=>{
     const {result:original,brief:stats,trial,restored}=response;
     const lists=[data.before,data.after,data.references].map((samples,i)=>
       samples?sampleFile(["before.jsonl","after.jsonl","reference.jsonl"][i],samplesJsonl(samples)):null);
-    // Commit only after the entire file, including every edit, passes validation.
-    clear();
+    // Free the selected slot before preserving the outgoing comparison.
+    if(item){
+      recent=recent.filter(saved=>saved!==item);
+      renderRecent();
+      mode(true);
+    }else clear();
     measuredReviews=precisionDemo=false;
     $("before").files=lists[0];$("after").files=lists[1];
     if(data.references)$("refFiles").files=lists[2];else $("refFiles").value="";
@@ -399,15 +430,18 @@ $("progressFile").onchange=async()=>{
       rule:data.rule,edits:restored.edits,autoIds:restored.autoIds};
     $("download").disabled=false;
     displayComparison(data.copy);
-    progressMessage("进度已恢复 · 已复查 "+original.after.total+" 组 · 手动修改 "+restored.edits.size+" 条 · 自动修复 "+restored.autoIds.size+" 条");
+    progressMessage((item?"副本已找回":"进度已恢复")+" · 已复查 "+original.after.total+" 组 · 手动修改 "+restored.edits.size+" 条 · 自动修复 "+restored.autoIds.size+" 条");
     busy.close();
     if(data.current!==null)openFailures(data.reason,restored.index);
   }catch(e){
-    if(!controller.signal.aborted && token===revision)progressMessage("未打开，当前进度不变。"+e.message,true);
+    if(!controller.signal.aborted && token===revision){
+      if(item)$("recentTitle").textContent="未能找回，暂存仍保留。"+e.message;
+      else progressMessage("未打开，当前进度不变。"+e.message,true);
+    }
   }finally{
     if(busy.open && !controller.signal.aborted)busy.close();
   }
-};
+}
 
 // Use the same file import, pairing and Wasm path as a user-supplied batch.
 async function loadReviewCases(){
@@ -900,13 +934,17 @@ function refreshSavePreview(){
   const details=$("saveDetails").checked;
   $("saveHint").textContent=details?"明细含每笔订单更正前后的金额，请确认保存位置。":"只保存笔数，不包含订单号、金额或表格原文。";
   $("saveDownload").textContent=details?"下载明细报告":"下载统计报告";
-  $("savePreview").srcdoc=orderReportHTML(initialPair,pairReport,{details,demo:demoTables});
+  // Reopening a hidden frame after a viewport change can leave a blank
+  // document. Mount a fresh, sandboxed frame inside the visible dialog.
+  const current=$("savePreview"), preview=current.cloneNode(false);
+  preview.srcdoc=orderReportHTML(initialPair,pairReport,{details,demo:demoTables});
+  current.replaceWith(preview);
 }
 $("savePair").onclick=()=>{
   if(!pairReport)return;
   $("saveDetails").checked=false;
-  refreshSavePreview();
   $("saveDialog").showModal();
+  refreshSavePreview();
 };
 $("saveDetails").onchange=refreshSavePreview;
 $("closeSave").onclick=()=>$("saveDialog").close();
@@ -945,7 +983,21 @@ if(Object.hasOwn(examples,sample)){
 }else{
   $("contract").value=$("batchrule").value=rule;
   $("output").value=examples.repair;
-  if(params.get("mode")==="failures" || document.body.dataset.example==="failures"){
+  if(params.get("mode")==="recovery" || document.body.dataset.example==="recovery"){
+    // Demonstrate the actual preview and rerun on the four bundled orders.
+    mode(true);
+    const pending=run(), token=revision;
+    await pending;
+    if(token===revision && comparisonSession?.trial){
+      $("tryBatch").click();
+      const rerun=run(), next=revision;
+      await rerun;
+      if(next===revision && recent.length){
+        $("recentTitle").textContent="模拟订单 · 重新运行前已修复 1 条";
+        $("recentHint").textContent="点「找回副本」，查看通过率从 75% 回到 100%。";
+      }
+    }
+  }else if(params.get("mode")==="failures" || document.body.dataset.example==="failures"){
     mode(true);await loadReviewCases();
   }else if(params.get("mode")==="precision" || document.body.dataset.example==="precision"){
     precisionDemo=true;mode(true);run();
