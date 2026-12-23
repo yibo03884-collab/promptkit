@@ -760,24 +760,24 @@ var _M0FP49promptkit9promptkit3src5check15escape__controlN6constrS2742 = 13;
 var _M0FPC28internal7strconv17parse__scientificN8exp__numS1934 = 0n;
 var _M0MP49promptkit9promptkit3src5check6Parser12parse__valueN6constrS3139 = new _M0DTP49promptkit9promptkit3src5check5Value5VBool(true);
 var _M0MP49promptkit9promptkit3src5check6Parser12parse__valueN6constrS3140 = new _M0DTP49promptkit9promptkit3src5check5Value5VBool(false);
-var _M0FP49promptkit9promptkit3src5check21parse__json__documentN6constrS3246 = 0;
-var _M0FP49promptkit9promptkit3src5check21parse__json__documentN6constrS3247 = 1;
+var _M0FP49promptkit9promptkit3src5check21parse__json__documentN6constrS3276 = 0;
+var _M0FP49promptkit9promptkit3src5check21parse__json__documentN6constrS3277 = 1;
 var _M0MPC16string10StringView4findN6constrS819 = 0;
 var _M0FP49promptkit9promptkit3src8contract18valid__field__pathN6recordS2528 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3278 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3279 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3280 = new _M0TPC16string10StringView("~1", 0, 2);
-var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3281 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3282 = new _M0TPC16string10StringView("~0", 0, 2);
-var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3283 = new _M0TPC16string10StringView("~", 0, 1);
-var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3284 = new _M0TPC16string10StringView("0", 0, 1);
+var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3308 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3309 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3310 = new _M0TPC16string10StringView("~1", 0, 2);
+var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3311 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3312 = new _M0TPC16string10StringView("~0", 0, 2);
+var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3313 = new _M0TPC16string10StringView("~", 0, 1);
+var _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3314 = new _M0TPC16string10StringView("0", 0, 1);
 var _M0FPB4seed = _M0FPB12random__seed();
 var _M0FP49promptkit9promptkit3src5check12decimal__keyN6constrS3001 = "0";
 var _M0FP49promptkit9promptkit3src5check12decimal__keyN6recordS3002 = new _M0TPC16string10StringView("-", 0, 1);
-var _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3315 = new _M0TPC16string10StringView("~", 0, 1);
-var _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3316 = new _M0TPC16string10StringView("~0", 0, 2);
-var _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3317 = new _M0TPC16string10StringView("/", 0, 1);
-var _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3318 = new _M0TPC16string10StringView("~1", 0, 2);
+var _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3345 = new _M0TPC16string10StringView("~", 0, 1);
+var _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3346 = new _M0TPC16string10StringView("~0", 0, 2);
+var _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3347 = new _M0TPC16string10StringView("/", 0, 1);
+var _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3348 = new _M0TPC16string10StringView("~1", 0, 2);
 var _M0FP49promptkit9promptkit3src5check13parse__digitsN6constrS2764 = new _M0DTPB6ResultGisE3Err("正则次数超过 4096");
 var _M0FP49promptkit9promptkit3src5check12parse__quantN6constrS2813 = 1;
 var _M0FP49promptkit9promptkit3src5check12parse__quantN6constrS2814 = new _M0DTPB6ResultGRP49promptkit9promptkit3src5check6RxNodesE3Err("正则量词 `{...}` 缺少 `}`");
@@ -799,12 +799,12 @@ var _M0FP49promptkit9promptkit3src5check16compile__patternN6constrS2914 = new _M
 var _M0FP49promptkit9promptkit3src5check13regex__searchN6constrS2958 = new _M0DTPB6ResultGbsE3Err("正则展开超过 8191 个节点");
 var _M0FP49promptkit9promptkit3src5check13regex__searchN6constrS2959 = new _M0DTPB6ResultGbsE2Ok(true);
 var _M0FP49promptkit9promptkit3src5check13regex__searchN6constrS2960 = new _M0DTPB6ResultGbsE2Ok(false);
-var _M0FP49promptkit9promptkit3src6repair6repairN6recordS3615 = new _M0TPC16string10StringView("{", 0, 1);
-var _M0FP49promptkit9promptkit3src6repair6repairN6recordS3616 = new _M0TPC16string10StringView("[", 0, 1);
-var _M0FP49promptkit9promptkit3cmd3cli15decode__escapesN6recordS3839 = new _M0TPC16string10StringView("\n", 0, 1);
-var _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3877 = new _M0DTPB6ResultGRPB5ArrayGRP49promptkit9promptkit3src8contract6SampleEsE3Err("样本清单里有一条缺 id 或 text");
-var _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3878 = new _M0DTPB6ResultGRPB5ArrayGRP49promptkit9promptkit3src8contract6SampleEsE3Err("样本清单里有一条不是对象");
-var _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3879 = new _M0DTPB6ResultGRPB5ArrayGRP49promptkit9promptkit3src8contract6SampleEsE3Err("样本清单必须是 JSON 数组");
+var _M0FP49promptkit9promptkit3src6repair6repairN6recordS3645 = new _M0TPC16string10StringView("{", 0, 1);
+var _M0FP49promptkit9promptkit3src6repair6repairN6recordS3646 = new _M0TPC16string10StringView("[", 0, 1);
+var _M0FP49promptkit9promptkit3cmd3cli15decode__escapesN6recordS3869 = new _M0TPC16string10StringView("\n", 0, 1);
+var _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3907 = new _M0DTPB6ResultGRPB5ArrayGRP49promptkit9promptkit3src8contract6SampleEsE3Err("样本清单里有一条缺 id 或 text");
+var _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3908 = new _M0DTPB6ResultGRPB5ArrayGRP49promptkit9promptkit3src8contract6SampleEsE3Err("样本清单里有一条不是对象");
+var _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3909 = new _M0DTPB6ResultGRPB5ArrayGRP49promptkit9promptkit3src8contract6SampleEsE3Err("样本清单必须是 JSON 数组");
 var _M0MPC16string6String4trimN6recordS1197 = new _M0TPC16string10StringView("\t\n\r ", 0, 4);
 var _M0FP49promptkit9promptkit3src8contract7unquoteN6recordS2485 = new _M0TPC16string10StringView("\"", 0, 1);
 var _M0FP49promptkit9promptkit3src8contract7unquoteN6recordS2486 = new _M0TPC16string10StringView("\"", 0, 1);
@@ -9542,6 +9542,177 @@ function _M0FP49promptkit9promptkit3src5check20find__first__bracket(cs) {
   }
   return undefined;
 }
+function _M0FP49promptkit9promptkit3src5check15extra__fragment(p, start, stop) {
+  let boundary = true;
+  let _tmp = start;
+  while (true) {
+    const i = _tmp;
+    if (i < stop) {
+      _L: {
+        const _bind = p.cs;
+        if (i < 0 || i >= _bind.len) {
+          $panic();
+        }
+        const ch = _bind.buf[i];
+        if (ch === 10 || ch === 13) {
+          boundary = true;
+          break _L;
+        }
+        if (ch === 32 || (ch === 9 || ch === 44)) {
+          break _L;
+        }
+        if (ch === 125 || ch === 93) {
+          return _M0MP49promptkit9promptkit3src4diag4Diag9error__at("C014", "JSON 之外有多余的闭括号，请核对完整结果", _M0MP49promptkit9promptkit3src4diag9SourceMap7pos__at(p.sm, i));
+        }
+        const container = ch === 123 || ch === 91;
+        const probe = boundary && (ch === 34 || (ch === 116 || (ch === 102 || (ch === 110 || (ch === 45 || ch >= 48 && ch <= 57)))));
+        boundary = false;
+        if (!container && !probe) {
+          break _L;
+        }
+        p.i = i;
+        p.failed = false;
+        p.depth = 0;
+        const _bind$2 = _M0MP49promptkit9promptkit3src5check6Parser12parse__value(p);
+        const complete = _bind$2 === undefined ? false : p.i <= stop;
+        if (container && !complete) {
+          return _M0MP49promptkit9promptkit3src4diag4Diag9error__at("C014", "JSON 之外还有未能确认的结构片段", _M0MP49promptkit9promptkit3src4diag9SourceMap7pos__at(p.sm, i));
+        }
+        if (!complete) {
+          break _L;
+        }
+        if (!container) {
+          let j = p.i;
+          while (true) {
+            let _tmp$2;
+            if (j < stop) {
+              let _tmp$3;
+              const _bind$3 = p.cs;
+              const _bind$4 = j;
+              if (_bind$4 < 0 || _bind$4 >= _bind$3.len) {
+                $panic();
+              }
+              if (_bind$3.buf[_bind$4] === 32) {
+                _tmp$3 = true;
+              } else {
+                const _bind$5 = p.cs;
+                const _bind$6 = j;
+                if (_bind$6 < 0 || _bind$6 >= _bind$5.len) {
+                  $panic();
+                }
+                _tmp$3 = _bind$5.buf[_bind$6] === 9;
+              }
+              _tmp$2 = _tmp$3;
+            } else {
+              _tmp$2 = false;
+            }
+            if (_tmp$2) {
+              j = j + 1 | 0;
+              continue;
+            } else {
+              break;
+            }
+          }
+          let _tmp$2;
+          if (ch === 34) {
+            let _tmp$3;
+            if (j < stop) {
+              const _bind$3 = p.cs;
+              const _bind$4 = j;
+              if (_bind$4 < 0 || _bind$4 >= _bind$3.len) {
+                $panic();
+              }
+              _tmp$3 = _bind$3.buf[_bind$4] === 58;
+            } else {
+              _tmp$3 = false;
+            }
+            _tmp$2 = _tmp$3;
+          } else {
+            _tmp$2 = false;
+          }
+          if (_tmp$2) {
+            return _M0MP49promptkit9promptkit3src4diag4Diag9error__at("C014", "JSON 之外还有独立字段，请核对完整结果", _M0MP49promptkit9promptkit3src4diag9SourceMap7pos__at(p.sm, i));
+          }
+          let _tmp$3;
+          if (j < stop) {
+            const _bind$3 = p.cs;
+            const _bind$4 = j;
+            if (_bind$4 < 0 || _bind$4 >= _bind$3.len) {
+              $panic();
+            }
+            _tmp$3 = _bind$3.buf[_bind$4] === 44;
+          } else {
+            _tmp$3 = false;
+          }
+          if (_tmp$3) {
+            j = j + 1 | 0;
+            while (true) {
+              let _tmp$4;
+              if (j < stop) {
+                let _tmp$5;
+                const _bind$3 = p.cs;
+                const _bind$4 = j;
+                if (_bind$4 < 0 || _bind$4 >= _bind$3.len) {
+                  $panic();
+                }
+                if (_bind$3.buf[_bind$4] === 32) {
+                  _tmp$5 = true;
+                } else {
+                  const _bind$5 = p.cs;
+                  const _bind$6 = j;
+                  if (_bind$6 < 0 || _bind$6 >= _bind$5.len) {
+                    $panic();
+                  }
+                  _tmp$5 = _bind$5.buf[_bind$6] === 9;
+                }
+                _tmp$4 = _tmp$5;
+              } else {
+                _tmp$4 = false;
+              }
+              if (_tmp$4) {
+                j = j + 1 | 0;
+                continue;
+              } else {
+                break;
+              }
+            }
+          }
+          let _tmp$4;
+          if (j < stop) {
+            let _tmp$5;
+            const _bind$3 = p.cs;
+            const _bind$4 = j;
+            if (_bind$4 < 0 || _bind$4 >= _bind$3.len) {
+              $panic();
+            }
+            if (_bind$3.buf[_bind$4] !== 10) {
+              const _bind$5 = p.cs;
+              const _bind$6 = j;
+              if (_bind$6 < 0 || _bind$6 >= _bind$5.len) {
+                $panic();
+              }
+              _tmp$5 = _bind$5.buf[_bind$6] !== 13;
+            } else {
+              _tmp$5 = false;
+            }
+            _tmp$4 = _tmp$5;
+          } else {
+            _tmp$4 = false;
+          }
+          if (_tmp$4) {
+            break _L;
+          }
+        }
+        return _M0MP49promptkit9promptkit3src4diag4Diag9error__at("C014", "同一输出包含多个 JSON 值", _M0MP49promptkit9promptkit3src4diag9SourceMap7pos__at(p.sm, i));
+      }
+      _tmp = i + 1 | 0;
+      continue;
+    } else {
+      break;
+    }
+  }
+  return undefined;
+}
 function _M0FP49promptkit9promptkit3src5check13parse__prefix(text, start) {
   const p = _M0MP49promptkit9promptkit3src5check6Parser3new(text);
   p.i = start;
@@ -9556,42 +9727,19 @@ function _M0FP49promptkit9promptkit3src5check13parse__prefix(text, start) {
     const _Some = _bind;
     const _v = _Some;
     const end = p.i;
-    const _bind$2 = p.cs;
-    const _bind$3 = _bind$2.len;
-    const _bind$4 = _bind$2.buf;
-    let _tmp = 0;
-    while (true) {
-      const i = _tmp;
-      if (i < _bind$3) {
-        const ch = _bind$4[i];
-        if ((i < start || i >= end) && (ch === 123 || ch === 91)) {
-          p.i = i;
-          p.failed = false;
-          p.depth = 0;
-          const _bind$5 = _M0MP49promptkit9promptkit3src5check6Parser12parse__value(p);
-          if (_bind$5 === undefined) {
-          } else {
-            _L: {
-              _L$2: {
-                if (i >= end) {
-                  break _L$2;
-                } else {
-                  if (p.i <= start) {
-                    break _L$2;
-                  }
-                }
-                break _L;
-              }
-              return new _M0DTPB6ResultGRP49promptkit9promptkit3src5check4NodeRPB5ArrayGRP49promptkit9promptkit3src4diag4DiagEE3Err(new _M0TPB5ArrayGRP49promptkit9promptkit3src4diag4DiagE([_M0MP49promptkit9promptkit3src4diag4Diag9error__at("C014", "同一输出包含多个 JSON 值", _M0MP49promptkit9promptkit3src4diag9SourceMap7pos__at(p.sm, i))], 1));
-            }
-          }
-          return new _M0DTPB6ResultGRP49promptkit9promptkit3src5check4NodeRPB5ArrayGRP49promptkit9promptkit3src4diag4DiagEE3Err(new _M0TPB5ArrayGRP49promptkit9promptkit3src4diag4DiagE([_M0MP49promptkit9promptkit3src4diag4Diag9error__at("C014", "JSON 之外还有未能确认的结构片段", _M0MP49promptkit9promptkit3src4diag9SourceMap7pos__at(p.sm, i))], 1));
-        }
-        _tmp = i + 1 | 0;
-        continue;
-      } else {
-        break;
-      }
+    const _bind$2 = _M0FP49promptkit9promptkit3src5check15extra__fragment(p, 0, start);
+    if (_bind$2 === undefined) {
+    } else {
+      const _Some$2 = _bind$2;
+      const _d = _Some$2;
+      return new _M0DTPB6ResultGRP49promptkit9promptkit3src5check4NodeRPB5ArrayGRP49promptkit9promptkit3src4diag4DiagEE3Err(new _M0TPB5ArrayGRP49promptkit9promptkit3src4diag4DiagE([_d], 1));
+    }
+    const _bind$3 = _M0FP49promptkit9promptkit3src5check15extra__fragment(p, end, p.cs.len);
+    if (_bind$3 === undefined) {
+    } else {
+      const _Some$2 = _bind$3;
+      const _d = _Some$2;
+      return new _M0DTPB6ResultGRP49promptkit9promptkit3src5check4NodeRPB5ArrayGRP49promptkit9promptkit3src4diag4DiagEE3Err(new _M0TPB5ArrayGRP49promptkit9promptkit3src4diag4DiagE([_d], 1));
     }
     return new _M0DTPB6ResultGRP49promptkit9promptkit3src5check4NodeRPB5ArrayGRP49promptkit9promptkit3src4diag4DiagEE2Ok(_v);
   }
@@ -9617,7 +9765,7 @@ function _M0FP49promptkit9promptkit3src5check21parse__json__document(text) {
     if (_bind$3.$tag === 1) {
       const _Ok = _bind$3;
       const _node = _Ok._0;
-      return new _M0DTPB6ResultGRP49promptkit9promptkit3src5check9ParsedDocRPB5ArrayGRP49promptkit9promptkit3src4diag4DiagEE2Ok(new _M0TP49promptkit9promptkit3src5check9ParsedDoc(_node, _M0FP49promptkit9promptkit3src5check21parse__json__documentN6constrS3246));
+      return new _M0DTPB6ResultGRP49promptkit9promptkit3src5check9ParsedDocRPB5ArrayGRP49promptkit9promptkit3src4diag4DiagEE2Ok(new _M0TP49promptkit9promptkit3src5check9ParsedDoc(_node, _M0FP49promptkit9promptkit3src5check21parse__json__documentN6constrS3276));
     } else {
       const _Err = _bind$3;
       const _ds = _Err._0;
@@ -9638,7 +9786,7 @@ function _M0FP49promptkit9promptkit3src5check21parse__json__document(text) {
     if (_bind$4.$tag === 1) {
       const _Ok = _bind$4;
       const _node = _Ok._0;
-      return new _M0DTPB6ResultGRP49promptkit9promptkit3src5check9ParsedDocRPB5ArrayGRP49promptkit9promptkit3src4diag4DiagEE2Ok(new _M0TP49promptkit9promptkit3src5check9ParsedDoc(_node, _M0FP49promptkit9promptkit3src5check21parse__json__documentN6constrS3247));
+      return new _M0DTPB6ResultGRP49promptkit9promptkit3src5check9ParsedDocRPB5ArrayGRP49promptkit9promptkit3src4diag4DiagEE2Ok(new _M0TP49promptkit9promptkit3src5check9ParsedDoc(_node, _M0FP49promptkit9promptkit3src5check21parse__json__documentN6constrS3277));
     } else {
       const _Err = _bind$4;
       const _ds = _Err._0;
@@ -9672,7 +9820,7 @@ function _M0FP49promptkit9promptkit3src5check12find__member(members, key) {
   return undefined;
 }
 function _M0FP49promptkit9promptkit3src5check15resolve__member(members, name) {
-  if (!_M0MPC16string6String11has__prefix(name, _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3278)) {
+  if (!_M0MPC16string6String11has__prefix(name, _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3308)) {
     return _M0FP49promptkit9promptkit3src5check12find__member(members, name);
   }
   if (!_M0FP49promptkit9promptkit3src8contract18valid__field__path(name)) {
@@ -9681,7 +9829,7 @@ function _M0FP49promptkit9promptkit3src5check15resolve__member(members, name) {
   let value = new _M0DTP49promptkit9promptkit3src5check5Value4VObj(members);
   let last = undefined;
   let first = true;
-  const _it = _M0MPC16string6String5split(name, _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3279);
+  const _it = _M0MPC16string6String5split(name, _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3309);
   while (true) {
     const _bind = _M0MPB4Iter4nextGUsRPC14json4JsonEE(_it);
     if (_bind === undefined) {
@@ -9693,7 +9841,7 @@ function _M0FP49promptkit9promptkit3src5check15resolve__member(members, name) {
         first = false;
         continue;
       }
-      const key = _M0MPC16string6String12replace__all(_M0MPC16string6String12replace__all(_M0MPC16string10StringView9to__owned(_raw), _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3280, _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3281), _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3282, _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3283);
+      const key = _M0MPC16string6String12replace__all(_M0MPC16string6String12replace__all(_M0MPC16string10StringView9to__owned(_raw), _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3310, _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3311), _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3312, _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3313);
       const _bind$2 = value;
       let item;
       switch (_bind$2.$tag) {
@@ -9712,7 +9860,7 @@ function _M0FP49promptkit9promptkit3src5check15resolve__member(members, name) {
         case 4: {
           const _VArr = _bind$2;
           const _xs = _VArr._0;
-          if (key.length === 0 || key.length > 1 && _M0MPC16string6String11has__prefix(key, _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3284)) {
+          if (key.length === 0 || key.length > 1 && _M0MPC16string6String11has__prefix(key, _M0FP49promptkit9promptkit3src5check15resolve__memberN6recordS3314)) {
             return undefined;
           }
           let i = 0;
@@ -9794,7 +9942,7 @@ function _M0FP49promptkit9promptkit3src5check12scan__banned(node, path, words, d
         const _ = _tmp;
         if (_ < _bind$2) {
           const m = _bind$3[_];
-          const key = _M0MPC16string6String12replace__all(_M0MPC16string6String12replace__all(m.key, _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3315, _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3316), _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3317, _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3318);
+          const key = _M0MPC16string6String12replace__all(_M0MPC16string6String12replace__all(m.key, _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3345, _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3346), _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3347, _M0FP49promptkit9promptkit3src5check12scan__bannedN6recordS3348);
           if (!_M0FP49promptkit9promptkit3src5check12scan__banned(m.value, `${path}/${key}`, words, diags)) {
             ok = false;
           }
@@ -10723,7 +10871,7 @@ function _M0FP49promptkit9promptkit3src6repair6repair(contract, output) {
       const end = _M0FP49promptkit9promptkit3src6repair16scan__value__end(cs, start);
       const inner = _M0FP49promptkit9promptkit3src6repair12slice__chars(text, start, end);
       const suffix = _M0FP49promptkit9promptkit3src6repair12slice__chars(text, end, cs.len);
-      if (_M0MPC16string6String8contains(suffix, _M0FP49promptkit9promptkit3src6repair6repairN6recordS3615) || _M0MPC16string6String8contains(suffix, _M0FP49promptkit9promptkit3src6repair6repairN6recordS3616)) {
+      if (_M0MPC16string6String8contains(suffix, _M0FP49promptkit9promptkit3src6repair6repairN6recordS3645) || _M0MPC16string6String8contains(suffix, _M0FP49promptkit9promptkit3src6repair6repairN6recordS3646)) {
         return new _M0TP49promptkit9promptkit3src6repair12RepairResult(output, applied, before.diags);
       }
       let _tmp$2;
@@ -11332,7 +11480,7 @@ function _M0FP49promptkit9promptkit3cmd3cli12demo__fenced() {
   return `好的，这是结果：\n\`\`\`json\n${_M0FP49promptkit9promptkit3cmd3cli10demo__good()}\n\`\`\`\n希望有帮助。`;
 }
 function _M0FP49promptkit9promptkit3cmd3cli15decode__escapes(text) {
-  if (_M0MPC16string6String8contains(text, _M0FP49promptkit9promptkit3cmd3cli15decode__escapesN6recordS3839)) {
+  if (_M0MPC16string6String8contains(text, _M0FP49promptkit9promptkit3cmd3cli15decode__escapesN6recordS3869)) {
     return text;
   }
   const buf = _M0MPB13StringBuilder21StringBuilder_2einner(8);
@@ -11533,10 +11681,10 @@ function _M0FP49promptkit9promptkit3cmd3cli19samples__from__json(source) {
                 }
                 break _L;
               }
-              return _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3877;
+              return _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3907;
             }
           } else {
-            return _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3878;
+            return _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3908;
           }
           _tmp = _ + 1 | 0;
           continue;
@@ -11546,7 +11694,7 @@ function _M0FP49promptkit9promptkit3cmd3cli19samples__from__json(source) {
       }
       return new _M0DTPB6ResultGRPB5ArrayGRP49promptkit9promptkit3src8contract6SampleEsE2Ok(out);
     } else {
-      return _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3879;
+      return _M0FP49promptkit9promptkit3cmd3cli19samples__from__jsonN6constrS3909;
     }
   }
 }

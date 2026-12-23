@@ -306,7 +306,7 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="actions"><button id="openFailures" aria-haspopup="dialog" hidden>逐条核对</button><button id="tryBatch" class="primary">试修并复查</button>
 <button id="undoReviewed" hidden>撤销上次手改</button><button id="restoreBatch" hidden>返回原结果</button><button id="saveBatch" class="primary" hidden>下载副本（含原文）</button></div>
 </div>
-<div class="panel" id="tablebox"><div class="row pad"><h2 id="caption">订单提取 · 示例数据</h2><div class="filters"><button id="reviewCases" hidden>核对实测回复</button><button id="precisionDemo" hidden>试试长小数</button><input type="search" id="query" placeholder="搜索样本 ID" aria-label="搜索样本 ID"><select id="filter" aria-label="筛选结果"><option value="all">全部样本</option><option value="new">新增失败</option><option value="changed">原有失败中新出现错误</option><option value="fixed">已解决</option><option value="failed">新版所有失败</option><option value="warning">新版有警告</option></select></div><span id="summary"></span></div>
+<div class="panel" id="tablebox"><div class="row pad"><h2 id="caption">订单提取 · 示例数据</h2><div class="filters"><button id="reviewCases" hidden>核对实测回复</button><button id="conflictDemo" hidden>看看金额冲突</button><button id="precisionDemo" hidden>试试长小数</button><input type="search" id="query" placeholder="搜索样本 ID" aria-label="搜索样本 ID"><select id="filter" aria-label="筛选结果"><option value="all">全部样本</option><option value="new">新增失败</option><option value="changed">原有失败中新出现错误</option><option value="fixed">已解决</option><option value="failed">新版所有失败</option><option value="warning">新版有警告</option></select></div><span id="summary"></span></div>
 <div style="overflow:auto"><table><thead><tr><th>样本 ID</th><th>原版本</th><th>新版本</th><th>变化</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="pad muted" hidden>没有符合条件的样本。</p></div></div>
 <details class="panel pad card" id="settings"><summary>样本、契约与严格模式</summary>
 <label id="selection"><input type="checkbox" id="strict">严格模式 · 原先就失败的样本出现新错误时也拦截</label><p class="muted card">两边各选一个 .jsonl 文件，或各选一组同名文本文件。两边都留空时演示四组模拟订单。</p>
@@ -334,6 +334,6 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.21 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.22 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

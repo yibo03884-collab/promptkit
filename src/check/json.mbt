@@ -638,6 +638,96 @@ fn parse_whole(text : String) -> Result[Node, Array[@diag.Diag]] {
 }
 
 ///|
+/// Inspect one side of an extracted value. Reuse the parser's character
+/// array and source map. Its cursor is scratch space after extraction.
+fn extra_fragment(p : Parser, start : Int32, stop : Int32) -> @diag.Diag? {
+  let mut boundary = true
+  for i = start; i < stop; i = i + 1 {
+    let ch = p.cs[i]
+    if ch == '\n' || ch == '\r' {
+      boundary = true
+      continue
+    }
+    if ch == ' ' || ch == '\t' || ch == ',' {
+      continue
+    }
+    if ch == '}' || ch == ']' {
+      return Some(
+        @diag.Diag::error_at(
+          "C014",
+          "JSON 之外有多余的闭括号，请核对完整结果",
+          p.sm.pos_at(i),
+        ),
+      )
+    }
+    // Brackets anywhere in the wrapper are suspect. Probe scalars only
+    // at its edge or a line start so ordinary prose can contain numbers.
+    let container = ch == '{' || ch == '['
+    let probe = boundary &&
+      (
+        ch == '"' ||
+        ch == 't' ||
+        ch == 'f' ||
+        ch == 'n' ||
+        ch == '-' ||
+        (ch >= '0' && ch <= '9')
+      )
+    boundary = false
+    if !container && !probe {
+      continue
+    }
+    p.i = i
+    p.failed = false
+    p.depth = 0
+    let complete = p.parse_value() is Some(_) && p.i <= stop
+    if container && !complete {
+      return Some(
+        @diag.Diag::error_at(
+          "C014",
+          "JSON 之外还有未能确认的结构片段",
+          p.sm.pos_at(i),
+        ),
+      )
+    }
+    if !complete {
+      continue
+    }
+    if !container {
+      let mut j = p.i
+      while j < stop && (p.cs[j] == ' ' || p.cs[j] == '\t') {
+        j += 1
+      }
+      if ch == '"' && j < stop && p.cs[j] == ':' {
+        return Some(
+          @diag.Diag::error_at(
+            "C014",
+            "JSON 之外还有独立字段，请核对完整结果",
+            p.sm.pos_at(i),
+          ),
+        )
+      }
+      if j < stop && p.cs[j] == ',' {
+        j += 1
+        while j < stop && (p.cs[j] == ' ' || p.cs[j] == '\t') {
+          j += 1
+        }
+      }
+      if j < stop && p.cs[j] != '\n' && p.cs[j] != '\r' {
+        continue
+      }
+    }
+    return Some(
+      @diag.Diag::error_at(
+        "C014",
+        "同一输出包含多个 JSON 值",
+        p.sm.pos_at(i),
+      ),
+    )
+  }
+  None
+}
+
+///|
 /// 从 start 处开始解析一个值，允许后面还有别的东西（围栏 / 说明文字）。
 fn parse_prefix(
   text : String,
@@ -651,34 +741,12 @@ fn parse_prefix(
   }
   match p.parse_value() {
     Some(v) => {
-      // A fenced block is not authoritative if another object precedes it.
-      // Only inspect material outside the parsed span. Braces in quoted values
-      // and nested objects are part of the candidate, not separate answers.
       let end = p.i
-      for i, ch in p.cs {
-        if (i < start || i >= end) && (ch == '{' || ch == '[') {
-          p.i = i
-          p.failed = false
-          p.depth = 0
-          if p.parse_value() is Some(_) && (i >= end || p.i <= start) {
-            return Err([
-              @diag.Diag::error_at(
-                "C014",
-                "同一输出包含多个 JSON 值",
-                p.sm.pos_at(i),
-              ),
-            ])
-          }
-          // Stop after a malformed extra container instead of accepting
-          // a possibly truncated second answer.
-          return Err([
-            @diag.Diag::error_at(
-              "C014",
-              "JSON 之外还有未能确认的结构片段",
-              p.sm.pos_at(i),
-            ),
-          ])
-        }
+      if extra_fragment(p, 0, start) is Some(d) {
+        return Err([d])
+      }
+      if extra_fragment(p, end, p.cs.length()) is Some(d) {
+        return Err([d])
       }
       Ok(v)
     }

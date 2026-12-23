@@ -85,3 +85,59 @@ test "multiple objects and unapplied malformed rules cannot pass" {
     "C011",
   )
 }
+
+///|
+test "ambiguous closing delimiters and detached keys are not prose" {
+  let a = "{\"x\":1}"
+  for
+    (raw, line, col) in [
+      (a + "}", 1, 8),
+      (a + "]", 1, 8),
+      ("🙂 ] " + a, 1, 3),
+      (a + ", \"x\":2", 1, 10),
+      (a + "\r\n  \"a\\\"b\" : ", 2, 3),
+      ("\"x\": 2,\n" + a, 1, 1),
+      ("```json\n" + a + "\n```\n]", 4, 1),
+    ] {
+    let r = validate("field x number required", raw)
+    assert_false(r.ok)
+    assert_eq(r.diags[0].code, "C014")
+    guard r.diags[0].pos is Some(pos) else { abort("missing location") }
+    assert_eq(pos.line, line)
+    assert_eq(pos.column, col)
+  }
+}
+
+///|
+test "ambiguous standalone JSON scalars before or after an object fail" {
+  let a = "{\"x\":1}"
+  for
+    scalar in ["true", "false", "null", "0", "-1.2e+2", "\"two\"", "\"a\\\"b\""] {
+    for
+      raw in [
+        a + " " + scalar,
+        scalar + ", " + a,
+        a + ", " + scalar,
+        scalar + "\r\n" + a,
+        "说明\n" + a + "\n" + scalar + "\n结束",
+      ] {
+      let r = validate("field x number required", raw)
+      assert_false(r.ok)
+      assert_eq(r.diags[0].code, "C014")
+    }
+  }
+}
+
+///|
+test "ambiguous checks ignore bracket characters inside values and normal notes" {
+  let a = "{\"x\":1,\"details\":[{\"text\":\"}] null \\\"x\\\":2\"}]}"
+  for
+    note in [
+      "12 items checked", "null means missing", "true story", "说明：", "1. Answer",
+      "2026-12-23", "\"x\" is required", "1,000 orders",
+    ] {
+    let r = validate("field x number required", note + "\n" + a + " " + note)
+    assert_true(r.ok)
+    assert_eq(r.diags[0].code, "C002")
+  }
+}

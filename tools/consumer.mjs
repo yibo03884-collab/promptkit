@@ -12,7 +12,7 @@ try{
   mkdirSync(join(dir,"library"));
   for(const item of ["moon.mod","src"]) cpSync(join(root,item),join(dir,"library",item),{recursive:true});
   const save=(file,data)=>writeFileSync(join(client,file),data);
-  save("moon.mod",'name = "sample/client"\nversion = "0.1.0"\nimport { "promptkit/promptkit@0.2.21", }\n');
+  save("moon.mod",'name = "sample/client"\nversion = "0.1.0"\nimport { "promptkit/promptkit@0.2.22", }\n');
   save("moon.pkg",'import {\n  "promptkit/promptkit/src/contract",\n  "promptkit/promptkit/src/check",\n  "promptkit/promptkit/src/suite",\n} for "test"\n');
   save("client_test.mbt",String.raw`///|
 test "validate without the UI" {

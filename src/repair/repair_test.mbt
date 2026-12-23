@@ -297,3 +297,22 @@ test "ordinary type mismatches do not imply loss of precision" {
     assert_false(r.leftover[0].msg.contains("精度"))
   }
 }
+
+///|
+test "ambiguous fragments must survive repair unchanged even with a numeric string" {
+  let contract = trusted_contract("amount number required")
+  let a = "{\"amount\":\"89\"}"
+  for
+    raw in [
+      a + "}",
+      a + ",\"amount\":99",
+      a + "\nnull",
+      "] " + a,
+      "```json\n" + a + "\n```\n\"amount\":99",
+    ] {
+    let r = @repair.repair(contract, raw)
+    assert_eq(r.output, raw)
+    assert_eq(r.applied.length(), 0)
+    assert_eq(r.leftover[0].code, "C014")
+  }
+}

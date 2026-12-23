@@ -4,6 +4,10 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## Review conflicting amounts
+
+Open the [offline workbench](dist/promptkit.html) and choose **版本对比 → 看看金额冲突**. The first simulated reply contains `{"金额":"89"},"金额":99`. Even with 89 as the reference, the workbench preserves the entire reply for review (C014). It converts `"36"` to a number in the second reply and checks the copy again. Choose **逐条核对** to inspect the remaining conflict.
+
 ## Find the first changed digit
 
 Open the [offline workbench](dist/promptkit.html) and choose **单条检查 → 金额差一位**. The [simulated order](docs/snapshot.png) shows 89.99 instead of 89.90. Select **定位首处差异** to highlight the last digit, or **改回 89.90 并复查** to recheck the original amount. This shortcut applies only to the bundled example.

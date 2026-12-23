@@ -1195,3 +1195,53 @@ test("automatic-only recovery preserves exact candidate text and excludes unrela
   assert.equal(state.trial.revised.get("💡"),'{"x":1.00}');
   assert.equal(state.data.references,undefined);
 });
+
+test("extraction keeps extra JSON fragments intact and accepts ordinary notes",()=>{
+  const e=createEngine(bytes);
+  assert.ok(e.compile("version 1\nfield amount number required").ok);
+  const a='{"amount":89}';
+  for(const raw of [a+',"amount":99',a+' ]','null\r\n'+a,a+'\n"two"',a+' ,-9.99e+2']){
+    const r=e.evaluate(raw);
+    assert.equal(r.ok,false);
+    assert.equal(r.diagnostics[0].code,"C014");
+    assert.equal(r.repair.output,raw);
+    assert.deepEqual(r.repair.applied,[]);
+  }
+  const notes="12 orders checked\n".repeat(1200);
+  const r=e.evaluate(notes+a+" 89 orders processed");
+  assert.equal(r.ok,true);
+  assert.equal(r.diagnostics[0].code,"C002");
+});
+
+test("batch preview never discards a conflicting amount to match the reference",()=>{
+  const e=createEngine(bytes);
+  assert.ok(e.compile("version 1\nfield amount number required").ok);
+  const base=new Map([["conflict",'{"amount":89}'],["clean",'{"amount":36}']]);
+  const raw='{"amount":"89"},"amount":99';
+  const next=new Map([["conflict",raw],["clean",'{"amount":"36"}']]);
+  const report=compare(e,base,next,true,base);
+  const trial=previewRepairs(e,report,next,base);
+  assert.deepEqual(trial.fixed,new Set(["clean"]));
+  assert.equal(trial.revised.get("conflict"),raw);
+  assert.deepEqual(trial.result.regressions,["conflict"]);
+  const rows=failureGroups(trial.result).byCode.get("C014");
+  assert.deepEqual(rows.map(row=>row.id),["conflict"]);
+  assert.deepEqual(parseJsonl(failureJsonl(trial.revised,rows)),new Map([["conflict",raw]]));
+  assert.doesNotMatch(JSON.stringify(summary(trial.result)),/conflict|amount|89|99/);
+});
+
+test("CLI returns a regression and counts C014 in the anonymous JSONL summary",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-fragment-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const rule=join(dir,"r.pcontract"),a=join(dir,"a.jsonl"),b=join(dir,"b.jsonl");
+  writeFileSync(rule,"version 1\nfield amount number required");
+  const row=text=>JSON.stringify({id:"private-order",text})+"\r\n";
+  writeFileSync(a,row('{"amount":89}'));
+  writeFileSync(b,row('{"amount":89},"amount":99'));
+  const args=["--compare",a,b,rule,"--strict"];
+  assert.deepEqual(cli(1,...args).regressions,["private-order"]);
+  const stats=cli(1,"--summary",...args);
+  assert.equal(stats.regressions,1);
+  assert.equal(stats.after.codes.C014,1);
+  assert.doesNotMatch(JSON.stringify(stats),/private-order|amount|89|99/);
+});
