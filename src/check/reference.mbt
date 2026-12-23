@@ -167,8 +167,8 @@ pub fn check_reference(
 
 ///|
 /// A validated set of scalar expectations shared by repeated checks.
-pub struct Reference {
-  priv fields : Array[Member]
+struct Reference {
+  fields : Array[Member]
 }
 
 ///|

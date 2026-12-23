@@ -244,7 +244,7 @@ banned 机密,内部专用
 
 ## 从源码验证
 
-参考工具链为 moon 0.1.20261207。Native 目标另需 C 编译器。
+参考工具链为 moon 0.1.20261218。Native 目标另需 C 编译器。
 
 ```sh
 moon check --deny-warn

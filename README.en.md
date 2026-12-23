@@ -124,6 +124,6 @@ node --test tools/integration.test.mjs
 node tools/consumer.mjs
 ```
 
-Use moon 0.1.20261207 for byte comparisons. The separate consumer demonstrates local integration through a MoonBit workspace. The test corpus and schema validator used by tools/benchmark.mjs are optional and are not bundled.
+Use moon 0.1.20261218 for byte comparisons. The separate consumer demonstrates local integration through a MoonBit workspace. The test corpus and schema validator used by tools/benchmark.mjs are optional and are not bundled.
 
 Apache-2.0. Retain [LICENSE](LICENSE), [NOTICE](NOTICE) and [upstream notices](third_party/moonbit-core/) with distributed builds.

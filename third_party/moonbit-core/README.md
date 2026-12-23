@@ -3,7 +3,7 @@
 | 项 | 内容 |
 |---|---|
 | 上游 | `moonbitlang/core`（MoonBit 标准库） |
-| 版本 | `1.0.0-rc2+ca74ebe6d`（随 MoonBit 工具链 `moon 0.1.20261207` 安装，见上游 `moon.mod` 与 `moon version`） |
+| 版本 | `1.0.0-rc3+59b6157b9`（随 MoonBit 工具链 `moon 0.1.20261218` 安装，见上游 `moon.mod` 与 `moon version`） |
 | 来源 | <https://github.com/moonbitlang/core> |
 | 许可证 | Apache-2.0（`LICENSE` 为上游许可证逐字副本，`NOTICE` 为上游 NOTICE 逐字副本） |
 | 本仓库改了什么 | 上游源码未改。构建后统一 JS 十次幂常量表中指数的前导零，详见 [验证记录](../../docs/validation.md) |
