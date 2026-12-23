@@ -1,7 +1,7 @@
 import {orderReportHTML} from "./order-report.mjs";
 import {createEngine,failureGroups,reviewedCopy} from "./engine.mjs";
 import {checkOrders,ordersText,reconcileOrders,correctOrders,undoOrderChanges,orderDifferences} from "./orders.mjs";
-import {orderCodeExample,decodeInput,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "./samples.mjs";
+import {legacyOrderProgress,orderCodeExample,decodeInput,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
 $("openReview").onclick=()=>{
@@ -60,7 +60,7 @@ function clear() {
   closeFailures();
   $("saveProgress").disabled=true;
   progressMessage("下次接着核对");
-  $("codeDemo").hidden=$("conflictDemo").hidden=$("reviewCases").hidden=true;
+  $("legacyDemo").hidden=$("codeDemo").hidden=$("conflictDemo").hidden=$("reviewCases").hidden=true;
   comparisonSession=activeTrial=null;$("repairBar").hidden=true;
   revision++;running?.abort();running=null;
   result=null;brief=null;$("fix").disabled=$("download").disabled=true;
@@ -428,7 +428,38 @@ $("progressFile").onchange=async()=>{
   $("progressFile").value="";
   if(file)await restoreProgress(file);
 };
-async function restoreProgress(file,item=null){
+// Only a deliberate click commits a partial restore. No file-supplied text
+// is rendered as HTML, and Escape cannot reuse an earlier dialog choice.
+async function confirmRestore(plan,demo){
+  const dialog=$("partialRestore"), list=$("restoreSkipped");
+  const count=plan.edits.size+plan.autoIds.size, skipped=plan.skipped.length;
+  $("restoreOrigin").textContent=demo?"模拟订单 · 旧版进度复查":"进度复查";
+  $("restoreTitle").textContent=skipped?count+" 条修改可恢复，"+skipped+" 条需重查":"上次核对的位置已失效";
+  $("restoreInfo").textContent=demo
+    ?"订单号必须是 3 位数字。旧版放过了 45X，这次只恢复另外两笔。"
+    :skipped?"以下修改未通过本次复查，对应样本将保留新版原文。"
+    :"已复查 "+count+" 条修改。打开后将返回对比页。";
+  list.replaceChildren();
+  list.hidden=!skipped;
+  for(const {id,kind} of plan.skipped){
+    const line=add(list,"li","");
+    add(line,"bdi",id);
+    line.append(kind==="manual"?" · 跳过手动修改":" · 跳过自动修复");
+  }
+  $("restorePosition").textContent=plan.lostPosition&&skipped?"上次核对的位置已失效，将返回对比页。":"";
+  $("acceptRestore").textContent=count?"恢复通过的修改":"打开原始对比";
+  dialog.returnValue="";
+  dialog.showModal();
+  await new Promise(resolve=>dialog.addEventListener("close",resolve,{once:true}));
+  list.replaceChildren();
+  return dialog.returnValue==="apply";
+}
+function tryLegacyReview(){
+  const file=new File([legacyOrderProgress()],"example.json",{type:"application/json"});
+  return restoreProgress(file,null,true);
+}
+$("legacyDemo").onclick=tryLegacyReview;
+async function restoreProgress(file,item=null,demo=false){
   const token=revision, controller=new AbortController();
   const busy=$("progressBusy");
   busy.oncancel=()=>controller.abort();
@@ -442,6 +473,12 @@ async function restoreProgress(file,item=null){
     if(controller.signal.aborted||token!==revision)return;
     if(response.error)throw Error(response.error);
     const {result:original,brief:stats,trial,restored}=response;
+    const pending=restored.skipped.length || restored.lostPosition;
+    if(pending){
+      busy.close();
+      const accepted=await confirmRestore(restored,demo);
+      if(controller.signal.aborted||token!==revision||!accepted)return;
+    }
     const lists=[data.before,data.after,data.references].map((samples,i)=>
       samples?sampleFile(["before.jsonl","after.jsonl","reference.jsonl"][i],samplesJsonl(samples)):null);
     // Free the selected slot before preserving the outgoing comparison.
@@ -462,9 +499,12 @@ async function restoreProgress(file,item=null){
       rule:data.rule,edits:restored.edits,autoIds:restored.autoIds};
     $("download").disabled=false;
     displayComparison(data.copy);
-    progressMessage((item?"副本已找回":"进度已恢复")+" · 已复查 "+original.after.total+" 组 · 手动修改 "+restored.edits.size+" 条 · 自动修复 "+restored.autoIds.size+" 条");
-    busy.close();
-    if(data.current!==null)openFailures(data.reason,restored.index);
+    const skipped=restored.skipped.length;
+    const prefix=demo?"模拟订单":item?"副本已找回":"进度已恢复";
+    progressMessage(prefix+" · 已复查 "+original.after.total+" 组 · 手动修改 "+restored.edits.size+" 条 · 自动修复 "+restored.autoIds.size+" 条"+
+      (skipped?" · 跳过 "+skipped+" 条修改":"")+(restored.lostPosition?" · 已返回对比页":""));
+    if(busy.open)busy.close();
+    if(data.current!==null && !restored.lostPosition)openFailures(data.reason,restored.index);
   }catch(e){
     if(!controller.signal.aborted && token===revision){
       if(item)$("recentTitle").textContent="未能找回，暂存仍保留。"+e.message;
@@ -525,7 +565,7 @@ $("conflictDemo").onclick=()=>loadOrderDemo("conflict");
 $("codeDemo").onclick=()=>loadOrderDemo("code");
 function showPrecisionDemo(){
   const example=!$("after").files.length && $("batchrule").value===rule;
-  $("codeDemo").hidden=$("conflictDemo").hidden=!example||!!$("before").files.length||!!$("refFiles").files.length;
+  $("legacyDemo").hidden=$("codeDemo").hidden=$("conflictDemo").hidden=!example||!!$("before").files.length||!!$("refFiles").files.length;
   $("reviewCases").hidden=!example;
   $("precisionDemo").hidden=!example||precisionDemo;
   $("precisionGuide").hidden=!example||!precisionDemo||!!(activeTrial && comparisonSession.edits.size);
@@ -1099,6 +1139,11 @@ if(Object.hasOwn(examples,sample)){
     }
   }else if(params.get("mode")==="failures" || document.body.dataset.example==="failures"){
     mode(true);await loadReviewCases();
+  }else if(params.get("mode")==="legacy" || document.body.dataset.example==="legacy"){
+    mode(true);
+    const pending=run(),token=revision;
+    await pending;
+    if(token===revision && comparisonSession)await tryLegacyReview();
   }else if(params.get("mode")==="conflict" || document.body.dataset.example==="conflict"){
     mode(true);await loadOrderDemo("conflict");
   }else if(params.get("mode")==="code" || document.body.dataset.example==="code"){

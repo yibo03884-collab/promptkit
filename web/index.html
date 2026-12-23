@@ -144,7 +144,17 @@ body:has(#reviewDialog[open]){overflow:hidden}
 #progressTools strong{display:block}
 #progressStatus{overflow-wrap:anywhere}
 #progressBusy{max-width:92vw;border:0;padding:20px;border-radius:14px;color:inherit}
-#progressBusy::backdrop{background:#0a1e3a99}
+#progressBusy::backdrop,#partialRestore::backdrop{background:#0a1e3a99}
+#partialRestore{width:min(510px,92vw);max-height:90vh;border:0;border-radius:16px;padding:24px;color:inherit;box-shadow:0 18px 68px #0c234638}
+#partialRestore h2{font-size:22px;margin:6px 0}
+#partialRestore p{margin:8px 0 16px}
+#restoreOrigin{color:#2150c8;font-weight:600}
+#restoreNotice{background:#fff6e7;color:#78400c;border-radius:10px;padding:12px 14px;margin:14px 0;overflow-wrap:anywhere}
+#restoreNotice ul{list-style:none;padding:0;margin:0;overflow:auto;max-height:22vh}
+#restoreNotice li{white-space:pre-wrap}
+#restoreNotice li+li{margin-top:6px}
+#partialRestore .actions{justify-content:flex-end}
+@media(max-width:480px){#partialRestore{padding:16px}#partialRestore .actions button{width:100%}}
 #failureDialog{color:inherit;border:0;padding:0;border-radius:18px;width:min(830px,94vw);max-width:96vw;max-height:92dvh}
 #failureDialog::backdrop{background:#0a1e3a99}
 #failureDialog[open]{display:flex;flex-direction:column}
@@ -208,6 +218,20 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <dialog id="reviewDialog" aria-label="评分复查演示">
 <div class="row"><strong>评分复查 · 本机演示</strong><button id="closeReview" autofocus>返回工作台</button></div>
 <iframe title="评分复查" sandbox="allow-scripts" id="reviewPage"></iframe>
+</dialog>
+<dialog id="partialRestore" aria-labelledby="restoreTitle" aria-describedby="restoreInfo">
+  <div id="restoreOrigin"></div>
+  <h2 id="restoreTitle"></h2>
+  <p id="restoreInfo"></p>
+  <div id="restoreNotice">
+    <ul id="restoreSkipped"></ul>
+    <div id="restorePosition"></div>
+  </div>
+  <p class="muted">取消会保留当前页面。打开后可另存一份进度，原文件保持不变。</p>
+  <form method="dialog" class="actions">
+    <button id="declineRestore" value="cancel" autofocus>取消</button>
+    <button id="acceptRestore" value="apply" class="primary">恢复通过的修改</button>
+  </form>
 </dialog>
 <dialog id="progressBusy"><div class="row"><strong>正在重新核对…</strong><button id="cancelRestore">取消</button></div></dialog>
 <main class="wrap">
@@ -310,6 +334,7 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div style="overflow:auto"><table><thead><tr><th>样本 ID</th><th>原版本</th><th>新版本</th><th>变化</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="pad muted" hidden>没有符合条件的样本。</p></div></div>
 <details class="panel pad card" id="settings"><summary>样本、契约与严格模式</summary>
 <button id="codeDemo" hidden>试试订单号对比</button>
+<button id="legacyDemo" hidden>试试恢复旧进度</button>
 <label id="selection"><input type="checkbox" id="strict">严格模式 · 原先就失败的样本出现新错误时也拦截</label><p class="muted card">两边各选一个 .jsonl 文件，或各选一组同名文本文件。两边都留空时演示四组模拟订单。</p>
 <details class="muted card"><summary>JSONL 怎么写？</summary><p>每行一条，例如 <code>{"id":"01","text":"{\"price\":5}"}</code>。id 是唯一编号，text 是原始输出。两边编号要一致，顺序可以不同。</p></details>
 <div class="grid card"><label>原版本<input type="file" id="before" multiple></label><label>新版本<input type="file" id="after" multiple></label></div>
@@ -335,6 +360,6 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.23 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.24 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

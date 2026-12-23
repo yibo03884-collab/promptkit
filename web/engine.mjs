@@ -161,32 +161,44 @@ function buildPreview(original,results,fixed,revised){
   return {result,brief:summary(result),fixed,revised};
 }
 
-// Never import pass flags, diagnostics or cached edits from a file.
+// Strict callers never silently discard an edit or change the active sample.
 export function recheckProgress(engine,original,trial,data){
+  const {edits,autoIds,index,skipped,lostPosition}=planProgressRestore(engine,original,trial,data);
+  if(skipped.length)throw Error("已保存的修改未通过复查，请检查进度文件");
+  if(lostPosition)throw Error("无法定位保存的待核对样本");
+  return {edits,autoIds,index};
+}
+
+// Never import pass flags, diagnostics or cached edits. The UI must confirm
+// any losses before replacing its current session with this plan.
+export function planProgressRestore(engine,original,trial,data){
   const {manual,automatic,after,references,copy,current,reason}=data;
   const failed=new Set(original.after.results.filter(row=>!row.ok).map(row=>row.id));
-  const edits=new Map(),autoIds=new Set();
+  const edits=new Map(),autoIds=new Set(),skipped=[];
+  if((current!==null && !after.has(current)) ||
+      [...manual.keys()].some(id=>!after.has(id) || automatic.has(id)) ||
+      [...automatic.keys()].some(id=>!after.has(id))){
+    throw Error("进度文件中的样本编号不存在或修改记录冲突");
+  }
   for(const [id,text] of automatic){
-    if(!trial?.fixed.has(id) || trial.revised.get(id)!==text || manual.has(id))
-      throw Error("自动修复与当前复查结果不一致，请检查进度文件");
-    autoIds.add(id);
+    if(trial?.fixed.has(id) && trial.revised.get(id)===text)autoIds.add(id);
+    else skipped.push({id,kind:"automatic"});
   }
   for(const [id,text] of manual){
-    if(!failed.has(id))throw Error("手动修改与原始失败样本不匹配");
-    const checked=engine.evaluate(text,references?.get(id));
-    if(!checked.ok)throw Error("已保存的修改未通过复查，请检查进度文件");
-    edits.set(id,{text,checked});
+    const checked=failed.has(id)?engine.evaluate(text,references?.get(id)):null;
+    if(checked?.ok)edits.set(id,{text,checked});
+    else skipped.push({id,kind:"manual"});
   }
   const preview=reviewedCopy(original,after,trial,edits,autoIds);
+  if(!preview && skipped.length)throw Error("已保存的修改均未通过复查，请检查进度文件");
   if(copy && !preview)throw Error("进度文件缺少副本修改");
   let index=0;
   if(current!==null){
     const groups=failureGroups(copy?preview.result:original);
     const rows=reason?groups.byCode.get(reason):groups.all;
     index=rows?.findIndex(row=>row.id===current)??-1;
-    if(index<0)throw Error("无法定位保存的待核对样本");
   }
-  return {edits,autoIds,index};
+  return {edits,autoIds,index,skipped,lostPosition:index<0};
 }
 
 // Each failure appears once per error code, even when several fields fail

@@ -54,6 +54,12 @@ Reloading or closing the tab clears these copies. Use **保存进度** to downlo
 
 Reopen the workbench, select **版本对比 → 打开进度** and choose promptkit-review.json. The workbench revalidates the inputs and corrections before [restoring progress](docs/review-progress.png). Saving is manual. Progress files contain both sets of raw replies, rules, optional references and accepted changes, so keep them private. Unverified drafts are excluded. Use the default JSON summary for counts only.
 
+### Recover the valid part of an older review
+
+Select **版本对比 → 样本、契约与严格模式 → 试试恢复旧进度**. The sample contains three edited order numbers. The current checker rejects `45X`. Select **恢复通过的修改** to keep the other two corrections. The second order returns to its original reply, `45`, for review. Cancel or press Escape to leave the current comparison untouched.
+
+Manual edits must pass the rules and any references again. Automatic edits must match the recomputed result exactly. You can save a new file without the rejected edits. If the saved position is unavailable, the workbench asks before returning to the comparison. Unknown IDs, conflicting edits and files with no usable corrections among the saved edits are rejected.
+
 ## Preview batch repairs offline
 
 Download the [workbench](dist/promptkit.html), open it locally and select **版本对比 → 试修并复查**. In the four-order demo, changing the string "5" to the number 5 brings the copy from three passes to four. **返回原结果** restores the original comparison. [See the preview](docs/repair-preview.png).

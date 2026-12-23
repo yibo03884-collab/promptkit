@@ -119,3 +119,16 @@ export function orderCodeExample(){
     before:rows("123","45X"),after:rows("12X","456")
   };
 }
+
+// A simulated file from before 0.2.23. Only the middle edit (45X) is now
+// rejected. Use the normal progress parser and worker, without cached results.
+export function legacyOrderProgress(){
+  const rows=values=>samplesJsonl(new Map(values.map((value,i)=>
+    ["订单-0"+(i+1),JSON.stringify({订单号:value})])));
+  return JSON.stringify({
+    format:"promptkit-review-v1",rule:orderCodeExample().rule,strict:false,
+    before:rows(["123","456","789"]),after:rows(["12","45","78"]),
+    references:null,manual:rows(["123","45X","789"]),automatic:"",
+    copy:true,reason:"",current:null
+  });
+}

@@ -7,10 +7,10 @@ import {join} from "node:path";
 import {trialRating} from "../examples/review-run/trial.mjs";
 import {renderReview} from "../examples/review-run/render.mjs";
 import {orderReportHTML} from "../web/order-report.mjs";
-import {formatInputDiagnostic,createEngine,compare,summary,previewRepairs,failureGroups,reviewedCopy,recheckProgress} from "../web/engine.mjs";
+import {formatInputDiagnostic,createEngine,compare,summary,previewRepairs,failureGroups,reviewedCopy,recheckProgress,planProgressRestore} from "../web/engine.mjs";
 
 import {correctOrders,undoOrderChanges,checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
-import {orderCodeExample,parseJsonl,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "../web/samples.mjs";
+import {legacyOrderProgress,orderCodeExample,parseJsonl,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "../web/samples.mjs";
 
 const bytes=readFileSync("dist/promptkit.wasm");
 const engine=createEngine(bytes);
@@ -1306,4 +1306,72 @@ test("CLI separates mismatched IDs from invalid class ranges even for optional f
     assert.equal(r.diagnostics[0].code,"C011");
     assert.deepEqual(cli(2,"--summary",...args).codes,["C011"]);
   }
+});
+
+function inspectSavedReview(source){
+  const data=parseReviewProgress(source);
+  const e=createEngine(bytes);
+  assert.ok(e.compile(data.rule).ok);
+  const original=compare(e,data.before,data.after,data.strict,data.references);
+  const trial=previewRepairs(e,original,data.after,data.references);
+  const plan=planProgressRestore(e,original,trial,data);
+  return {data,original,trial,plan};
+}
+
+test("partial restore keeps two verified order edits and original text for the rejected ID",()=>{
+  const source=legacyOrderProgress();
+  assert.throws(()=>loadProgress(source));
+  const {data,original,trial,plan}=inspectSavedReview(source);
+  assert.deepEqual([...plan.edits.keys()],["订单-01","订单-03"]);
+  assert.deepEqual(plan.skipped,[{id:"订单-02",kind:"manual"}]);
+  const view=reviewedCopy(original,data.after,trial,plan.edits,plan.autoIds);
+  assert.equal(view.result.after.passed,2);
+  assert.equal(view.revised.get("订单-02"),'{"订单号":"45"}');
+  assert.deepEqual(view.result.regressions,["订单-02"]);
+  const saved=reviewProgress({original:{result:original},rule:data.rule,raw:data.after,trial,...plan},data.before,data.references,true,null);
+  assert.doesNotMatch(saved,/45X|skipped/);
+  assert.deepEqual([...loadProgress(saved).restored.edits.keys()],["订单-01","订单-03"]);
+  assert.equal(data.manual.get("订单-02"),'{"订单号":"45X"}');
+  assert.equal(original.after.passed,0);
+});
+
+test("partial restore rechecks each reference and requires exact automatic repairs",()=>{
+  const input=JSON.parse(mixedProgress());
+  input.automatic=samplesJsonl(new Map([["a",'{"x":1.0}']]));
+  const manual=parseJsonl(input.manual);
+  manual.set("b",'{"x":5}');
+  input.manual=samplesJsonl(manual);
+  input.copy=false;
+  const {plan,data}=inspectSavedReview(JSON.stringify(input));
+  assert.equal(data.copy,false);
+  assert.deepEqual([...plan.edits.keys()],["c"]);
+  assert.equal(plan.autoIds.size,0);
+  assert.deepEqual(plan.skipped,[{id:"a",kind:"automatic"},{id:"b",kind:"manual"}]);
+  assert.equal(plan.lostPosition,false);
+  assert.equal(plan.index,0);
+  assert.equal(data.references.get("b"),'{"x":2}');
+  assert.deepEqual([...data.after.keys()],["c","a","d","b"]);
+});
+
+test("partial restore skips stale positions without selecting a different sample",()=>{
+  const input=JSON.parse(mixedProgress());
+  input.current="b";
+  const {plan}=inspectSavedReview(JSON.stringify(input));
+  assert.equal(plan.lostPosition,true);
+  assert.equal(plan.index,-1);
+  assert.deepEqual(plan.skipped,[]);
+  assert.equal(plan.edits.size,2);
+  assert.deepEqual([...plan.autoIds],["a"]);
+});
+
+test("partial restore rejects ambiguous ownership, unknown IDs, broken inputs and empty recoveries",()=>{
+  const base=JSON.parse(mixedProgress());
+  const unknown=samplesJsonl(new Map([["unknown",'{"x":1}']]));
+  for(const change of [
+    {manual:base.manual+unknown},{automatic:unknown},{current:"unknown"},
+    {manual:base.manual+base.automatic},{after:base.after+base.after},
+    {references:unknown},{manual:"",automatic:""},
+    {manual:samplesJsonl(new Map([["b",'{"x":999}']])),automatic:""}
+  ])assert.throws(()=>inspectSavedReview(JSON.stringify({...base,...change})),
+    /编号|重复|缺少副本修改|均未通过复查/);
 });
