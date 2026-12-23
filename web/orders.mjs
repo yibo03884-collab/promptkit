@@ -86,13 +86,57 @@ export function orderDifferences(report) {
     .map(r=>[r.id,r.expected??"",r.observed??"",labels[r.kind]].join("\t"))].join("\n");
 }
 
-export function replaceOrderAmount(engine, text, id, value) {
-  const row=checkOrders(engine,text).find(r=>r.id===id);
-  if(!row || row.issue || !/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(value))
-    throw Error("请核对订单号和原单金额。");
-  const lines=text.replace(/\r\n?/g,"\n").split("\n");
-  const i=row.line-1, pos=lines[i].lastIndexOf(row.amount);
-  if(pos<0)throw Error("未找到对应金额。");
-  lines[i]=lines[i].slice(0,pos)+value+lines[i].slice(pos+row.amount.length);
-  return lines.join("\n");
+// Each operation changes at most one amount per line. Keep the original
+// spelling and the line separators so undo never has to rebuild the table.
+function updateAmounts(engine,text,replacements){
+  const rows=checkOrders(engine,text);
+  const parts=text.split(/(\r\n?|\n)/);
+  const changes=[];
+  for(const row of rows){
+    if(!replacements.has(row.id))continue;
+    const value=replacements.get(row.id);
+    if(row.issue || typeof value!=="string" || !/^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/.test(value))
+      throw Error("请核对订单号和原单金额。");
+    const index=2*(row.line-1),before=parts[index],pos=before.lastIndexOf(row.amount);
+    if(pos<0)throw Error("未找到对应金额。");
+    const after=before.slice(0,pos)+value+before.slice(pos+row.amount.length);
+    parts[index]=after;
+    changes.push({index,before,after});
+  }
+  if(changes.length!==replacements.size)throw Error("请核对订单号和原单金额。");
+  const output=parts.join("");
+  if(output.length>100000)throw Error("更正后表格过长，请分批核对。");
+  return {output,changes};
+}
+
+export function replaceOrderAmount(engine,text,id,value){
+  return updateAmounts(engine,text,new Map([[id,value]])).output;
+}
+
+// Use the original sheet as the sole source of replacement amounts. Reject
+// the whole selection if any ID is duplicated, missing, extra or already equal.
+export function correctOrders(engine,original,output,ids){
+  const report=reconcileOrders(engine,original,output);
+  const wanted=new Set(ids);
+  if(!wanted.size || wanted.size!==ids.length)throw Error("请选择不重复的订单。");
+  const replacements=new Map();
+  for(const row of report.rows){
+    if(row.kind==="changed" && wanted.has(row.id))replacements.set(row.id,row.expected);
+  }
+  if(replacements.size!==wanted.size)throw Error("订单已变化，请重新核对。");
+  const edit=updateAmounts(engine,output,replacements);
+  const checked=reconcileOrders(engine,original,edit.output);
+  if(checked.counts.matched!==report.counts.matched+wanted.size ||
+     checked.rows.some(row=>wanted.has(row.id) && row.kind!=="matched"))
+    throw Error("更正未通过复查，请重新核对。");
+  return {...edit,report:checked};
+}
+
+export function undoOrderChanges(text,changes){
+  const parts=text.split(/(\r\n?|\n)/);
+  for(const {index,before,after} of changes){
+    if(parts[index]!==after)throw Error("表格已编辑，无法撤销。");
+    parts[index]=before;
+  }
+  return parts.join("");
 }

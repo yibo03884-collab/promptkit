@@ -109,6 +109,19 @@ button[aria-pressed=true]{background:#e8efff;color:#164acb}
 body:has(#reviewDialog[open]){overflow:hidden}
 #reviewPage{flex:1;min-height:0;width:100%;border:0}
 @media(max-width:810px){#reviewDialog{width:100%;height:100vh;height:100dvh;border-radius:0}#runtime{display:none}}
+#pairDialog{width:min(580px,94vw);max-width:94vw;max-height:90dvh;border:0;border-radius:16px;padding:20px;color:inherit}
+#pairDialog::backdrop{background:#0a1e3a99}
+#pairDialog[open]{display:flex;flex-direction:column;gap:12px}
+#pairDialog h2{margin:0}
+#pairDialog .choiceHead,#pairChoices label{display:grid;grid-template-columns:21px 1fr 1fr 1fr;align-items:center;gap:8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums;font-size:15px;padding:12px 8px;cursor:pointer}
+#pairDialog .choiceHead{background:#f0f4fa;border-radius:8px;color:#3c5374}
+#pairChoices{overflow:auto;min-height:0}
+#pairChoices label{border-bottom:1px solid #e3eaf4}
+#pairChoices label:has(input:checked){background:#f0f6ff}
+#pairChoices strong{color:#105a4d}
+#pairDialog input{width:18px;height:18px;margin:0;accent-color:#2151cf}
+#pairDialog .actions{justify-content:flex-end}
+@media(max-width:500px){#pairDialog{padding:14px}#pairDialog .choiceHead,#pairChoices label{font-size:13px;gap:5px;padding:10px 3px}}
 </style></head>
 <body><header><div class="wrap"><div class="brand"><span class="mark">{✓}</span>promptkit</div>
 <nav><button id="reconcile" class="active">原单核对</button><button id="orders">订单检查</button><button id="batch">版本对比</button><button id="single">单条检查</button></nav>
@@ -139,12 +152,20 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="pairIntro" id="pairIntro" aria-live="polite">
 <small id="pairCounts"></small><h2 id="pairVerdict"></h2><div id="pairMoney"></div><p id="pairBalance"></p><p id="pairAdvice"></p></div>
 <div class="pairScroll"><table><thead><tr><th>订单号</th><th>原单金额</th><th>AI 金额</th><th>核对结果</th></tr></thead><tbody id="pairRows"></tbody></table></div>
-<div class="row pad"><div class="actions"><button id="copyPair">复制差异</button><button id="editPair">返回表格</button><button id="undoPair" hidden>撤销更正</button></div>
+<div class="row pad"><div class="actions"><button id="previewPair" class="primary" aria-haspopup="dialog" hidden>批量更正</button><button id="copyPair">复制差异</button><button id="editPair">返回表格</button><button id="undoPair" hidden>撤销更正</button></div>
 <button id="filterPair">只看差异</button></div></div>
+<dialog id="pairDialog" aria-labelledby="choiceTitle" aria-describedby="choiceNote">
+<h2 id="choiceTitle">选择要按原单更正的金额</h2>
+<p class="muted" id="choiceNote"></p>
+<label class="choiceHead"><input type="checkbox" id="chooseAll" autofocus><span>全选</span><span>AI 金额</span><span>改为（元）</span></label>
+<div id="pairChoices"></div>
+<div class="actions"><button id="cancelPair">取消</button><button id="confirmPair" class="primary" disabled>确认更正</button></div>
+</dialog>
 <p id="pairAlert" role="status"></p><textarea hidden readonly class="panel card" id="pairCopyText" aria-label="待复制的结果"></textarea>
 </div>
 <details class="card muted"><summary>怎样用自己的数据？</summary>
 <p class="note">点「粘贴我的两张表」。分别复制原单与 AI 整理结果的订单号、金额两列，每行一笔。可用空格、制表符或简单的 Markdown 表格。每张表最多 500 笔，金额单位为元。</p>
+<p class="note">有两笔及以上金额不符时，可点「批量更正」，勾选后确认。每次更正都能按顺序撤销。手动修改表格、更换示例或刷新页面会清空撤销记录。</p>
 <p class="note">订单号区分大小写，保留开头的零。金额按数值比较，5 和 5.00 算作相同。重复编号、负数、缺少金额等情况需先核实。多写金额包含多单，少写金额包含漏单。合计相同也要逐笔核对。核对只说明两张表是否一致，原单本身请自行确认。</p></details>
 </section>
 <section id="quick" hidden>
@@ -195,6 +216,6 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.9 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.10 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

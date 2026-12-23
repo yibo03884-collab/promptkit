@@ -36,7 +36,7 @@ On the first tab click **开始核对** to compare original and transcribed orde
 
     node tools/promptkit.mjs --reconcile examples/compare/original.tsv examples/compare/output.tsv --summary
 
-Click **看金额对调示例** to see two swapped amounts. Both totals equal 152.20. One order is overstated by 16.30 and another understated by 16.30. The command below exits with code 1.
+Click **看金额对调示例** to see two swapped amounts. Both totals equal 152.20. One order is overstated by 16.30 and another understated by 16.30. To review both amounts, click **批量更正**, select **全选**, then click **确认更正 2 笔**. Only selected amounts change. Missing and extra IDs stay unresolved. The workbench rechecks the full table. **撤销上一步** undoes one operation, including a whole batch. Manual edits, replacing the tables or reloading the page clear the history. The command below exits with code 1.
 
     node tools/promptkit.mjs --reconcile examples/compare/original.tsv examples/compare/swapped.tsv --json
 

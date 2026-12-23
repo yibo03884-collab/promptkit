@@ -1,5 +1,5 @@
 import {createEngine} from "./engine.mjs";
-import {checkOrders,ordersText,reconcileOrders,replaceOrderAmount,orderDifferences} from "./orders.mjs";
+import {checkOrders,ordersText,reconcileOrders,correctOrders,undoOrderChanges,orderDifferences} from "./orders.mjs";
 import {decodeInput,selectedSamples} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
@@ -304,14 +304,17 @@ reviewOrders(initialOrders,true);
 const exampleOriginal="订单号\t金额\nA01\t89.90\nA02\t36.80\nA03\t20.50\nA04\t5.00";
 const exampleAI="订单号\t金额\nA04\t5\nA02\t63.80\nA01\t89.90\nA03\t20.50";
 const swapAI="订单号\t金额\nA04\t5\nA02\t20.50\nA01\t89.90\nA03\t36.80";
-let pairReport=null, previousOutput=null, differencesOnly=false, demoTables=true;
+let pairReport=null, differencesOnly=false, demoTables=true;
+const pairHistory=[];
 function openPairs(){
   clear();resetUndo();
   $("quick").hidden=true;$("advanced").hidden=true;$("pairs").hidden=false;
   for(const id of ["reconcile","orders","batch","single"])$(id).classList.toggle("active",id==="reconcile");
 }
 function editPairTables(){
-  pairReport=null;previousOutput=null;
+  pairReport=null;
+  $("pairChoices").replaceChildren();
+  $("pairAlert").textContent="";
   $("pairEdit").hidden=false;$("pairResult").hidden=true;
   $("pairRows").replaceChildren();$("pairError").textContent="";
   $("pairCopyText").value="";$("pairCopyText").hidden=true;
@@ -321,6 +324,7 @@ function editPairTables(){
   $("pairGuide").textContent=demo?"四笔模拟订单里有一笔抄错了，试试找出来。":"每张表只放两列，左列为订单号，右列为金额（元）。";
 }
 function fillPairTables(left,right){
+  pairHistory.length=0;
   demoTables=left===exampleOriginal && (right===exampleAI || right===swapAI);
   $("originalTable").value=left;$("aiTable").value=right;
   editPairTables();
@@ -329,7 +333,7 @@ function applyPairFilter(){
   for(const row of $("pairRows").children)row.hidden=differencesOnly&&!row.className;
   $("filterPair").textContent=differencesOnly?"显示全部":"只看差异";
 }
-function runPairCheck(previous=null){
+function runPairCheck(){
   const original=$("originalTable").value, output=$("aiTable").value;
   let report;
   try {report=reconcileOrders(orderEngine,original,output)}
@@ -341,7 +345,10 @@ function runPairCheck(previous=null){
     if(e.line)selectSourceLine(field,e.line);
     return;
   }
-  pairReport=report;previousOutput=previous;
+  displayPair(report);
+}
+function displayPair(report){
+  pairReport=report;
   const {counts:c,rows,ok,totals:t}=report;
   $("pairEdit").hidden=true;$("pairResult").hidden=false;
   $("pairCopyText").hidden=true;$("pairCopyText").value="";$("pairAlert").textContent="";
@@ -374,13 +381,13 @@ function runPairCheck(previous=null){
     if(r.kind==="changed"){
       const button=add(cell,"button","改为 "+r.expected);
       button.title="确认后按原单更正 "+r.id;
-      button.onclick=()=>{
-        $("aiTable").value=replaceOrderAmount(orderEngine,output,r.id,r.expected);
-        runPairCheck(output);
-      };
+      button.onclick=()=>applyPairChanges([r.id]);
     }else cell.textContent=labels[r.kind];
   }
-  $("undoPair").hidden=previousOutput===null;
+  $("previewPair").hidden=c.changed<2;
+  $("previewPair").textContent="批量更正（"+c.changed+" 笔）";
+  $("undoPair").hidden=!pairHistory.length;
+  $("undoPair").textContent=pairHistory.length?"撤销上一步（"+pairHistory.at(-1).length+" 笔）":"撤销上一步";
   $("filterPair").hidden=ok||!c.matched;
   differencesOnly=false;applyPairFilter();
   $("copyPair").textContent=ok?"复制核对后的订单":"复制差异";
@@ -397,8 +404,67 @@ $("swapPair").onclick=()=>{
 };
 $("editPair").onclick=editPairTables;
 $("runPair").onclick=()=>runPairCheck();
-$("undoPair").onclick=()=>{$("aiTable").value=previousOutput;runPairCheck()};
-for(const id of ["originalTable","aiTable"])$(id).oninput=()=>{demoTables=false;editPairTables()};
+function applyPairChanges(ids){
+  try{
+    const edit=correctOrders(orderEngine,$("originalTable").value,$("aiTable").value,ids);
+    pairHistory.push(edit.changes);
+    $("aiTable").value=edit.output;
+    displayPair(edit.report);
+    $("pairAlert").textContent="已更正并复查 "+ids.length+" 笔。可以撤销上一步。";
+  }catch(e){$("pairAlert").textContent=e.message}
+}
+$("undoPair").onclick=()=>{
+  if(!pairHistory.length)return;
+  try{
+    const prior=undoOrderChanges($("aiTable").value,pairHistory.at(-1));
+    const report=reconcileOrders(orderEngine,$("originalTable").value,prior);
+    const count=pairHistory.pop().length;
+    $("aiTable").value=prior;
+    displayPair(report);
+    $("pairAlert").textContent="已撤销 "+count+" 笔更正。";
+  }catch(e){$("pairAlert").textContent=e.message}
+};
+for(const id of ["originalTable","aiTable"])$(id).oninput=()=>{
+  pairHistory.length=0;demoTables=false;editPairTables();
+};
+function updatePairChoice(){
+  const boxes=$("pairChoices").querySelectorAll("input");
+  const count=$("pairChoices").querySelectorAll("input:checked").length;
+  $("chooseAll").checked=count===boxes.length;
+  $("chooseAll").indeterminate=count>0 && count<boxes.length;
+  $("confirmPair").disabled=!count;
+  $("confirmPair").textContent="确认更正 "+count+" 笔";
+}
+$("previewPair").onclick=()=>{
+  const list=$("pairChoices");list.replaceChildren();
+  for(const r of pairReport.rows){
+    if(r.kind!=="changed")continue;
+    const label=add(list,"label","");
+    const input=add(label,"input","");
+    input.type="checkbox";input.value=r.id;
+    add(label,"span",r.id);add(label,"span",r.observed);add(label,"strong",r.expected);
+  }
+  const {missing,extra}=pairReport.counts;
+  $("choiceNote").textContent=missing||extra?
+    "另有漏单 "+missing+" 笔、多单 "+extra+" 笔，请单独核实。这里不会增删订单。":
+    "仅替换勾选的金额，确认后自动复查。原文件不会改动。";
+  updatePairChoice();
+  $("pairDialog").showModal();
+  list.scrollTop=0;
+};
+$("chooseAll").onchange=()=>{
+  for(const el of $("pairChoices").querySelectorAll("input"))el.checked=$("chooseAll").checked;
+  updatePairChoice();
+};
+$("pairChoices").onchange=updatePairChoice;
+$("cancelPair").onclick=()=>$("pairDialog").close();
+$("pairDialog").onclose=()=>{if(!$("pairDialog").open)$("pairChoices").replaceChildren()};
+$("confirmPair").onclick=()=>{
+  const ids=Array.from($("pairChoices").querySelectorAll("input:checked"),el=>el.value);
+  if(!ids.length)return;
+  $("pairDialog").close();
+  applyPairChanges(ids);
+};
 $("copyPair").onclick=async()=>{
   const current=pairReport;
   const text=current.ok?ordersText(current.rows.map(r=>({id:r.id,amount:r.observed}))):orderDifferences(current);

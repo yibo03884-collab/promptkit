@@ -8,7 +8,7 @@ import {trialRating} from "../examples/review-run/trial.mjs";
 import {renderReview} from "../examples/review-run/render.mjs";
 import {createEngine,compare,summary} from "../web/engine.mjs";
 
-import {checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
+import {correctOrders,undoOrderChanges,checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
 import {parseJsonl,selectedSamples} from "../web/samples.mjs";
 
 const bytes=readFileSync("dist/promptkit.wasm");
@@ -550,4 +550,40 @@ test("large decimal sums and signed per-row changes match an independent BigInt 
   const sum=xs=>money(xs.reduce((x,y)=>x+y,0n));
   assert.deepEqual(s.rows.map(x=>x.delta),diffs.map(money));
   assert.deepEqual(s.totals,{original:sum(left),observed:sum(right),over:sum(diffs.filter(n=>n>0n)),under:sum(diffs.filter(n=>n<0n).map(n=>-n)),net:sum(diffs)});
+});
+
+test("selective corrections preserve unselected Markdown lines and undo exact currency spellings",()=>{
+  const source="A 3.00\nB 4.20\nC 7.5\nD 6";
+  const output='| 订单号 | 金额 |\r\n| --- | --- |\r\n| B | "1.90" |\r\n| A | ￥4.20 |\r\n| C | 7.50 |\r\n| E | 3元 |\r\n';
+  const first=correctOrders(engine,source,output,["B"]);
+  assert.equal(first.output,output.replace('"1.90"',"4.20"));
+  assert.deepEqual(first.report.counts,{matched:2,changed:1,missing:1,extra:1});
+  const second=correctOrders(engine,source,first.output,["A"]);
+  assert.equal(second.output,first.output.replace("￥4.20","3.00"));
+  assert.deepEqual(second.report.counts,{matched:3,changed:0,missing:1,extra:1});
+  assert.equal(second.report.ok,false);
+  assert.equal(undoOrderChanges(undoOrderChanges(second.output,second.changes),first.changes),output);
+  assert.throws(()=>undoOrderChanges(second.output.replace("3.00","3.01"),second.changes),/已编辑/);
+  const batch=correctOrders(engine,source,output,["A","B"]);
+  assert.equal(batch.output,second.output);
+  assert.equal(undoOrderChanges(batch.output,batch.changes),output);
+});
+test("a selection containing a missing, extra, matched or duplicated ID is rejected as a whole",()=>{
+  const source="a 1\nb 2\nc 3",output="a 9\nb 2\nd 4";
+  for(const selection of [[],["a","a"],["a","b"],["a","c"],["a","d"],["a","other"]]){
+    assert.throws(()=>correctOrders(engine,source,output,selection),/订单/);
+  }
+  assert.throws(()=>correctOrders(engine,source,output+"\na 7",["a"]),/重复/);
+  assert.equal(correctOrders(engine,source,output,["a"]).output,"a 1\nb 2\nd 4");
+});
+test("a 500-order correction is rechecked and reversible in one step",()=>{
+  const ids=Array.from({length:500},(_,i)=>String(i).padStart(4,"0"));
+  const source=ids.map(id=>id+"\t999999999999.99").join("\n");
+  const output=[...ids].reverse().map(id=>id+"\t0").join("\n");
+  const result=correctOrders(engine,source,output,ids);
+  assert.equal(result.changes.length,500);
+  assert.equal(result.report.ok,true);
+  assert.equal(result.report.totals.observed,"499999999999995.00");
+  assert.equal(result.output,source.split("\n").reverse().join("\n"));
+  assert.equal(undoOrderChanges(result.output,result.changes),output);
 });
