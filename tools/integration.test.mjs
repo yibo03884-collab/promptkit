@@ -7,10 +7,10 @@ import {join} from "node:path";
 import {trialRating} from "../examples/review-run/trial.mjs";
 import {renderReview} from "../examples/review-run/render.mjs";
 import {orderReportHTML} from "../web/order-report.mjs";
-import {createEngine,compare,summary,previewRepairs} from "../web/engine.mjs";
+import {createEngine,compare,summary,previewRepairs,failureGroups} from "../web/engine.mjs";
 
 import {correctOrders,undoOrderChanges,checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
-import {parseJsonl,selectedSamples,samplesJsonl} from "../web/samples.mjs";
+import {parseJsonl,selectedSamples,samplesJsonl,failureJsonl} from "../web/samples.mjs";
 
 const bytes=readFileSync("dist/promptkit.wasm");
 const engine=createEngine(bytes);
@@ -753,4 +753,49 @@ test("CLI reports precision loss without suggesting a lossy conversion",t=>{
   assert.equal(stats.passingAfterRepair,false);
   assert.deepEqual(stats.codes,{C004:1});
   assert.doesNotMatch(JSON.stringify(stats),/0\.1|total/);
+});
+
+test("group real review failures by sample, then prioritize regressions and changed failures",()=>{
+  const engine=createEngine(bytes);
+  const read=name=>parseJsonl(readFileSync("examples/review-run/"+name+".jsonl","utf8"));
+  assert.ok(engine.compile(readFileSync("examples/contract/review.pcontract","utf8")).ok);
+  const next=read("b");
+  const report=compare(engine,read("a"),next,false,read("ratings"));
+  const {all,byCode}=failureGroups(report);
+  assert.deepEqual(all.map(row=>row.id),["01","05","09","18","02","03","12","19","20","10","17"]);
+  assert.deepEqual(byCode.get("C017").map(row=>row.id),["09"]);
+  assert.equal(byCode.get("C006").length,10);
+  assert.equal(byCode.get("C004")[0].id,"20");
+  assert.ok(byCode.get("C006").some(row=>row.id==="20"));
+  assert.deepEqual(parseJsonl(failureJsonl(next,byCode.get("C017"))),new Map([["09",next.get("09")]]));
+});
+
+test("two missing fields count once per reason, warnings and passing replies stay out",()=>{
+  const engine=createEngine(bytes);
+  assert.ok(engine.compile("version 1\nfield x number required\nfield y number required").ok);
+  const base=new Map([["bad","{}"],["warning",'Result: {"x":1,"y":2}'],["pass",'{"x":1,"y":2}']]);
+  const data=compare(engine,base,base);
+  const {all,byCode}=failureGroups(data);
+  assert.equal(summary(data).after.codes.C003,2);
+  assert.deepEqual(all.map(row=>row.id),["bad"]);
+  assert.deepEqual([...byCode.keys()],["C003"]);
+  assert.equal(byCode.get("C003").length,1);
+  assert.equal(data.ok,true);
+});
+
+test("filtered download preserves candidate order and exact raw text, without original or references",()=>{
+  const engine=createEngine(bytes);
+  assert.ok(engine.compile("version 1\nfield n number required").ok);
+  const base=new Map([["一",'{"n":1,"private":"old"}'],["二",'{"n":2}'],["三",'{"n":3}']]);
+  const next=new Map([["三",'{"n":3}'],["二",""],["一",'{\r\n"n":"1"\r\n}']]);
+  const refs=new Map([["一",'{"n":1}'],["二",'{"n":987654}'],["三",'{"n":3}']]);
+  const report=compare(engine,base,next,true,refs);
+  const group=failureGroups(report);
+  const text=failureJsonl(next,group.all);
+  assert.deepEqual([...parseJsonl(text)],[["二",""],["一",next.get("一")]]);
+  assert.doesNotMatch(text,/old|987654|三/);
+  const trial=previewRepairs(engine,report,next,refs);
+  assert.deepEqual(failureGroups(trial.result).all.map(row=>row.id),["二"]);
+  assert.deepEqual(failureGroups(report).all.map(row=>row.id),["一","二"]);
+  assert.equal(failureGroups(compare(engine,base,base)).all.length,0);
 });

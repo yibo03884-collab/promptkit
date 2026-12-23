@@ -49,6 +49,11 @@ export function samplesJsonl(samples) {
   return Array.from(samples,([id,text])=>JSON.stringify({id,text})+"\n").join("");
 }
 
+export function failureJsonl(samples,rows) {
+  const ids=new Set(rows.map(row=>row.id));
+  return samplesJsonl(new Map([...samples].filter(([id])=>ids.has(id))));
+}
+
 export function selectedSamples(files) {
   for(const [name,source] of files){
     if(!/\.jsonl$/i.test(name))continue;

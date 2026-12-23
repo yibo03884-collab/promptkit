@@ -125,6 +125,27 @@ export function previewRepairs(engine,original,next,references) {
   return {result,brief:summary(result),fixed,revised};
 }
 
+// Each failure appears once per error code, even when several fields fail
+// the same rule. Keep the comparison's stable order within each priority.
+export function failureGroups(comparison) {
+  const lost=new Set(comparison.regressions);
+  const changed=new Set(comparison.newErrors.map(row=>row.id));
+  const priority=[[],[],[]];
+  for(const row of comparison.after.results){
+    if(row.ok)continue;
+    priority[lost.has(row.id)?0:changed.has(row.id)?1:2].push(row);
+  }
+  const all=priority.flat(), byCode=new Map();
+  for(const row of all){
+    const codes=new Set(row.diagnostics.filter(d=>d.severity==="error").map(d=>d.code));
+    for(const code of codes){
+      if(!byCode.has(code))byCode.set(code,[]);
+      byCode.get(code).push(row);
+    }
+  }
+  return {all,byCode};
+}
+
 // Deliberately construct a new object. Diagnostic messages can contain raw values.
 export function summary(data) {
   const counts=rows=>{

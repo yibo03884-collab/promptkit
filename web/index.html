@@ -133,11 +133,50 @@ body:has(#reviewDialog[open]){overflow:hidden}
 #savePreview{width:100%;flex:1;min-height:0;border:1px solid #dce4ef;border-radius:10px}
 #saveDialog #saveHint{font-size:13px;margin:0}
 @media(max-width:520px){#saveDialog{padding:10px;width:100%;height:100dvh;border-radius:0}#saveDialog .primary{padding:8px 12px}}
+#failureDialog{color:inherit;border:0;padding:0;border-radius:18px;width:min(830px,94vw);max-width:96vw;max-height:92dvh}
+#failureDialog::backdrop{background:#0a1e3a99}
+#failureDialog[open]{display:flex;flex-direction:column}
+#failureDialog .pad{padding:16px 22px}
+#failureDialog .queueHead{border-bottom:1px solid #dee6f0}
+#failureDialog .queueBody{overflow:auto;min-height:0;overflow-wrap:anywhere}
+#failureDialog .queueFoot{border-top:1px solid #dee6f0;background:#f7f9fc}
+#failureDialog .queueFoot button{font-size:14px}
+#failureReasons{max-height:23dvh;overflow:auto;display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+#failureReasons button{border-radius:20px;padding:6px 12px;font-size:14px}
+#failureReasons [aria-pressed=true]{color:#174ac6;border-color:#83a6f5;background:#edf3ff}
+#failureDialog h2{font-size:20px}
+#failureDialog h3{font-size:16px;margin:0}
+#failureDialog pre{max-height:200px;overflow:auto;margin-top:4px}
+#failureDialog .ratingValue{display:block;border-radius:10px;margin-top:6px;padding:12px 18px;font-size:26px;font-variant-numeric:tabular-nums}
+#failureDialog .expected .ratingValue,#failureDialog .expected pre{background:#eaf8f3;color:#126449}
+#failureDialog .observed .ratingValue,#failureDialog .observed pre{background:#fff1ef;color:#9e292b}
+#failureDialog .grid>div{min-width:0}
+#failurePosition{font-variant-numeric:tabular-nums;min-width:5ch;text-align:center}
+@media(max-width:540px){
+ #failureDialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0}
+ #failureDialog .pad{padding:12px}
+ #failureDialog .queueBody{flex:1}
+ #failureDialog .queueFoot .actions{width:100%;justify-content:space-between}
+ #failureReasons button{font-size:13px;padding:5px 9px}
+ #failureDialog h2{font-size:17px}
+}
 </style></head>
 <body><header><div class="wrap"><div class="brand"><span class="mark">{✓}</span>promptkit</div>
 <nav><button id="reconcile" class="active">原单核对</button><button id="orders">订单检查</button><button id="batch">版本对比</button><button id="single">单条检查</button></nav>
 <button id="openReview" aria-haspopup="dialog">体验评分复查</button>
 <span id="runtime" class="badge">本机处理，不上传</span></div></header>
+<dialog id="failureDialog" aria-labelledby="failureTitle">
+<div class="pad queueHead">
+<div class="row"><h2 id="failureTitle">逐条核对</h2><button id="closeFailures" autofocus>返回对比</button></div>
+<p class="muted" id="failureScope"></p>
+<div id="failureReasons" role="group" aria-label="按错误原因筛选"></div>
+</div>
+<div class="pad queueBody" id="failureCase" aria-live="polite"></div>
+<div class="pad queueFoot row">
+<button id="downloadFailures">下载这组（含原文）</button>
+<div class="actions"><button id="prevFailure">上一条</button><strong id="failurePosition"></strong><button id="nextFailure" class="primary">下一条</button></div>
+</div>
+</dialog>
 <dialog id="reviewDialog" aria-label="评分复查演示">
 <div class="row"><strong>评分复查 · 本机演示</strong><button id="closeReview" autofocus>返回工作台</button></div>
 <iframe title="评分复查" sandbox="allow-scripts" id="reviewPage"></iframe>
@@ -221,10 +260,10 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="metrics" id="stats"></div>
 <div class="panel pad row" id="repairBar" hidden style="margin-bottom:16px">
 <div><strong id="repairLabel" aria-live="polite"></strong><div class="muted" id="repairHint"></div></div>
-<div class="actions"><button id="tryBatch" class="primary">试修并复查</button>
+<div class="actions"><button id="openFailures" aria-haspopup="dialog" hidden>逐条核对</button><button id="tryBatch" class="primary">试修并复查</button>
 <button id="restoreBatch" hidden>返回原结果</button><button id="saveBatch" class="primary" hidden>下载副本（含原文）</button></div>
 </div>
-<div class="panel" id="tablebox"><div class="row pad"><h2 id="caption">订单提取 · 示例数据</h2><div class="filters"><button id="precisionDemo" hidden>试试长小数</button><input type="search" id="query" placeholder="搜索样本 ID" aria-label="搜索样本 ID"><select id="filter" aria-label="筛选结果"><option value="all">全部样本</option><option value="new">新增失败</option><option value="changed">原有失败中新出现错误</option><option value="fixed">已解决</option><option value="failed">新版所有失败</option><option value="warning">新版有警告</option></select></div><span id="summary"></span></div>
+<div class="panel" id="tablebox"><div class="row pad"><h2 id="caption">订单提取 · 示例数据</h2><div class="filters"><button id="reviewCases" hidden>核对实测回复</button><button id="precisionDemo" hidden>试试长小数</button><input type="search" id="query" placeholder="搜索样本 ID" aria-label="搜索样本 ID"><select id="filter" aria-label="筛选结果"><option value="all">全部样本</option><option value="new">新增失败</option><option value="changed">原有失败中新出现错误</option><option value="fixed">已解决</option><option value="failed">新版所有失败</option><option value="warning">新版有警告</option></select></div><span id="summary"></span></div>
 <div style="overflow:auto"><table><thead><tr><th>样本 ID</th><th>原版本</th><th>新版本</th><th>变化</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="pad muted" hidden>没有符合条件的样本。</p></div></div>
 <details class="panel pad card" id="settings"><summary>样本、契约与严格模式</summary>
 <label id="selection"><input type="checkbox" id="strict">严格模式 · 原先就失败的样本出现新错误时也拦截</label><p class="muted card">两边各选一个 .jsonl 文件，或各选一组同名文本文件。两边都留空时演示四组模拟订单。</p>
@@ -244,6 +283,6 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.13 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.14 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

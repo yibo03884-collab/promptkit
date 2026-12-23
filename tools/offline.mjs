@@ -3,6 +3,7 @@ import {renderReview} from "../examples/review-run/render.mjs";
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 // Insert the shared Wasm only when the user opens the replay.
 const bundle={
+  reviewInputs:["a.jsonl","b.jsonl","ratings.jsonl"].map(f=>read("examples/review-run/"+f)).concat(read("examples/contract/review.pcontract")),
   review:renderReview("__PROMPTKIT_WASM__"),
   wasm:readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)).toString("base64"),
   worker:read("web/engine.mjs").replaceAll("export function ","function ")+"\n"+read("web/worker.mjs").replace(/^import .*\n/,""),

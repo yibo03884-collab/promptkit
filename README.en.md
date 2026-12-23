@@ -4,6 +4,12 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## Review failures by cause
+
+In the [offline workbench](dist/promptkit.html) select **版本对比 → 核对实测回复**. The [review dialog](docs/failure-review.png) opens on the rating mismatch in reply 09. Of 20 candidate replies, 11 failed. Reply 20 has both a length and a type error. A reply counts once within each cause.
+
+After comparing your own files, choose **逐条核对**. New failures appear first, followed by existing failures with new errors and other persistent failures. Preview mode lists only the remaining failures. The download contains all raw candidate replies in the selected group in candidate order, with just id and text. Comparing this subset again requires matching IDs in the baseline and any reference file.
+
 ## Preview batch repairs offline
 
 Download the [workbench](dist/promptkit.html), open it locally and select **版本对比 → 试修并复查**. In the four-order demo, changing the string "5" to the number 5 brings the copy from three passes to four. **返回原结果** restores the original comparison. [See the preview](docs/repair-preview.png).
