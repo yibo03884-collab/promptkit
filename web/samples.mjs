@@ -62,3 +62,41 @@ export function selectedSamples(files) {
   }
   return files;
 }
+
+// Store only inputs and explicit decisions. Results are recomputed on import.
+export function reviewProgress(session,before,references,copy,cursor){
+  const {rule,original,raw,trial,edits,autoIds}=session;
+  const manual=new Map([...edits].map(([id,edit])=>[id,edit.text]));
+  const automatic=new Map([...autoIds].map(id=>[id,trial.revised.get(id)]));
+  return JSON.stringify({
+    format:"promptkit-review-v1",rule,strict:original.result.strict,
+    before:samplesJsonl(before),after:samplesJsonl(raw),
+    references:references?samplesJsonl(references):null,
+    manual:samplesJsonl(manual),automatic:samplesJsonl(automatic),
+    copy,reason:cursor?.code??"",current:cursor?.id??null
+  });
+}
+
+export function parseReviewProgress(source){
+  const invalid=()=>Error("请选择通过「保存进度」下载的完整 JSON 文件");
+  let saved;
+  try{saved=JSON.parse(source)}catch{throw invalid()}
+  const keys=["format","rule","strict","before","after","references","manual","automatic","copy","reason","current"];
+  if(!saved || saved.format!=="promptkit-review-v1" ||
+     Object.keys(saved).length!==keys.length || outerFieldCount(source)!==keys.length ||
+     !keys.every(key=>Object.hasOwn(saved,key)) ||
+     typeof saved.strict!=="boolean" || typeof saved.copy!=="boolean" ||
+     typeof saved.rule!=="string" || saved.rule.includes("\r") ||
+     !["before","after","manual","automatic","reason"].every(key=>typeof saved[key]==="string") ||
+     (saved.references!==null && typeof saved.references!=="string") ||
+     (saved.current!==null && typeof saved.current!=="string") ||
+     (saved.reason!=="" && (!saved.current || !/^C[0-9]{3}$/.test(saved.reason))))throw invalid();
+  return {
+    rule:saved.rule,strict:saved.strict,copy:saved.copy,
+    before:parseJsonl(saved.before),after:parseJsonl(saved.after),
+    references:saved.references===null?undefined:parseJsonl(saved.references),
+    manual:saved.manual?parseJsonl(saved.manual):new Map(),
+    automatic:saved.automatic?parseJsonl(saved.automatic):new Map(),
+    current:saved.current,reason:saved.reason
+  };
+}

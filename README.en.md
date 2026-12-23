@@ -12,7 +12,9 @@ After comparing your own files, choose **逐条核对**. New failures appear fir
 
 Choose **手动修改** on a failed reply, edit the output, then select **复查并保存到副本**. The workbench retains the draft on failure and only updates the copy if the reply passes the same rules and any reference for that ID. [See the rating example](docs/review-edit.png). Without references, passing confirms only the rules. Undoing a manual edit preserves other automatic repairs.
 
-**返回原结果** temporarily shows the original results. Select **查看修改副本** to resume. Download the copy before changing inputs, rerunning the comparison, switching modes or closing the page. It includes raw candidate outputs.
+**返回原结果** temporarily shows the original results. Select **查看修改副本** to resume. To keep working later, use **保存进度** before changing inputs, rerunning the comparison, switching modes or closing the page. Saving from the review queue also records your current filter and sample.
+
+Reopen the workbench, select **版本对比 → 打开进度** and choose promptkit-review.json. The workbench revalidates the inputs and corrections before [restoring progress](docs/review-progress.png). Saving is manual. Progress files contain both sets of raw replies, rules, optional references and accepted changes, so keep them private. Unverified drafts are excluded. Use the default JSON summary for counts only.
 
 ## Preview batch repairs offline
 

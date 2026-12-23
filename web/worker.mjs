@@ -1,4 +1,4 @@
-import {createEngine,compare,summary,previewRepairs} from "./engine.mjs";
+import {createEngine,compare,summary,previewRepairs,recheckProgress} from "./engine.mjs";
 self.onmessage=({data})=>{
   try {
     const engine=createEngine(data.bytes);
@@ -6,6 +6,7 @@ self.onmessage=({data})=>{
     if(!c.ok) return self.postMessage({error:c.diagnostics.map(d=>d.line+" 行 · "+d.message).join(" / ")});
     const result=data.batch?compare(engine,data.before,data.after,data.strict,data.references):engine.evaluate(data.text,data.reference);
     const trial=data.batch?previewRepairs(engine,result,data.after,data.references):null;
-    self.postMessage({result,brief:summary(result),trial});
+    const restored=data.restore?recheckProgress(engine,result,trial,data):null;
+    self.postMessage({result,brief:summary(result),trial,restored});
   } catch(e) {self.postMessage({error:e.message})}
 };

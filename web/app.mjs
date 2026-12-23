@@ -1,7 +1,7 @@
 import {orderReportHTML} from "./order-report.mjs";
 import {createEngine,failureGroups,reviewedCopy} from "./engine.mjs";
 import {checkOrders,ordersText,reconcileOrders,correctOrders,undoOrderChanges,orderDifferences} from "./orders.mjs";
-import {decodeInput,selectedSamples,samplesJsonl,failureJsonl} from "./samples.mjs";
+import {decodeInput,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress} from "./samples.mjs";
 const $=id=>document.getElementById(id);
 const embedded=globalThis.promptkitBundle;
 $("openReview").onclick=()=>{
@@ -28,6 +28,8 @@ function resetUndo(){undo=null;$("undo").disabled=true}
 function clear() {
   $("precisionGuide").hidden=$("precisionDemo").hidden=true;
   closeFailures();
+  $("saveProgress").disabled=true;
+  progressMessage("下次接着核对");
   $("reviewCases").hidden=true;
   comparisonSession=activeTrial=null;$("repairBar").hidden=true;
   revision++;running?.abort();running=null;
@@ -141,7 +143,7 @@ function setEditing(active){
 function addEditControls(box,row,rating,output){
   const controls=add(box,"div","","actions");
   controls.id="editActions";
-  if(!activeTrial && comparisonSession.edits.size){
+  if(!activeTrial && (comparisonSession.edits.size||comparisonSession.autoIds.size)){
     add(controls,"button","返回修改副本继续核对","primary").onclick=()=>{
       displayComparison(true);openFailures();
     };
@@ -239,6 +241,9 @@ function showEditOutcome(id,previous,code,index){
   undoEdit.id="undoEdit";
   undoEdit.onclick=()=>{undoReviewed();openFailures(code,index)};
   add(actions,"button","下载副本（含原文）").onclick=()=>$("saveBatch").click();
+  const progress=add(actions,"button","保存进度（含两版原文和参考答案）");
+  progress.id="saveOutcome";
+  progress.onclick=()=>saveProgress(progress);
   const prior=comparisonSession.raw.get(id), revised=lastAfter.get(id);
   if(measuredReviews && id==="09" && revised===prior.replace('"rating":3,','"rating":3.5,')){
     const pair=add(box,"div","","grid card");
@@ -303,6 +308,7 @@ function showFailure(index){
   add(prior,"summary","查看原版本回复");add(prior,"pre",lastBefore.get(row.id)||"（空回复）");
   $("prevFailure").disabled=index===0;
   $("nextFailure").disabled=index===queue.rows.length-1;
+  $("savePosition").textContent="保存进度（含两版原文和参考答案）";
   $("failurePosition").textContent=(index+1)+" / "+queue.rows.length;
   box.scrollTop=0;
 }
@@ -338,6 +344,71 @@ $("downloadFailures").onclick=()=>{
   if(queue)downloadSamples("promptkit-failures.jsonl",failureJsonl(lastAfter,queue.rows));
 };
 
+function progressMessage(message,error=false){
+  $("progressStatus").textContent=message;
+  $("progressStatus").className=error?"bad":"";
+}
+function saveProgress(button){
+  if(!comparisonSession)return;
+  const cursor=queue?{code:queue.code,id:queue.rows[queue.index].id}:null;
+  const text=reviewProgress(comparisonSession,lastBefore,lastReferences,!!activeTrial,cursor);
+  downloadSamples("promptkit-review.json",text,"application/json");
+  progressMessage("已请求下载进度文件。下次点「打开进度」选择该文件。");
+  if(button)button.textContent="再次保存进度（含原文和参考答案）";
+}
+$("saveProgress").onclick=()=>saveProgress();
+$("savePosition").onclick=()=>saveProgress($("savePosition"));
+$("openProgress").onclick=()=>$("progressFile").click();
+
+function sampleFile(name,source){
+  const transfer=new DataTransfer();
+  transfer.items.add(new File([source],name));
+  return transfer.files;
+}
+
+$("progressFile").onchange=async()=>{
+  const file=$("progressFile").files[0];
+  $("progressFile").value="";
+  if(!file)return;
+  const token=revision, controller=new AbortController();
+  const busy=$("progressBusy");
+  busy.oncancel=()=>controller.abort();
+  $("cancelRestore").onclick=()=>{controller.abort();busy.close()};
+  busy.showModal();
+  try{
+    const source=decodeInput(await file.arrayBuffer());
+    if(controller.signal.aborted||token!==revision)return;
+    const data=parseReviewProgress(source);
+    const response=await checkInWorker({...data,bytes,batch:true,restore:true},controller.signal);
+    if(controller.signal.aborted||token!==revision)return;
+    if(response.error)throw Error(response.error);
+    const {result:original,brief:stats,trial,restored}=response;
+    const lists=[data.before,data.after,data.references].map((samples,i)=>
+      samples?sampleFile(["before.jsonl","after.jsonl","reference.jsonl"][i],samplesJsonl(samples)):null);
+    // Commit only after the entire file, including every edit, passes validation.
+    clear();
+    measuredReviews=precisionDemo=false;
+    $("before").files=lists[0];$("after").files=lists[1];
+    if(data.references)$("refFiles").files=lists[2];else $("refFiles").value="";
+    $("batchrule").value=data.rule;
+    $("strict").checked=data.strict;
+    $("privacy").value="brief";
+    $("settings").open=false;
+    lastBefore=data.before;lastReferences=data.references;
+    comparisonSession={original:{result:original,brief:stats},raw:data.after,trial,
+      rule:data.rule,edits:restored.edits,autoIds:restored.autoIds};
+    $("download").disabled=false;
+    displayComparison(data.copy);
+    progressMessage("进度已恢复 · 已复查 "+original.after.total+" 组 · 手动修改 "+restored.edits.size+" 条 · 自动修复 "+restored.autoIds.size+" 条");
+    busy.close();
+    if(data.current!==null)openFailures(data.reason,restored.index);
+  }catch(e){
+    if(!controller.signal.aborted && token===revision)progressMessage("未打开，当前进度不变。"+e.message,true);
+  }finally{
+    if(busy.open && !controller.signal.aborted)busy.close();
+  }
+};
+
 // Use the same file import, pairing and Wasm path as a user-supplied batch.
 async function loadReviewCases(){
   const token=revision;
@@ -352,11 +423,7 @@ async function loadReviewCases(){
     if(token!==revision)return;
     const fields=["before","after","refFiles"];
     if(fields.some(id=>$(id).files.length) || $("batchrule").value!==rule)return;
-    const lists=fields.map((_,i)=>{
-      const transfer=new DataTransfer();
-      transfer.items.add(new File([inputs[i]],paths[i].split("/").pop()));
-      return transfer.files;
-    });
+    const lists=fields.map((_,i)=>sampleFile(paths[i].split("/").pop(),inputs[i]));
     fields.forEach((id,i)=>{$(id).files=lists[i]});
     precisionDemo=false;measuredReviews=true;
     $("batchrule").value=inputs[3];
@@ -388,7 +455,9 @@ function showPrecisionDemo(){
 $("precisionDemo").onclick=()=>{precisionDemo=true;run();window.scrollTo(0,0)};
 function displayComparison(copy){
   if(!comparisonSession)return;
+  $("saveProgress").disabled=false;
   const {original,raw,trial,edits,autoIds}=comparisonSession;
+  progressMessage(edits.size||autoIds.size?"进度仅保留在本页，打开其他进度前请先保存":"下次接着核对");
   activeTrial=copy?reviewedCopy(original.result,raw,trial,edits,autoIds):null;
   const view=activeTrial||original;
   result=view.result;brief=view.brief;lastAfter=activeTrial?.revised||raw;
@@ -399,7 +468,7 @@ function displayComparison(copy){
   $("openFailures").hidden=!remaining;
   $("openFailures").textContent="逐条核对（"+remaining+"）";
   const pendingAuto=trial && [...trial.fixed].some(id=>!activeTrial?.fixed.has(id));
-  const resume=!activeTrial && edits.size>0;
+  const resume=!activeTrial && (edits.size>0||autoIds.size>0);
   $("tryBatch").hidden=!resume && !pendingAuto;
   $("tryBatch").textContent=resume?"查看修改副本":activeTrial?"试修其他样本":"试修并复查";
   $("undoReviewed").hidden=!activeTrial||!edits.size;
@@ -410,9 +479,9 @@ function displayComparison(copy){
   $("repairHint").textContent=activeTrial
     ?"只替换复查通过的输出。下载包含全部新版样本，请妥善保管。"
     :trial?"在副本中按原规则复查，原文件保持不变。":"没有能通过复查的修复建议。";
-  if(edits.size){
+  if(edits.size||resume){
     $("repairHint").textContent=activeTrial
-      ?"手动修改 "+edits.size+" 条。重新运行或切换页面会清空副本，请及时下载保存。"
+      ?"手动修改 "+edits.size+" 条。重新运行或切换页面会清空副本，请先保存进度。"
       :"这里是原始结果。点「查看修改副本」可继续核对。";
   }
   showPrecisionDemo();
@@ -421,7 +490,7 @@ function displayComparison(copy){
 $("tryBatch").onclick=()=>{
   const {edits,autoIds,trial}=comparisonSession;
   // An automatic fix never replaces a manual one, even after undo.
-  if(trial && (activeTrial||!edits.size)){
+  if(trial && (activeTrial||(!edits.size&&!autoIds.size))){
     for(const id of trial.fixed)if(!edits.has(id))autoIds.add(id);
   }
   displayComparison(true);
@@ -437,10 +506,10 @@ $("saveBatch").onclick=()=>{
   if(!activeTrial)return;
   downloadSamples("promptkit-preview.jsonl",samplesJsonl(activeTrial.revised));
 };
-function downloadSamples(filename,contents){
+function downloadSamples(filename,contents,type="application/x-ndjson"){
   const link=document.createElement("a");
   link.download=filename;
-  link.href=URL.createObjectURL(new Blob([contents],{type:"application/x-ndjson"}));
+  link.href=URL.createObjectURL(new Blob([contents],{type}));
   link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
 function paint(data){

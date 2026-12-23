@@ -7,10 +7,10 @@ import {join} from "node:path";
 import {trialRating} from "../examples/review-run/trial.mjs";
 import {renderReview} from "../examples/review-run/render.mjs";
 import {orderReportHTML} from "../web/order-report.mjs";
-import {createEngine,compare,summary,previewRepairs,failureGroups,reviewedCopy} from "../web/engine.mjs";
+import {createEngine,compare,summary,previewRepairs,failureGroups,reviewedCopy,recheckProgress} from "../web/engine.mjs";
 
 import {correctOrders,undoOrderChanges,checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
-import {parseJsonl,selectedSamples,samplesJsonl,failureJsonl} from "../web/samples.mjs";
+import {parseJsonl,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress} from "../web/samples.mjs";
 
 const bytes=readFileSync("dist/promptkit.wasm");
 const engine=createEngine(bytes);
@@ -855,4 +855,83 @@ test("undo removes only the requested edit after automatic and manual fixes are 
     edits.delete(id);
   }
   assert.deepEqual([...auto.fixed],["a","b"]);
+});
+
+function loadProgress(text){
+  const data=parseReviewProgress(text), engine=createEngine(bytes);
+  assert.ok(engine.compile(data.rule).ok);
+  const original=compare(engine,data.before,data.after,data.strict,data.references);
+  const trial=previewRepairs(engine,original,data.after,data.references);
+  const restored=recheckProgress(engine,original,trial,data);
+  return {data,original,trial,restored};
+}
+function mixedProgress(){
+  const engine=createEngine(bytes);
+  const rule="version 1\nfield x number required";
+  assert.ok(engine.compile(rule).ok);
+  const before=new Map([["a",'{"x":1}'],["b",'{"x":2}'],["c",'{"x":3}'],["d",'{"x":4}']]);
+  const raw=new Map([["c","{}"],["a",'{\r\n"x":"1"\r\n}'],["d",""],["b",'{"x":8}']]);
+  const result=compare(engine,before,raw,true,before);
+  const trial=previewRepairs(engine,result,raw,before);
+  const edits=new Map([["b",{text:before.get("b")}],["c",{text:before.get("c")}]]);
+  const session={rule,original:{result},raw,trial,edits,autoIds:new Set(["a"])};
+  return reviewProgress(session,before,before,true,{id:"d",code:"C001"});
+}
+
+test("offline progress preserves order and rechecks mixed edits against the original reference",()=>{
+  const text=mixedProgress();
+  assert.doesNotMatch(text,/diagnostics|passed|checked|passRate/);
+  const {data,original,trial,restored}=loadProgress(text);
+  assert.equal(original.strict,true);
+  assert.deepEqual([...data.after.keys()],["c","a","d","b"]);
+  assert.equal(data.after.get("a"),'{\r\n"x":"1"\r\n}');
+  assert.deepEqual([...restored.edits.keys()],["b","c"]);
+  assert.deepEqual([...restored.autoIds],["a"]);
+  const view=reviewedCopy(original,data.after,trial,restored.edits,restored.autoIds);
+  assert.equal(view.result.after.passed,3);
+  assert.equal(original.after.passed,0);
+  assert.equal(failureGroups(view.result).byCode.get(data.reason)[restored.index].id,"d");
+  restored.edits.delete("c");
+  const undone=reviewedCopy(original,data.after,trial,restored.edits,restored.autoIds);
+  assert.equal(undone.revised.get("c"),"{}");
+  assert.equal(undone.result.after.passed,2);
+});
+
+test("progress rejects mismatched edits, stale repairs, changed references and unavailable positions",()=>{
+  const base=JSON.parse(mixedProgress());
+  const record=(id,text)=>JSON.stringify({id,text})+"\n";
+  for(const change of [
+    {manual:record("b",'{"x":5}')},{manual:record("missing",'{"x":2}')},
+    {manual:record("a",'{"x":1}')},{automatic:record("a",'{"x":1.0}')},
+    {automatic:record("b",'{"x":2}')},{manual:"",automatic:""},
+    {current:"a"},{reason:"C017"},{reason:"invalid"},{before:record("b","{}")},
+    {references:base.references.replace("2","9")}
+  ])assert.throws(()=>loadProgress(JSON.stringify({...base,...change})));
+});
+
+test("progress parser rejects duplicate keys, unrelated reports and unexpected success flags",()=>{
+  const text=mixedProgress(), base=JSON.parse(text);
+  for(const source of ["", "null", "[]", '{"passed":true}', text.slice(0,-1),
+      '{"str\\u0069ct":false,'+text.slice(1),JSON.stringify({...base,format:"v3"}),
+      JSON.stringify({...base,strict:1}),JSON.stringify({...base,checked:true}),
+      JSON.stringify({...base,manual:base.manual+base.manual}),
+      JSON.stringify({...base,after:base.after+base.after})]){
+    assert.throws(()=>parseReviewProgress(source));
+  }
+});
+
+test("progress without references can restore a clean comparison or a failure filter",()=>{
+  const rule="version 1\nfield x number required";
+  const raw=new Map([["💡",'{"x":1,"note":"</script>"}'],["quoted\"","{}"],["__proto__","{}"]]);
+  const session={rule,original:{result:{strict:false}},raw,autoIds:new Set(),edits:new Map()};
+  const saved=reviewProgress(session,raw,undefined,false,{id:"__proto__",code:"C003"});
+  const {data,restored}=loadProgress(saved);
+  assert.deepEqual(data.after,raw);
+  assert.equal(data.references,undefined);
+  assert.equal(restored.index,1);
+  assert.equal(data.copy,false);
+  raw.delete('quoted"');raw.delete("__proto__");
+  const clean=loadProgress(reviewProgress(session,raw,undefined,false,null));
+  assert.equal(clean.original.after.passed,1);
+  assert.equal(clean.data.current,null);
 });
