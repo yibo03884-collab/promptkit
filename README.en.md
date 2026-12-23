@@ -10,6 +10,10 @@ In the [offline workbench](dist/promptkit.html) select **版本对比 → 核对
 
 After comparing your own files, choose **逐条核对**. New failures appear first, followed by existing failures with new errors and other persistent failures. Preview mode lists only the remaining failures. The download contains all raw candidate replies in the selected group in candidate order, with just id and text. Comparing this subset again requires matching IDs in the baseline and any reference file.
 
+Choose **手动修改** on a failed reply, edit the output, then select **复查并保存到副本**. The workbench retains the draft on failure and only updates the copy if the reply passes the same rules and any reference for that ID. [See the rating example](docs/review-edit.png). Without references, passing confirms only the rules. Undoing a manual edit preserves other automatic repairs.
+
+**返回原结果** temporarily shows the original results. Select **查看修改副本** to resume. Download the copy before changing inputs, rerunning the comparison, switching modes or closing the page. It includes raw candidate outputs.
+
 ## Preview batch repairs offline
 
 Download the [workbench](dist/promptkit.html), open it locally and select **版本对比 → 试修并复查**. In the four-order demo, changing the string "5" to the number 5 brings the copy from three passes to four. **返回原结果** restores the original comparison. [See the preview](docs/repair-preview.png).

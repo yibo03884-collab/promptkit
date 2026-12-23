@@ -119,6 +119,36 @@ export function previewRepairs(engine,original,next,references) {
     return {id,...checked};
   });
   if(!fixed.size)return null;
+  return buildPreview(original,results,fixed,revised);
+}
+
+// Edits are the successful worker checks from this comparison session.
+// Start from the chosen view every time, so undo does not retain stale rows.
+export function reviewedCopy(original,next,auto,edits,autoIds=auto?.fixed){
+  if(!edits.size && !autoIds?.size)return null;
+  const revised=new Map(next), fixed=new Set();
+  const results=original.after.results.map((row,i)=>{
+    const id=row.id;
+    if(edits.has(id)){
+      const {text,checked}=edits.get(id);
+      if(row.ok || !checked.ok || !next.has(id) || typeof text!=="string" ||
+          next.get(id)===text)throw Error("修改未通过复查");
+      revised.set(id,text);
+      fixed.add(id);
+      return {...checked,id};
+    }
+    if(autoIds?.has(id) && auto?.fixed.has(id)){
+      revised.set(id,auto.revised.get(id));
+      fixed.add(id);
+      return auto.result.after.results[i];
+    }
+    return row;
+  });
+  if([...edits.keys()].some(id=>!fixed.has(id)))throw Error("找不到待修改的样本");
+  return fixed.size?buildPreview(original,results,fixed,revised):null;
+}
+
+function buildPreview(original,results,fixed,revised){
   const total=results.length, passed=results.filter(row=>row.ok).length;
   const after={total,passed,passRate:passed/total,results};
   const result=compareSuites(original.before,after,original.strict);

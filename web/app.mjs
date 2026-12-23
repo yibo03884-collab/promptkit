@@ -1,5 +1,5 @@
 import {orderReportHTML} from "./order-report.mjs";
-import {createEngine,failureGroups} from "./engine.mjs";
+import {createEngine,failureGroups,reviewedCopy} from "./engine.mjs";
 import {checkOrders,ordersText,reconcileOrders,correctOrders,undoOrderChanges,orderDifferences} from "./orders.mjs";
 import {decodeInput,selectedSamples,samplesJsonl,failureJsonl} from "./samples.mjs";
 const $=id=>document.getElementById(id);
@@ -23,14 +23,14 @@ const examples={good:order(1,89),repair:"\x60\x60\x60json\n"+order(4,"5")+"\n\x6
 let lastReferences, comparisonSession, activeTrial;
 let precisionDemo=false, measuredReviews=false;
 const precisionValues=["89.90","89.900000000000001"];
-let batch=true, result=null, lastBefore=null,lastAfter=null,brief=null,undo=null, revision=0, worker=null, timer;
+let batch=true, result=null, lastBefore=null,lastAfter=null,brief=null,undo=null, revision=0, running=null;
 function resetUndo(){undo=null;$("undo").disabled=true}
 function clear() {
   $("precisionGuide").hidden=$("precisionDemo").hidden=true;
   closeFailures();
   $("reviewCases").hidden=true;
   comparisonSession=activeTrial=null;$("repairBar").hidden=true;
-  revision++; clearTimeout(timer);worker?.terminate();worker=null;
+  revision++;running?.abort();running=null;
   result=null;brief=null;$("fix").disabled=$("download").disabled=true;
   $("status").textContent="";$("report").replaceChildren();$("stats").replaceChildren();
   $("rows").replaceChildren();$("tablebox").hidden=true;$("run").disabled=false;
@@ -124,8 +124,9 @@ const failureLabels={
   C010:"顶层类型不符",C011:"规则无效",C012:"数值越界",C013:"重复字段",
   C014:"多个候选结果",C016:"缺参考字段",C017:"与参考值不符"
 };
-let queue=null;
+let queue=null, editing=null;
 function closeFailures(){
+  editing?.abort();editing=null;
   if($("failureDialog").open)$("failureDialog").close();
   queue=null;
   $("failureCase").replaceChildren();
@@ -133,8 +134,128 @@ function closeFailures(){
 }
 $("closeFailures").onclick=closeFailures;
 $("failureDialog").oncancel=closeFailures;
+function setEditing(active){
+  $("failureFooter").hidden=active;
+  $("failureReasons").hidden=active;
+}
+function addEditControls(box,row,rating,output){
+  const controls=add(box,"div","","actions");
+  controls.id="editActions";
+  if(!activeTrial && comparisonSession.edits.size){
+    add(controls,"button","返回修改副本继续核对","primary").onclick=()=>{
+      displayComparison(true);openFailures();
+    };
+    return;
+  }
+  const feedback=add(box,"div","","error bad");
+  feedback.id="editFeedback";
+  feedback.setAttribute("role","alert");
+  const quick=rating && row.id==="09" && output.includes('"rating":3,') &&
+    lastReferences?.get(row.id)==='{"rating":3.5}';
+  if(quick){
+    const button=add(controls,"button","试改为 3.5 分","primary");
+    button.id="fixRating";
+    button.onclick=()=>submit(output.replace('"rating":3,','"rating":3.5,'));
+  }
+  const edit=add(controls,"button","手动修改",quick?"":"primary");
+  edit.id="editFailure";
+  add(controls,"small","仅修改副本，通过复查才保留。");
+  let draft;
+  edit.onclick=()=>{
+    setEditing(true);
+    controls.replaceChildren();
+    feedback.textContent="";
+    draft=add(controls,"textarea","");
+    draft.id="editReply";
+    draft.setAttribute("aria-label","修改后的输出");
+    draft.spellcheck=false;
+    draft.value=output;
+    const initial=draft.value;
+    const save=add(controls,"button","复查并保存到副本","primary");
+    save.id="applyEdit";
+    save.disabled=true;
+    draft.oninput=()=>{save.disabled=draft.value===initial;feedback.textContent=""};
+    save.onclick=()=>submit(draft.value);
+    const cancel=add(controls,"button","取消修改");
+    cancel.id="cancelEdit";
+    cancel.onclick=()=>{editing?.abort();editing=null;showFailure(queue.index)};
+    draft.focus();
+  };
+  async function submit(text){
+    if(editing)return;
+    const controller=new AbortController();
+    editing=controller;
+    const buttons=controls.querySelectorAll("button:not(#cancelEdit)");
+    for(const b of buttons)b.disabled=true;
+    if(draft)draft.readOnly=true;
+    setEditing(true);
+    feedback.textContent="";
+    const pending=add(controls,"small","正在复查…");
+    try{
+      const response=await checkInWorker({bytes,rule:comparisonSession.rule,text,reference:lastReferences?.get(row.id)},controller.signal);
+      if(controller.signal.aborted)return;
+      if(response.error)throw Error(response.error);
+      const checked=response.result;
+      if(!checked.ok){
+        const errors=checked.diagnostics.filter(d=>d.severity==="error");
+        throw Error(errors.map(d=>"第 "+d.line+" 行 · "+d.message).join(" / ")||"未通过复查");
+      }
+      const previous=result, {code,index}=queue;
+      comparisonSession.edits.set(row.id,{text,checked});
+      displayComparison(true);
+      showEditOutcome(row.id,previous,code,index);
+    }catch(e){
+      if(controller.signal.aborted)return;
+      feedback.textContent="未保存。"+e.message;
+      if(!draft)setEditing(false);
+      feedback.scrollIntoView({block:"nearest"});
+    }finally{
+      if(editing===controller)editing=null;
+      pending.remove();
+      for(const b of buttons)b.disabled=false;
+      if(draft)draft.readOnly=false;
+    }
+  }
+}
+function showEditOutcome(id,previous,code,index){
+  const box=$("failureCase");
+  box.replaceChildren();
+  $("failureReasons").replaceChildren();
+  queue=null;
+  setEditing(true);
+  const left=result.after.total-result.after.passed;
+  $("failureTitle").textContent="修改副本 · 复查通过";
+  $("failureScope").textContent="原始回复和成绩保留不变。";
+  const outcome=add(box,"div","");
+  outcome.id="editOutcome";
+  add(outcome,"strong","样本 "+id+" 已通过"+(lastReferences?"规则和参考答案":"规则")+"核对");
+  add(outcome,"p","新版通过 "+previous.after.passed+" → "+result.after.passed+" 条 · 新增失败 "+previous.regressions.length+" → "+result.regressions.length+" 条");
+  add(outcome,"p",left?"还有 "+left+" 条未通过。":"所有样本均已通过。");
+  const actions=add(box,"div","","actions card");
+  const next=add(actions,"button",left?"继续核对":"返回对比并查看副本","primary");
+  next.id="continueReview";
+  next.onclick=()=>left?openFailures(code,index):closeFailures();
+  const undoEdit=add(actions,"button","撤销这次修改");
+  undoEdit.id="undoEdit";
+  undoEdit.onclick=()=>{undoReviewed();openFailures(code,index)};
+  add(actions,"button","下载副本（含原文）").onclick=()=>$("saveBatch").click();
+  const prior=comparisonSession.raw.get(id), revised=lastAfter.get(id);
+  if(measuredReviews && id==="09" && revised===prior.replace('"rating":3,','"rating":3.5,')){
+    const pair=add(box,"div","","grid card");
+    for(const [label,score,cls] of [["AI 原始评分","3 分","observed"],["副本评分 · 与原评论一致","3.5 分","expected"]]){
+      const panel=add(pair,"div","",cls);
+      add(panel,"b",label);add(panel,"strong",score,"ratingValue");
+    }
+    const details=add(box,"details","","card");
+    add(details,"summary","查看修改前后的原文差异");
+    diff(details,prior,revised,"新版原文","修改副本",true);
+  }else diff(box,prior,revised,"新版原文","修改副本",true);
+  box.scrollTop=0;
+  next.focus({preventScroll:true});
+}
 function showFailure(index){
   if(!queue||index<0||index>=queue.rows.length)return;
+  setEditing(false);
   queue.index=index;
   const row=queue.rows[index], box=$("failureCase");
   box.replaceChildren();
@@ -168,6 +289,7 @@ function showFailure(index){
       add(observed,"pre",excerpt||output||"（空回复）");
     }
   }
+  addEditControls(box,row,rating,output);
   if(reference===undefined || row.referenceOk || excerpt){
     const raw=add(box,"details","","card");
     raw.open=!excerpt;
@@ -184,7 +306,7 @@ function showFailure(index){
   $("failurePosition").textContent=(index+1)+" / "+queue.rows.length;
   box.scrollTop=0;
 }
-function openFailures(initial=""){
+function openFailures(initial="",start=0){
   if(!comparisonSession)return;
   const {all,byCode}=failureGroups(result);
   if(!all.length)return;
@@ -205,7 +327,9 @@ function openFailures(initial=""){
   }
   const choice=[...reasons.children].find(button=>button.dataset.code===initial);
   (choice||reasons.firstElementChild).click();
-  $("failureDialog").showModal();
+  if(choice&&start)showFailure(Math.min(start,queue.rows.length-1));
+  if(!$("failureDialog").open)$("failureDialog").showModal();
+  else $("closeFailures").focus();
 }
 $("openFailures").onclick=()=>openFailures();
 $("prevFailure").onclick=()=>showFailure(queue.index-1);
@@ -247,7 +371,7 @@ function showPrecisionDemo(){
   const example=!$("after").files.length && $("batchrule").value===rule;
   $("reviewCases").hidden=!example;
   $("precisionDemo").hidden=!example||precisionDemo;
-  $("precisionGuide").hidden=!example||!precisionDemo;
+  $("precisionGuide").hidden=!example||!precisionDemo||!!(activeTrial && comparisonSession.edits.size);
   if($("precisionGuide").hidden)return;
   const container=$("precisionValues");
   container.replaceChildren();
@@ -264,8 +388,8 @@ function showPrecisionDemo(){
 $("precisionDemo").onclick=()=>{precisionDemo=true;run();window.scrollTo(0,0)};
 function displayComparison(copy){
   if(!comparisonSession)return;
-  const {original,raw,trial}=comparisonSession;
-  activeTrial=copy?trial:null;
+  const {original,raw,trial,edits,autoIds}=comparisonSession;
+  activeTrial=copy?reviewedCopy(original.result,raw,trial,edits,autoIds):null;
   const view=activeTrial||original;
   result=view.result;brief=view.brief;lastAfter=activeTrial?.revised||raw;
   for(const id of ["stats","rows","report"])$(id).replaceChildren();
@@ -274,7 +398,11 @@ function displayComparison(copy){
   const remaining=result.after.total-result.after.passed;
   $("openFailures").hidden=!remaining;
   $("openFailures").textContent="逐条核对（"+remaining+"）";
-  $("tryBatch").hidden=!!activeTrial||!trial;
+  const pendingAuto=trial && [...trial.fixed].some(id=>!activeTrial?.fixed.has(id));
+  const resume=!activeTrial && edits.size>0;
+  $("tryBatch").hidden=!resume && !pendingAuto;
+  $("tryBatch").textContent=resume?"查看修改副本":activeTrial?"试修其他样本":"试修并复查";
+  $("undoReviewed").hidden=!activeTrial||!edits.size;
   $("restoreBatch").hidden=$("saveBatch").hidden=!activeTrial;
   $("repairLabel").textContent=activeTrial
     ?"试修副本 · 新版通过 "+start.after.passed+" → "+result.after.passed+" 条 · 新增失败 "+start.regressions.length+" → "+result.regressions.length+" 条"
@@ -282,10 +410,28 @@ function displayComparison(copy){
   $("repairHint").textContent=activeTrial
     ?"只替换复查通过的输出。下载包含全部新版样本，请妥善保管。"
     :trial?"在副本中按原规则复查，原文件保持不变。":"没有能通过复查的修复建议。";
+  if(edits.size){
+    $("repairHint").textContent=activeTrial
+      ?"手动修改 "+edits.size+" 条。重新运行或切换页面会清空副本，请及时下载保存。"
+      :"这里是原始结果。点「查看修改副本」可继续核对。";
+  }
   showPrecisionDemo();
   paint(result);
 }
-$("tryBatch").onclick=()=>displayComparison(true);
+$("tryBatch").onclick=()=>{
+  const {edits,autoIds,trial}=comparisonSession;
+  // An automatic fix never replaces a manual one, even after undo.
+  if(trial && (activeTrial||!edits.size)){
+    for(const id of trial.fixed)if(!edits.has(id))autoIds.add(id);
+  }
+  displayComparison(true);
+};
+function undoReviewed(){
+  const edits=comparisonSession.edits;
+  edits.delete([...edits.keys()].at(-1));
+  displayComparison(true);
+}
+$("undoReviewed").onclick=undoReviewed;
 $("restoreBatch").onclick=()=>displayComparison(false);
 $("saveBatch").onclick=()=>{
   if(!activeTrial)return;
@@ -319,7 +465,8 @@ function paint(data){
     row.dataset.kinds=[old.ok&&!r.ok?"new":"",altered?"changed":"",!old.ok&&r.ok?"fixed":"",!r.ok?"failed":"",r.diagnostics.some(d=>d.severity==="warning")?"warning":""].join(" ");
     add(row,"td",r.id).title=r.id;
     for(const entry of [old,r]) add(row,"td",entry.ok?(entry.diagnostics.length?"有警告":"✓ 通过"):"× 失败",entry.ok?(entry.diagnostics.length?"warn":"ok"):"bad");
-    if(activeTrial?.fixed.has(r.id))add(row,"td","试修通过","ok");
+    if(activeTrial && comparisonSession.edits.has(r.id))add(row,"td","手改通过","ok");
+    else if(activeTrial?.fixed.has(r.id))add(row,"td","试修通过","ok");
     else add(row,"td",altered?"新问题":old.ok===r.ok?(r.ok?"保持通过":"持续失败"):r.ok?"已解决":"新增失败",altered?"warn":old.ok===r.ok?"muted":r.ok?"ok":"bad");
     if((old.ok&&!r.ok)||(altered&&data.strict)) row.className="focus";
     add(add(row,"td",""),"button","查看 →").onclick=()=>{
@@ -335,6 +482,23 @@ async function files(id) {
   const map=new Map(await Promise.all(list.map(async f=>[f.name,decodeInput(await f.arrayBuffer())])));
   if(list.length!==map.size)throw Error("同一版本不能出现重复文件名");
   return selectedSamples(map);
+}
+async function checkInWorker(data,signal){
+  const worker=new Worker(workerURL,{type:embedded?"classic":"module"});
+  let timer;
+  try{
+    return await new Promise((resolve,reject)=>{
+      worker.onmessage=e=>resolve(e.data);
+      worker.onerror=e=>reject(Error(e.message||"检查器加载失败，请用离线版或本地服务器打开。"));
+      signal.onabort=()=>reject(Error("已取消检查"));
+      timer=setTimeout(()=>reject(Error("检查超时，请缩小输入或简化规则。")),10000);
+      worker.postMessage(data);
+    });
+  }finally{
+    signal.onabort=null;
+    clearTimeout(timer);
+    worker.terminate();
+  }
 }
 async function run(){
   clear();const token=revision;
@@ -353,23 +517,20 @@ async function run(){
       data.after=lastAfter=demo?samples(precision?precisionValues:[89,36,20,"5"]):b;
     }
     if(!batch && $("expected").value.trim())data.reference=$("expected").value;
-    const response=await new Promise((resolve,reject)=>{
-      worker=new Worker(workerURL,{type:embedded?"classic":"module"});
-      worker.onmessage=e=>resolve(e.data);worker.onerror=e=>reject(Error(e.message||"检查器加载失败，请用离线版或本地服务器打开。"));
-      timer=setTimeout(()=>reject(Error("检查超时，请缩小输入或简化规则。")),10000);
-      worker.postMessage(data);
-    });
+    running=new AbortController();
+    const response=await checkInWorker(data,running.signal);
     if(token!==revision)return;
     if(response.error)throw Error(response.error);
     result=response.result;brief=response.brief;
     $("status").textContent="";$("download").disabled=false;
     if(batch){
-      comparisonSession={original:{result,brief},raw:lastAfter,trial:response.trial};
+      comparisonSession={original:{result,brief},raw:lastAfter,trial:response.trial,
+        rule:data.rule,edits:new Map(),autoIds:new Set()};
       displayComparison(false);
     }
     else{show(result,"当前输出");$("fix").disabled=!result.repair.applied.length}
   }catch(e){if(token===revision)$("status").textContent=e.message}
-  finally{if(token===revision){clearTimeout(timer);worker?.terminate();$("run").disabled=false}}
+  finally{if(token===revision){running=null;$("run").disabled=false}}
 }
 function reset(){
   precisionDemo=measuredReviews=false;
@@ -397,7 +558,7 @@ $("download").onclick=()=>{
   if(!result)return;
   const a=document.createElement("a");a.download=activeTrial?"comparison-preview.json":batch?"comparison.json":"check.json";
   const report=$("privacy").value==="brief"?brief:result;
-  const payload=activeTrial?{...report,preview:{fixed:activeTrial.fixed.size,original:comparisonSession.original.brief}}:report;
+  const payload=activeTrial?{...report,preview:{fixed:activeTrial.fixed.size,manual:comparisonSession.edits.size,original:comparisonSession.original.brief}}:report;
   a.href=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 $("licensePane").ontoggle=async()=>{

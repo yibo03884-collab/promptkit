@@ -7,7 +7,7 @@ import {join} from "node:path";
 import {trialRating} from "../examples/review-run/trial.mjs";
 import {renderReview} from "../examples/review-run/render.mjs";
 import {orderReportHTML} from "../web/order-report.mjs";
-import {createEngine,compare,summary,previewRepairs,failureGroups} from "../web/engine.mjs";
+import {createEngine,compare,summary,previewRepairs,failureGroups,reviewedCopy} from "../web/engine.mjs";
 
 import {correctOrders,undoOrderChanges,checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
 import {parseJsonl,selectedSamples,samplesJsonl,failureJsonl} from "../web/samples.mjs";
@@ -798,4 +798,61 @@ test("filtered download preserves candidate order and exact raw text, without or
   assert.deepEqual(failureGroups(trial.result).all.map(row=>row.id),["二"]);
   assert.deepEqual(failureGroups(report).all.map(row=>row.id),["一","二"]);
   assert.equal(failureGroups(compare(engine,base,base)).all.length,0);
+});
+
+test("manual review reuses checked replies and matches a full strict comparison",()=>{
+  const engine=createEngine(bytes);
+  const read=name=>parseJsonl(readFileSync("examples/review-run/"+name+".jsonl","utf8"));
+  assert.ok(engine.compile(readFileSync("examples/contract/review.pcontract","utf8")).ok);
+  const base=read("a"), next=read("b"), refs=read("ratings");
+  const original=compare(engine,base,next,true,refs);
+  const snapshot=structuredClone(original);
+  const text=next.get("09").replace('"rating":3,','"rating":3.5,');
+  const edits=new Map([["09",{text,checked:engine.evaluate(text,refs.get("09"))}]]);
+  const view=reviewedCopy(original,next,null,edits);
+  assert.equal(view.result.after.passed,10);
+  assert.deepEqual(view.result.regressions,["01","05","18"]);
+  assert.deepEqual(view.result,compare(engine,base,view.revised,true,refs));
+  assert.deepEqual(original,snapshot);
+  assert.equal(JSON.parse(next.get("09")).rating,3);
+  assert.equal(failureGroups(view.result).byCode.has("C017"),false);
+  assert.doesNotMatch(JSON.stringify(view.brief),/rating|音箱/);
+  edits.clear();
+  assert.equal(reviewedCopy(original,next,null,edits),null);
+});
+
+test("manual corrections reject wrong references, invalid content, unknown IDs and passing rows",()=>{
+  const engine=createEngine(bytes);
+  assert.ok(engine.compile("version 1\nfield x number required").ok);
+  const base=new Map([["a",'{"x":1}'],["b",'{"x":1}']]);
+  const next=new Map([["a",'{"x":2}'],["b",'{"x":1}']]);
+  const original=compare(engine,base,next,false,base);
+  for(const [id,text] of [["a",'{"x":4}'],["a","{"],["b",'{"x":1.0}'],["missing",'{"x":1}']]){
+    const checked=engine.evaluate(text,base.get(id));
+    assert.throws(()=>reviewedCopy(original,next,null,new Map([[id,{text,checked}]])));
+  }
+  assert.deepEqual(original.regressions,["a"]);
+});
+
+test("undo removes only the requested edit after automatic and manual fixes are combined",()=>{
+  const engine=createEngine(bytes);
+  assert.ok(engine.compile("version 1\nfield x number required").ok);
+  const next=new Map([["c","{}"],["b",'{"x":"2"}'],["a",'{"x":"1"}']]);
+  const base=new Map([["a",'{"x":1}'],["b",'{"x":2}'],["c",'{"x":3}']]);
+  const original=compare(engine,base,next,true);
+  const auto=previewRepairs(engine,original,next);
+  const edits=new Map(), selected=new Set(["b"]);
+  for(const [id,text] of [["a",'{"x":10}'],["c",'{"x":3}']]){
+    edits.set(id,{text,checked:engine.evaluate(text)});
+  }
+  for(const [id,passed] of [["c",3],["a",2],[null,1]]){
+    const view=reviewedCopy(original,next,auto,edits,selected);
+    assert.equal(view.result.after.passed,passed);
+    assert.equal(view.revised.get("a"),edits.has("a")?'{"x":10}':next.get("a"));
+    assert.equal(view.revised.get("b"),'{"x":2}');
+    assert.deepEqual([...view.revised.keys()],["c","b","a"]);
+    assert.deepEqual(view.result,compare(engine,base,view.revised,true));
+    edits.delete(id);
+  }
+  assert.deepEqual([...auto.fixed],["a","b"]);
 });

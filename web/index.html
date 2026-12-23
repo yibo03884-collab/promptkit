@@ -151,6 +151,13 @@ body:has(#reviewDialog[open]){overflow:hidden}
 #failureDialog .expected .ratingValue,#failureDialog .expected pre{background:#eaf8f3;color:#126449}
 #failureDialog .observed .ratingValue,#failureDialog .observed pre{background:#fff1ef;color:#9e292b}
 #failureDialog .grid>div{min-width:0}
+#editReply{min-height:150px;max-height:40dvh;padding:12px;border:1px solid #a7bbd8;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;background:#f7f9fc}
+#editFeedback:empty{display:none}
+#editActions{margin-top:12px}
+#editActions .primary{background:#184fc8}
+#editOutcome{border-radius:12px;padding:16px;background:#eaf8f3;color:#126449}
+#editOutcome strong{display:block;font-size:18px}
+#editOutcome p{margin-top:6px}
 #failurePosition{font-variant-numeric:tabular-nums;min-width:5ch;text-align:center}
 @media(max-width:540px){
  #failureDialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0}
@@ -172,7 +179,7 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div id="failureReasons" role="group" aria-label="按错误原因筛选"></div>
 </div>
 <div class="pad queueBody" id="failureCase" aria-live="polite"></div>
-<div class="pad queueFoot row">
+<div class="pad queueFoot row" id="failureFooter">
 <button id="downloadFailures">下载这组（含原文）</button>
 <div class="actions"><button id="prevFailure">上一条</button><strong id="failurePosition"></strong><button id="nextFailure" class="primary">下一条</button></div>
 </div>
@@ -261,7 +268,7 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="panel pad row" id="repairBar" hidden style="margin-bottom:16px">
 <div><strong id="repairLabel" aria-live="polite"></strong><div class="muted" id="repairHint"></div></div>
 <div class="actions"><button id="openFailures" aria-haspopup="dialog" hidden>逐条核对</button><button id="tryBatch" class="primary">试修并复查</button>
-<button id="restoreBatch" hidden>返回原结果</button><button id="saveBatch" class="primary" hidden>下载副本（含原文）</button></div>
+<button id="undoReviewed" hidden>撤销上次手改</button><button id="restoreBatch" hidden>返回原结果</button><button id="saveBatch" class="primary" hidden>下载副本（含原文）</button></div>
 </div>
 <div class="panel" id="tablebox"><div class="row pad"><h2 id="caption">订单提取 · 示例数据</h2><div class="filters"><button id="reviewCases" hidden>核对实测回复</button><button id="precisionDemo" hidden>试试长小数</button><input type="search" id="query" placeholder="搜索样本 ID" aria-label="搜索样本 ID"><select id="filter" aria-label="筛选结果"><option value="all">全部样本</option><option value="new">新增失败</option><option value="changed">原有失败中新出现错误</option><option value="fixed">已解决</option><option value="failed">新版所有失败</option><option value="warning">新版有警告</option></select></div><span id="summary"></span></div>
 <div style="overflow:auto"><table><thead><tr><th>样本 ID</th><th>原版本</th><th>新版本</th><th>变化</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table><p id="empty" class="pad muted" hidden>没有符合条件的样本。</p></div></div>
@@ -283,6 +290,6 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.14 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.15 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>
