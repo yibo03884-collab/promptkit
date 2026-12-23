@@ -59,6 +59,61 @@ test("Wasm locates the first snapshot change in Unicode text with mixed line end
   }
   assert.equal(count,400);
 });
+test("pasted JSON and quoted snapshots both preserve the exact JSON spelling",()=>{
+  const parts=["","\\",'"',"\n","\r","\t","\\n","🙂","猫","\\\""];
+  let checked=0;
+  for(const a of parts)for(const b of parts)for(const c of parts){
+    const text=JSON.stringify({x:a+b+c,'a"b':["\\",c]});
+    for(const value of [text,JSON.stringify(text)]){
+      assert.ok(engine.compile("version 1\nfield x string required\nsnapshot "+value).ok);
+      assert.ok(engine.evaluate(text).ok,text);
+      checked++;
+    }
+  }
+  assert.equal(checked,2000);
+});
+test("literal backslash n and newline remain distinct in strict paired comparisons",()=>{
+  const literal=JSON.stringify({x:"A\\nB"}),newline=JSON.stringify({x:"A\nB"});
+  const rule="version 1\nfield x string required\nsnapshot "+literal;
+  assert.ok(engine.compile(rule).ok);
+  const before=new Map([["order",literal]]);
+  const after=new Map([["order",newline]]);
+  assert.deepEqual(compare(engine,before,after,true).regressions,["order"]);
+  assert.deepEqual(compare(engine,after,before,true).improvements,["order"]);
+  const other=new Map([["order",JSON.stringify({x:"A\tB"})]]);
+  assert.ok(compare(engine,after,other,false).ok);
+  const strict=compare(engine,after,other,true);
+  assert.equal(strict.ok,false);
+  assert.deepEqual(strict.newErrors[0].diagnostics.map(d=>d.code),["C009"]);
+});
+test("CLI, suite and JSONL comparisons agree on verbatim JSON snapshots",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-verbatim-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const c=join(dir,"rule.pcontract"),f=join(dir,"one.json");
+  const a=join(dir,"before.jsonl"),b=join(dir,"after.jsonl");
+  const text=JSON.stringify({x:'运单 "A01"\nC:\\temp\\orders\\n'});
+  const rule="version 1\nfield x string required\nsnapshot "+text;
+  const row=value=>JSON.stringify({id:"order",text:value})+"\n";
+  writeFileSync(c,rule);
+  writeFileSync(f,text);
+  writeFileSync(a,row(text));
+  writeFileSync(b,row(text.replace("A01","A02")));
+  assert.equal(cli(0,c,f).ok,true);
+  assert.equal(cli(0,"--suite",a,c).passed,1);
+  assert.deepEqual(cli(1,"--compare",a,b,c,"--strict").regressions,["order"]);
+  const js=spawnSync(process.execPath,["dist/cli.js"],{env:{...process.env,PK_CONTRACT:rule,PK_OUTPUT:text,PK_SUITE:undefined},encoding:"utf8"});
+  assert.equal(js.status,0,js.stdout);
+  assert.match(js.stdout,/本次检查\s+PASS\s+8\/8/);
+  const encoded=rule.replaceAll("\\","\\\\").replaceAll("\n","\\n");
+  for(const source of [rule,rule.replaceAll("\n","\r\n"),encoded]){
+    const direct=spawnSync(process.execPath,["dist/cli.js",source,text],{env:{...process.env,PK_SUITE:undefined},encoding:"utf8"});
+    assert.equal(direct.status,0,direct.stdout);
+    assert.match(direct.stdout,/本次检查\s+PASS\s+8\/8/);
+  }
+  const bad=spawnSync(process.execPath,["dist/cli.js"],{env:{...process.env,PK_CONTRACT:rule,PK_OUTPUT:text.replace("A01","A02"),PK_SUITE:undefined},encoding:"utf8"});
+  assert.equal(bad.status,1,bad.stdout);
+  assert.match(bad.stdout,/C009/);
+});
 test("CLI shows the changed digit and rejects a conflicting second snapshot",()=>{
   const dir=mkdtempSync(join(tmpdir(),"pk-snapshot-"));
   try{

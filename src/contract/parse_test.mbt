@@ -297,3 +297,39 @@ test "snapshot cannot silently override a previous baseline" {
     assert_eq(p.column, 3)
   }
 }
+
+///|
+test "snapshot retains JSON string escapes in a pasted object" {
+  for
+    text in [
+      "{\"x\":\"first\\nsecond\"}", "{\"x\":\"C:\\\\temp\\\\file\"}", "{\"x\":\"🙂\\\"猫\\\"\"}",
+      "{\"x\":\"A\\\\nB\"}", "{\"x\":[{\"a\\\"b\":\"\\\\\\\"\\t\\r\"}],\"y\":1.20}",
+    ] {
+    guard @contract.compile_contract(
+        "version 1\nfield x any required\nsnapshot " + text,
+      )
+      is Ok(c) else {
+      abort("fixture")
+    }
+    assert_eq(c.snapshot, Some(text))
+  }
+}
+
+///|
+test "snapshot preserves inner escapes while allowing structural newlines" {
+  let src = "version 1\nfield x string required\nsnapshot {\\n  \"x\":\"a\\nb\"\\n}"
+  guard @contract.compile_contract(src) is Ok(c) else { abort("fixture") }
+  assert_eq(c.snapshot, Some("{\n  \"x\":\"a\\nb\"\n}"))
+}
+
+///|
+test "snapshot still decodes explicitly quoted and legacy escaped objects" {
+  let rule = "version 1\nfield x string required\nsnapshot "
+  let body = "{\\\"x\\\":\\\"a\\\\nb\\\"}"
+  for value in [body, "\"" + body + "\""] {
+    guard @contract.compile_contract(rule + value) is Ok(c) else {
+      abort("fixture")
+    }
+    assert_eq(c.snapshot, Some("{\"x\":\"a\\nb\"}"))
+  }
+}

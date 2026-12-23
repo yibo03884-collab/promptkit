@@ -51,8 +51,12 @@ fn demo_fenced() -> String {
 }
 
 ///|
-/// 把命令行里的 `\n` 还原成换行。
+/// A multiline argument already contains the contract as written. Only
+/// single-line command arguments use an extra layer of shell escapes.
 fn decode_escapes(text : String) -> String {
+  if text.contains("\n") {
+    return text
+  }
   let buf = StringBuilder()
   let cs = text.to_array()
   let mut i = 0

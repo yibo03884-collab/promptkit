@@ -452,3 +452,17 @@ test "snapshot column is local to the line but offset uses original CRLF" {
   assert_eq(p.column, 6)
   assert_eq(p.offset, 8)
 }
+
+///|
+test "snapshot distinguishes a literal backslash n from an encoded line break" {
+  let literal = "{\"x\":\"a\\\\nb\"}"
+  let newline = "{\"x\":\"a\\nb\"}"
+  for (expected, other) in [(literal, newline), (newline, literal)] {
+    let src = "version 1\nfield x string required\nsnapshot " + expected
+    guard @contract.compile_contract(src) is Ok(c) else { abort("fixture") }
+    let changed = @check.check(c, other)
+    assert_false(changed.ok)
+    assert_eq(changed.diags[0].code, "C009")
+    assert_true(@check.check(c, expected).ok)
+  }
+}

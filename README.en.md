@@ -10,6 +10,16 @@ Open the [offline workbench](dist/promptkit.html) and choose **单条检查 → 
 
 Declare one `snapshot` per contract. C009 reports the first mismatch using one-based lines and Unicode code point columns. CRLF and LF compare equal and trailing newlines are ignored. Spacing and key order still matter. Use a reference to compare only selected fields.
 
+Paste a one-line JSON object directly after `snapshot` to preserve the JSON escapes inside strings. For example, copy the object below verbatim into the output box. It passes. Changing `\n` to `\\n` changes a line break into a literal backslash and n, so the check fails.
+
+~~~text
+version 1
+field note string required
+snapshot {"note":"他说\"收到\"\n保存到 C:\\temp"}
+~~~
+
+If you enclose the entire snapshot in double quotes, escape its contents one additional time.
+
 ## Review failures by cause
 
 In the [offline workbench](dist/promptkit.html) select **版本对比 → 核对实测回复**. The [review dialog](docs/failure-review.png) opens on the rating mismatch in reply 09. Of 20 candidate replies, 11 failed. Reply 20 has both a length and a type error. A reply counts once within each cause.

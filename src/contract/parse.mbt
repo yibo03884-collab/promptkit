@@ -54,7 +54,7 @@ fn rest_of_line(cs : Array[Char], start : Int32) -> String {
 }
 
 ///|
-/// 去掉包裹的引号并还原常见转义。没有引号时原样返回。
+/// 去掉可选的外层引号并还原契约中的常见转义。
 fn unquote(text : String) -> String {
   let quoted = text.length() >= 2 &&
     text[0:1] == "\"" &&
@@ -498,6 +498,50 @@ fn parse_global_pattern(
 }
 
 ///|
+/// Pasted JSON owns escapes inside its strings. Decode contract line breaks
+/// only between tokens. Do not parse and reserialize the object, since a
+/// snapshot must preserve whitespace, key order and numeric spelling.
+fn snapshot_text(text : String) -> String {
+  if !text.has_prefix("{") {
+    return unquote(text)
+  }
+  if !text.contains("\\") {
+    return text
+  }
+  let buf = StringBuilder()
+  let mut in_string = false
+  let mut escaped = false
+  for c in text {
+    if escaped {
+      escaped = false
+      if in_string {
+        buf.write_char('\\')
+        buf.write_char(c)
+      } else {
+        match c {
+          'n' => buf.write_char('\n')
+          'r' => buf.write_char('\r')
+          't' => buf.write_char('\t')
+          // Legacy contracts can escape the delimiters of every key.
+          _ => return unquote(text)
+        }
+      }
+    } else if c == '\\' {
+      escaped = true
+    } else {
+      if c == '"' {
+        in_string = !in_string
+      }
+      buf.write_char(c)
+    }
+  }
+  if escaped {
+    buf.write_char('\\')
+  }
+  buf.to_string()
+}
+
+///|
 fn parse_snapshot(
   st : State,
   toks : Array[(String, Int32)],
@@ -518,7 +562,7 @@ fn parse_snapshot(
     )
     return
   }
-  st.snapshot = Some(unquote(text))
+  st.snapshot = Some(snapshot_text(text))
 }
 
 ///|
