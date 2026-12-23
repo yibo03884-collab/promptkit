@@ -1,4 +1,10 @@
 // No WASI, environment variables or network access inside the validator.
+export function formatInputDiagnostic(d) {
+  if(!d)return "请检查输入";
+  const pos=d.line>0 && d.column>0?"第 "+d.line+" 行第 "+d.column+" 列 · ":"";
+  return d.code+" · "+pos+d.message;
+}
+
 export function createEngine(bytes) {
   const module = new WebAssembly.Module(bytes);
   const wasm = new WebAssembly.Instance(module).exports;
@@ -19,7 +25,7 @@ export function createEngine(bytes) {
   }
   function reference(expected,text,action="reference"){
     const r=call(action,text,expected);
-    if(r.invalid)throw Error("参考答案无效 · "+(r.diagnostics[0]?.message??"请检查输入"));
+    if(r.invalid)throw Error("参考答案无效 · "+formatInputDiagnostic(r.diagnostics[0]));
     return r;
   }
   function evaluate(text,expected){

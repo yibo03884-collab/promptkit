@@ -7,7 +7,7 @@ import {join} from "node:path";
 import {trialRating} from "../examples/review-run/trial.mjs";
 import {renderReview} from "../examples/review-run/render.mjs";
 import {orderReportHTML} from "../web/order-report.mjs";
-import {createEngine,compare,summary,previewRepairs,failureGroups,reviewedCopy,recheckProgress} from "../web/engine.mjs";
+import {formatInputDiagnostic,createEngine,compare,summary,previewRepairs,failureGroups,reviewedCopy,recheckProgress} from "../web/engine.mjs";
 
 import {correctOrders,undoOrderChanges,checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
 import {parseJsonl,selectedSamples,samplesJsonl,failureJsonl,reviewProgress,parseReviewProgress,rememberReview} from "../web/samples.mjs";
@@ -334,6 +334,12 @@ test("reference rechecks repairs and never silently substitutes the expected ans
   assert.throws(()=>engine.reference('{"a":3,"/a":4}',"{}"),/参考答案无效/);
   assert.ok(engine.reference('{"a":null}','{"a":null}').ok);
   assert.equal(engine.evaluate("{",expected).diagnostics.length,1);
+});
+test("show the diagnostic code and field location for invalid user input",()=>{
+  const issue=engine.compile("version 1\nfield /~~01 number optional").diagnostics[0];
+  assert.match(formatInputDiagnostic(issue),/^P006 · 第 2 行第 7 列 · 路径/);
+  assert.throws(()=>engine.reference('{\n  "/~~01":1}',"{}"),/参考答案无效 · C015 · 第 2 行第 3 列/);
+  assert.equal(formatInputDiagnostic({code:"P001",line:0,column:0,message:"缺少版本"}),"P001 · 缺少版本");
 });
 test("contract and reference accept exactly the well-formed pointer escapes",()=>{
   // The grammar checks the raw spelling independently of MoonBit's scanner.
