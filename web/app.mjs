@@ -1,3 +1,4 @@
+import {orderReportHTML} from "./order-report.mjs";
 import {createEngine} from "./engine.mjs";
 import {checkOrders,ordersText,reconcileOrders,correctOrders,undoOrderChanges,orderDifferences} from "./orders.mjs";
 import {decodeInput,selectedSamples} from "./samples.mjs";
@@ -304,7 +305,7 @@ reviewOrders(initialOrders,true);
 const exampleOriginal="订单号\t金额\nA01\t89.90\nA02\t36.80\nA03\t20.50\nA04\t5.00";
 const exampleAI="订单号\t金额\nA04\t5\nA02\t63.80\nA01\t89.90\nA03\t20.50";
 const swapAI="订单号\t金额\nA04\t5\nA02\t20.50\nA01\t89.90\nA03\t36.80";
-let pairReport=null, differencesOnly=false, demoTables=true;
+let pairReport=null, initialPair=null, differencesOnly=false, demoTables=true;
 const pairHistory=[];
 function openPairs(){
   clear();resetUndo();
@@ -313,6 +314,7 @@ function openPairs(){
 }
 function editPairTables(){
   pairReport=null;
+  if(!pairHistory.length)initialPair=null;
   $("pairChoices").replaceChildren();
   $("pairAlert").textContent="";
   $("pairEdit").hidden=false;$("pairResult").hidden=true;
@@ -349,6 +351,7 @@ function runPairCheck(){
 }
 function displayPair(report){
   pairReport=report;
+  if(!pairHistory.length)initialPair=report;
   const {counts:c,rows,ok,totals:t}=report;
   $("pairEdit").hidden=true;$("pairResult").hidden=false;
   $("pairCopyText").hidden=true;$("pairCopyText").value="";$("pairAlert").textContent="";
@@ -464,6 +467,33 @@ $("confirmPair").onclick=()=>{
   if(!ids.length)return;
   $("pairDialog").close();
   applyPairChanges(ids);
+};
+function refreshSavePreview(){
+  const details=$("saveDetails").checked;
+  $("saveHint").textContent=details?"明细含每笔订单更正前后的金额，请确认保存位置。":"只保存笔数，不包含订单号、金额或表格原文。";
+  $("saveDownload").textContent=details?"下载明细报告":"下载统计报告";
+  $("savePreview").srcdoc=orderReportHTML(initialPair,pairReport,{details,demo:demoTables});
+}
+$("savePair").onclick=()=>{
+  if(!pairReport)return;
+  $("saveDetails").checked=false;
+  refreshSavePreview();
+  $("saveDialog").showModal();
+};
+$("saveDetails").onchange=refreshSavePreview;
+$("closeSave").onclick=()=>$("saveDialog").close();
+$("saveDialog").onclose=()=>{
+  if($("saveDialog").open)return;
+  $("savePreview").removeAttribute("srcdoc");
+  $("saveDetails").checked=false;
+};
+$("saveDownload").onclick=()=>{
+  if(!$("saveDialog").open || !pairReport)return;
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([$("savePreview").srcdoc],{type:"text/html;charset=utf-8"}));
+  link.download=$("saveDetails").checked?"promptkit-订单明细.html":"promptkit-核对统计.html";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
 $("copyPair").onclick=async()=>{
   const current=pairReport;

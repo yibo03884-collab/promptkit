@@ -6,6 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {trialRating} from "../examples/review-run/trial.mjs";
 import {renderReview} from "../examples/review-run/render.mjs";
+import {orderReportHTML} from "../web/order-report.mjs";
 import {createEngine,compare,summary} from "../web/engine.mjs";
 
 import {correctOrders,undoOrderChanges,checkOrders,ordersText,reconcileOrders,orderDifferences,replaceOrderAmount} from "../web/orders.mjs";
@@ -586,4 +587,49 @@ test("a 500-order correction is rechecked and reversible in one step",()=>{
   assert.equal(result.report.totals.observed,"499999999999995.00");
   assert.equal(result.output,source.split("\n").reverse().join("\n"));
   assert.equal(undoOrderChanges(result.output,result.changes),output);
+});
+
+test("default order report reads counts only, even when details exist",()=>{
+  const report=reconcileOrders(engine,"private-918 123456.78","private-918 999999.01");
+  const countsOnly={counts:report.counts,get totals(){throw Error("totals read")},get rows(){throw Error("rows read")}};
+  const safe=orderReportHTML(countsOnly,countsOnly);
+  assert.equal(safe,orderReportHTML(report,report));
+  assert.doesNotMatch(safe,/private-918|123456\.78|999999\.01|<script|https?:\/\//);
+  assert.match(safe,/还有 1 笔需要核实/);
+  assert.match(safe,/default-src 'none'/);
+  assert.doesNotMatch(orderReportHTML(report,report,{details:"false"}),/private-918/);
+});
+test("explicit details show original and current amounts by ID with missing and extra rows",()=>{
+  const source="003 7.50\nB 4\nC 5\nD 8", output="Z 0\nC 5.00\nB 9\n003 6.00";
+  const start=reconcileOrders(engine,source,output);
+  const edit=correctOrders(engine,source,output,["003"]);
+  const html=orderReportHTML(start,edit.report,{details:true});
+  assert.match(html,/还有 3 笔需要核实/);
+  assert.match(html,/已更正<b>1<\/b>/);
+  assert.match(html,/003<\/th><td>7.50<\/td><td>6.00<\/td><td>7.50<\/td><td>已更正/);
+  assert.match(html,/D<\/th><td>8<\/td><td>—<\/td><td>—<\/td><td>漏单/);
+  assert.match(html,/Z<\/th><td>—<\/td><td>0<\/td><td>0<\/td><td>多单/);
+  assert.ok(html.indexOf("B</th>")<html.indexOf("003</th>"));
+  const restored=undoOrderChanges(edit.output,edit.changes);
+  assert.equal(orderReportHTML(start,reconcileOrders(engine,source,restored),{details:true}),orderReportHTML(start,start,{details:true}));
+});
+test("detailed order reports escape text and keep the exact decimal representation",()=>{
+  const report=engine.reconcile([["<img src=x>&","999999999999.99"]],[["<img src=x>&","999999999999.98"]]);
+  const html=orderReportHTML(report,report,{details:true});
+  assert.match(html,/&lt;img src=x&gt;&amp;/);
+  assert.doesNotMatch(html,/<img|<script/);
+  assert.match(html,/999999999999\.98/);
+  assert.match(html,/少写 0.01 元/);
+});
+
+test("published order report reproduces the two corrected demo rows without hidden inputs",()=>{
+  const original=readFileSync("examples/compare/original.tsv","utf8");
+  const swapped=readFileSync("examples/compare/swapped.tsv","utf8");
+  const before=reconcileOrders(engine,original,swapped);
+  const after=correctOrders(engine,original,swapped,["A02","A03"]).report;
+  const report=orderReportHTML(before,after,{details:true,demo:true});
+  assert.equal(report,readFileSync("docs/order-report.html","utf8"));
+  assert.equal((report.match(/class="r1"/g)??[]).length,2);
+  assert.match(report,/全部 4 笔核对一致/);
+  assert.doesNotMatch(report,/<script|<input|<iframe|<form|<img|https?:\/\//);
 });
