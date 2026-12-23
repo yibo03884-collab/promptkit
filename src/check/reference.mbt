@@ -100,10 +100,7 @@ fn reference_fields(text : String) -> Result[Array[Member], Array[@diag.Diag]] {
     } else {
       "/" + key.replace_all(old="~", new="~0").replace_all(old="/", new="~1")
     }
-    if pointer
-      .replace_all(old="~0", new="")
-      .replace_all(old="~1", new="")
-      .contains("~") {
+    if !@contract.valid_field_path(key) {
       return Err([
         @diag.Diag::error_at(
           "C015",

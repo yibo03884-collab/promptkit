@@ -258,3 +258,27 @@ test "reject conflicting modifiers and equivalent pointer aliases" {
     is Err(_),
   )
 }
+
+///|
+test "field paths validate escapes before decoding adjacent tokens" {
+  for path in ["/~~01", "/a/~~0~01", "/~0~~01", "/~/1", "/x~", "/~2"] {
+    guard @contract.compile_contract(
+        "version 1\nfield " + path + " number optional",
+      )
+      is Err(ds) else {
+      abort("accepted invalid path " + path)
+    }
+    assert_eq(ds[0].code, "P006")
+    guard ds[0].pos is Some(p) else { abort("missing field position") }
+    assert_eq(p.line, 2)
+    assert_eq(p.column, 7)
+  }
+  for name in ["~~01", "/~0~01", "/~01", "/~1~0", "/a//b", "/猫~0~1"] {
+    assert_true(
+      @contract.compile_contract(
+        "version 1\nfield " + name + " number required",
+      )
+      is Ok(_),
+    )
+  }
+}

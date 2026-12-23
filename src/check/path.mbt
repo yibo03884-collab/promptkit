@@ -4,6 +4,9 @@ pub fn resolve_member(members : Array[Member], name : String) -> Member? {
   if !name.has_prefix("/") {
     return find_member(members, name)
   }
+  if !@contract.valid_field_path(name) {
+    return None
+  }
   let mut value = Value::VObj(members)
   let mut last : Member? = None
   let mut first = true

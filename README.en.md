@@ -110,7 +110,7 @@ field /order/total number required min 0
 field status string required enum paid,pending
 ```
 
-Plain field names are literal. Leading slashes select JSON Pointer paths, including array indices. Numbers use double precision and inclusive limits. The engine checks structure, types, enums, length, regular expressions, forbidden words and snapshots. It does not judge semantics. Recognized wrappers are warnings. Inspect suggested edits before using them. Reduction first tries removing lines and then tries up to 96 structural edits on object members and trailing array elements. It preserves the diagnostic multiset. Reduced text is not anonymized.
+Plain field names are literal. Leading slashes select JSON Pointer paths, including array indices. Escape `~` as `~0` and `/` as `~1`. For example, `/a~1b/~01` selects the number in `{"a/b":{"~1":2}}`. Invalid escapes are configuration errors in both contracts and references. Numbers use double precision and inclusive limits. The engine checks structure, types, enums, length, regular expressions, forbidden words and snapshots. It does not judge semantics. Recognized wrappers are warnings. Inspect suggested edits before using them. Reduction first tries removing lines and then tries up to 96 structural edits on object members and trailing array elements. It preserves the diagnostic multiset. Reduced text is not anonymized.
 
 ## Build and verify
 

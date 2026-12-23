@@ -335,6 +335,43 @@ test("reference rechecks repairs and never silently substitutes the expected ans
   assert.ok(engine.reference('{"a":null}','{"a":null}').ok);
   assert.equal(engine.evaluate("{",expected).diagnostics.length,1);
 });
+test("contract and reference accept exactly the well-formed pointer escapes",()=>{
+  // The grammar checks the raw spelling independently of MoonBit's scanner.
+  const grammar=/^\/(?:[^~]|~[01])*$/u;
+  let checked=0;
+  function visit(path,remaining){
+    const valid=grammar.test(path);
+    const result=engine.compile("version 1\nfield "+path+" number optional");
+    assert.equal(result.ok,valid,path);
+    const reference=JSON.stringify({[path]:1});
+    if(valid){
+      // A valid path can be absent. It must not be treated as a bad reference.
+      assert.equal(engine.reference(reference,"{}").diagnostics[0].code,"C016",path);
+    }else{
+      assert.equal(result.diagnostics[0].code,"P006",path);
+      assert.throws(()=>engine.reference(reference,"{}"),/参考答案无效/,path);
+    }
+    checked++;
+    if(remaining)for(const ch of "~01/猫")visit(path+ch,remaining-1);
+  }
+  visit("/",5);
+  assert.equal(checked,3906);
+});
+test("CLI flags malformed paths as configuration errors, even for optional fields",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-path-"));
+  try{
+    const c=join(dir,"contract"), f=join(dir,"output.json"), ref=join(dir,"reference.json");
+    writeFileSync(f,'{"~~1":1,"~1":2,"/":3}');
+    writeFileSync(c,"version 1\nfield /~~01 number optional");
+    const issue=cli(2,c,f).diagnostics[0];
+    assert.deepEqual([issue.code,issue.line,issue.column],["P006",2,7]);
+    writeFileSync(c,"version 1\nfield /~0~01 number required");
+    writeFileSync(ref,'{"/~~01":1}');
+    assert.match(cli(2,c,f,"--reference",ref).message,/参考答案无效/);
+    writeFileSync(ref,'{"/~0~01":1,"/~01":2,"/~1":3}');
+    assert.ok(cli(0,c,f,"--reference",ref).referenceOk);
+  }finally{rmSync(dir,{recursive:true,force:true})}
+});
 test("CLI single and suite reference cases reject missing pairs and invalid input without leaking into summaries",()=>{
   const dir=mkdtempSync(join(tmpdir(),"pk-expect-"));
   try{

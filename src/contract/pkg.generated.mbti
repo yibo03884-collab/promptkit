@@ -9,6 +9,8 @@ import {
 // Values
 pub fn compile_contract(String) -> Result[Contract, Array[@diag.Diag]]
 
+pub fn valid_field_path(String) -> Bool
+
 pub fn wildcard_name() -> String
 
 // Errors

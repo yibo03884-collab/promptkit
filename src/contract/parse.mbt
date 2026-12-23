@@ -170,6 +170,28 @@ fn parse_version(
 }
 
 ///|
+/// Plain names are literal. In a pointer each '~' consumes exactly one
+/// following '0' or '1'. Deleting valid pairs first can join unrelated
+/// characters and turn an invalid escape such as '~~01' into '~1'.
+pub fn valid_field_path(name : String) -> Bool {
+  if !name.has_prefix("/") {
+    return true
+  }
+  let mut escaped = false
+  for ch in name {
+    if escaped {
+      if ch != '0' && ch != '1' {
+        return false
+      }
+      escaped = false
+    } else {
+      escaped = ch == '~'
+    }
+  }
+  !escaped
+}
+
+///|
 fn parse_field(
   st : State,
   toks : Array[(String, Int32)],
@@ -214,15 +236,8 @@ fn parse_field(
   if name == "*" {
     st.err("P006", "字段名 * 保留给全局规则", sm.pos_at(name_off))
   }
-  if name.has_prefix("/") {
-    let tail = name.replace_all(old="~0", new="").replace_all(old="~1", new="")
-    if tail.contains("~") {
-      st.err(
-        "P006",
-        "路径中的 ~ 只能写成 ~0 或 ~1",
-        sm.pos_at(name_off),
-      )
-    }
+  if !valid_field_path(name) {
+    st.err("P006", "路径中的 ~ 只能写成 ~0 或 ~1", sm.pos_at(name_off))
   }
   let mut minimum : Double? = None
   let mut maximum : Double? = None

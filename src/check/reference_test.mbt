@@ -99,3 +99,33 @@ test "each missing reference has a diagnostic, including at the same position" {
     assert_true(d.pos == r.diags[0].pos)
   }
 }
+
+///|
+test "bad reference escapes never match real keys or become missing fields" {
+  for name in ["/~~01", "/~~0~01", "/x/~0~~01", "/~/1", "/x~", "/~2"] {
+    guard @check.check_reference("{\"" + name + "\":1}", "{\"~~1\":1}")
+      is Err(ds) else {
+      abort("accepted invalid reference " + name)
+    }
+    assert_eq(ds[0].code, "C015")
+    guard ds[0].pos is Some(p) else { abort("missing reference position") }
+    assert_eq(p.column, 2)
+  }
+  let output = "{\"~~1\":1,\"~1\":2,\"/\":3,\"~~01\":4}"
+  assert_true(
+    reference_result("{\"/~0~01\":1,\"/~01\":2,\"/~1\":3,\"~~01\":4}", output).ok,
+  )
+  assert_false(reference_result("{\"/~01\":3}", output).ok)
+}
+
+///|
+test "direct resolution requires well formed pointer escapes" {
+  guard @check.parse_json_document("{\"~~1\":1,\"~2\":2}") is Ok(doc) else {
+    abort("bad fixture")
+  }
+  guard doc.node.value is VObj(ms) else { abort("object expected") }
+  assert_true(@check.resolve_member(ms, "/~~01") is None)
+  assert_true(@check.resolve_member(ms, "/~2") is None)
+  assert_true(@check.resolve_member(ms, "/~0~01") is Some(_))
+  assert_true(@check.resolve_member(ms, "~2") is Some(_))
+}
