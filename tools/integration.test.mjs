@@ -59,6 +59,65 @@ test("Wasm locates the first snapshot change in Unicode text with mixed line end
   }
   assert.equal(count,400);
 });
+test("UTF-8 BOMs on rules, references and output files do not change batch verdicts",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-bom-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const [before,after,refs]=["before","after","refs"].map(name=>join(dir,name));
+  for(const d of [before,after,refs])mkdirSync(d);
+  const c=join(dir,"rule.pcontract"),jsonl=join(dir,"after.jsonl");
+  const bom="\uFEFF",text='{"x":"猫🙂"}',name="reply.json";
+  const rule="version 1\r\nfield x string required\r\nsnapshot "+text;
+  writeFileSync(c,bom+rule);
+  writeFileSync(join(before,name),text);
+  writeFileSync(join(after,name),bom+text);
+  writeFileSync(join(refs,name),bom+text);
+  writeFileSync(jsonl,bom+JSON.stringify({id:name,text})+"\r\n");
+  const one=cli(0,c,join(after,name),"--reference",join(refs,name));
+  assert.equal(one.referenceOk,true);
+  assert.equal(one.repair.output,text);
+  assert.deepEqual(one.diagnostics,[]);
+  assert.deepEqual(cli(0,"--suite",after,c,"--reference",refs),cli(0,"--suite",before,c,"--reference",refs));
+  const args=[c,"--strict","--reference",refs];
+  const pair=cli(0,"--compare",before,after,...args);
+  assert.deepEqual(pair.before,pair.after);
+  assert.deepEqual(pair,cli(0,"--compare",before,jsonl,...args));
+  writeFileSync(join(after,name),bom+'{"x":"猫😺"}');
+  const changed=cli(1,"--compare",before,after,...args);
+  assert.deepEqual(changed.regressions,[name]);
+  assert.deepEqual(changed.after.results[0].diagnostics.map(d=>d.code),["C009","C017"]);
+});
+test("a JSONL signature is metadata, U+FEFF inside a reply is not",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"pk-mark-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const c=join(dir,"rule"),a=join(dir,"a.jsonl"),b=join(dir,"b.jsonl");
+  const bom="\uFEFF",text='{"x":"ab"}';
+  const row=text=>JSON.stringify({id:"a",text})+"\n";
+  writeFileSync(c,"version 1\nfield x string required\nsnapshot "+text);
+  writeFileSync(a,bom+row(text));
+  for(const raw of [bom+text,'{"x":"a'+bom+'b"}']){
+    writeFileSync(b,bom+row(raw));
+    const result=cli(1,"--compare",a,b,c);
+    const d=result.after.results[0].diagnostics.find(d=>d.code==="C009");
+    assert.deepEqual(result.regressions,["a"]);
+    assert.match(d.message,/U\+FEFF/);
+    assert.equal(d.column,raw.indexOf(bom)+1);
+  }
+  writeFileSync(b,bom+bom+row(text));
+  assert.match(cli(2,"--compare",a,b,c).message,/JSONL 第 1 行/);
+});
+test("BOM handling cannot hide invalid input or alter JSON keys or string values",()=>{
+  const bom="\uFEFF",rule="version 1\nfield x string required";
+  assert.ok(!engine.compile(bom+bom+rule).ok);
+  assert.ok(engine.compile(bom+rule).ok);
+  const plain='{"x":"ok"}';
+  for(const marked of ['{"x":"o'+bom+'k"}','{"x'+bom+'":"ok"}']){
+    assert.ok(engine.reference(bom+marked,marked).ok);
+    assert.ok(!engine.reference(bom+marked,plain).ok);
+  }
+  assert.throws(()=>engine.reference(bom+bom+plain,plain),/参考答案无效/);
+  assert.throws(()=>engine.reference(bom+'{"/~2":1}',plain),/C015 · 第 1 行第 2 列/);
+  assert.equal(engine.compile(bom+"oops\n"+rule).diagnostics[0].column,1);
+});
 test("pasted JSON and quoted snapshots both preserve the exact JSON spelling",()=>{
   const parts=["","\\",'"',"\n","\r","\t","\\n","🙂","猫","\\\""];
   let checked=0;

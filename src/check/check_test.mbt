@@ -466,3 +466,13 @@ test "snapshot distinguishes a literal backslash n from an encoded line break" {
     assert_true(@check.check(c, expected).ok)
   }
 }
+
+///|
+test "snapshot identifies an invisible BOM inside the model reply" {
+  let rule = "version 1\nfield x string required\nsnapshot {\"x\":\"ab\"}"
+  guard @contract.compile_contract(rule) is Ok(c) else { abort("fixture") }
+  let report = @check.check(c, "{\"x\":\"a\u{feff}b\"}")
+  assert_false(report.ok)
+  assert_eq(report.diags[0].code, "C009")
+  assert_true(report.diags[0].msg.contains("U+FEFF"))
+}

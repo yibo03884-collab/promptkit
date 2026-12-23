@@ -186,6 +186,7 @@ body:has(#reviewDialog[open]){overflow:hidden}
 #centPanel mark.wrong{background:#ffe2d9;color:#a32a17}
 #centPanel p{margin-top:4px}
 @media(max-width:540px){#centPanel{padding:14px}#centPanel .values{gap:18px}#centPanel button{width:100%}}
+.diff .invisibleChar{font:600 12px/1.6 Consolas,monospace;color:#633900;background:#fff0b5;border:1px dashed #995f09;border-radius:4px;padding:0 3px;margin:0 2px}
 </style></head>
 <body><header><div class="wrap"><div class="brand"><span class="mark">{✓}</span>promptkit</div>
 <nav><button id="reconcile" class="active">原单核对</button><button id="orders">订单检查</button><button id="batch">版本对比</button><button id="single">单条检查</button></nav>
@@ -333,6 +334,6 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.20 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.21 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

@@ -589,8 +589,14 @@ fn parse_semantic(
 /// `.pcontract` 源文本 → Contract。
 /// 所有解析错误一次性全部返回（不是遇到第一个就停）。
 pub fn compile_contract(source : String) -> Result[Contract, Array[@diag.Diag]] {
-  let cs = source.to_array()
-  let sm = @diag.SourceMap::new(source)
+  // File signatures are not part of the visible contract or its columns.
+  let body = if source.has_prefix("\u{feff}") {
+    source[1:].to_owned()
+  } else {
+    source
+  }
+  let cs = body.to_array()
+  let sm = @diag.SourceMap::new(body)
   let st = State::new()
   let n = cs.length()
   let mut i = 0

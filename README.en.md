@@ -108,6 +108,10 @@ node tools/promptkit.mjs --compare examples/compare/v1 examples/compare/v2 examp
 
 Single and suite modes fail on any error. Comparison fails only for a pass that became a failure. Directory pairs must contain the same nonempty set of visible filenames. The last two examples intentionally return 1. Add --strict to catch newly introduced errors in samples that already failed. It compares the multiset of error codes and messages, ignoring positions. Use --summary for aggregate counts without names, messages or output text. The browser exports this compact report by default. Invalid input paths, pairing errors and invalid contracts return 2.
 
+## UTF-8 files with a byte order mark
+
+The CLI and browser accept UTF-8 contracts, references and sample files with or without a leading BOM. A file signature does not affect a snapshot. Inside a string, U+FEFF is data. The same applies at the start of a reply stored in a JSONL `text` field. The browser labels changed U+FEFF characters in the diff and keeps the original text in saved progress.
+
 ## One file per version
 
 Pass a UTF-8 .jsonl file in place of either directory in --compare or the directory in --suite. The browser accepts one .jsonl file per version. Try [v1](examples/compare/v1.jsonl) and [v2](examples/compare/v2.jsonl) with the default contract. The second file is reversed to demonstrate pairing by exact ID.

@@ -95,7 +95,13 @@ function diff(parent,a,b,left,right,repair=false){
     const prefix=chars.slice(Math.max(0,from-60),from).join("");
     const line=add(pane,"pre",(from>60?"…":"")+prefix);
     const fragment=chars.slice(from,chars.length-end);
-    add(line,"mark",fragment.length?fragment.slice(0,500).join("")+(fragment.length>500?"…":""):"∅");
+    const mark=add(line,"mark",fragment.length?"":"∅");
+    const parts=fragment.slice(0,500).join("").split("\uFEFF");
+    for(const [index,part] of parts.entries()){
+      if(index)add(mark,"span","U+FEFF","invisibleChar").title="正文中的不可见字符，原文未改动";
+      mark.append(part);
+    }
+    if(fragment.length>500)mark.append("…");
     line.append(chars.slice(chars.length-end,chars.length-end+60).join("")+(end>60?"…":""));
   }
 }
@@ -604,7 +610,11 @@ function paint(data){
 }
 async function files(id) {
   const list=[...$(id).files];
-  const map=new Map(await Promise.all(list.map(async f=>[f.name,decodeInput(await f.arrayBuffer())])));
+  const map=new Map(await Promise.all(list.map(async f=>{
+    // JSONL containers and reference documents consume their own BOM once.
+    const keepBom=id==="refFiles" || /\.jsonl$/i.test(f.name);
+    return [f.name,decodeInput(await f.arrayBuffer(),keepBom)];
+  })));
   if(list.length!==map.size)throw Error("同一版本不能出现重复文件名");
   return selectedSamples(map);
 }

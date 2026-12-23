@@ -129,3 +129,20 @@ test "direct resolution requires well formed pointer escapes" {
   assert_true(@check.resolve_member(ms, "/~0~01") is Some(_))
   assert_true(@check.resolve_member(ms, "~2") is Some(_))
 }
+
+///|
+test "BOM at reference start is metadata but inside JSON it is data" {
+  let bom = "\u{feff}"
+  let text = "{\"x\":\"a" + bom + "b\"}"
+  let plain = "{\"x\":\"ab\"}"
+  assert_true(reference_result(bom + text, text).ok)
+  assert_false(reference_result(bom + text, plain).ok)
+  assert_true(@check.check_reference(bom + bom + text, text) is Err(_))
+  assert_true(@check.check_reference(" " + bom + text, text) is Err(_))
+  guard @check.check_reference(bom + "{\"/~2\":1}", plain) is Err(ds) else {
+    abort("invalid reference accepted")
+  }
+  assert_eq(ds[0].code, "C015")
+  guard ds[0].pos is Some(pos) else { abort("no position") }
+  assert_eq(pos.column, 2)
+}

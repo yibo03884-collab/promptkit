@@ -79,7 +79,13 @@ fn same_scalar(expected : Value, actual : Value) -> Bool {
 
 ///|
 fn reference_fields(text : String) -> Result[Array[Member], Array[@diag.Diag]] {
-  let root = match parse_whole(text) {
+  // Remove one document signature, never characters inside keys or values.
+  let body = if text.has_prefix("\u{feff}") {
+    text[1:].to_owned()
+  } else {
+    text
+  }
+  let root = match parse_whole(body) {
     Err(ds) => return Err(ds)
     Ok(node) => node
   }

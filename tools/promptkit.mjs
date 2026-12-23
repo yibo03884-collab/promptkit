@@ -21,8 +21,11 @@ const help = [
   "  --reference <file|directory|file.jsonl> for check, --suite or --compare",
   "promptkit --demo",
 ].join("\n");
+// A plain output file loses one UTF-8 signature here. Contracts, references,
+// JSONL and order tables handle their own signature at the document boundary.
 const file = path=>decodeInput(readFileSync(path),true);
-function batchInput(dir) {
+const outputFile = path=>decodeInput(readFileSync(path));
+function batchInput(dir,readSample=outputFile) {
   const stat=statSync(dir);
   if(!stat.isDirectory()){
     if(stat.isFile() && /\.jsonl$/i.test(dir))return parseJsonl(file(dir));
@@ -30,7 +33,7 @@ function batchInput(dir) {
   }
   const ids = readdirSync(dir,{withFileTypes:true})
     .filter(e=>e.isFile() && !e.name.startsWith(".")).map(e=>e.name).sort();
-  return new Map(ids.map(id=>[id,file(join(dir,id))]));
+  return new Map(ids.map(id=>[id,readSample(join(dir,id))]));
 }
 function diagnostics(list) {
   return list.map(d=>d.severity+"["+d.code+"] "+d.line+":"+d.column+" "+d.message).join("\n");
@@ -90,7 +93,7 @@ function main(){
     return 2;
   }
   const references=referencePath===undefined?undefined:
-    mode==="check"?file(referencePath):batchInput(referencePath);
+    mode==="check"?file(referencePath):batchInput(referencePath,file);
   let data;
   if (mode==="compare") {
     data=compare(engine,batchInput(argv[1]),batchInput(argv[2]),strict,references);
@@ -116,7 +119,7 @@ function main(){
       console.log("通过率："+s.passed+"/"+s.total+" = "+(s.passRate*100).toFixed(1)+"%");
     }
   } else {
-    data=engine.evaluate(file(argv[1]),references);
+    data=engine.evaluate(outputFile(argv[1]),references);
     if(!json) console.log(render(data,"本次检查"));
   }
   if(json) console.log(JSON.stringify({mode,...(brief?summary(data):data)}));

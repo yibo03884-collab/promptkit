@@ -201,6 +201,12 @@ node tools/promptkit.mjs --compare examples/compare/v1 examples/compare/v2 examp
 
 三种文件模式均支持 --json。报告包含位置、诊断、建议修复及复查结果。比较报告还含 before、after、regressions、improvements、unchangedFailures 和通过率差值 delta。**完整报告可能含输入内容。** 网页默认导出「仅统计」，CLI 使用 --summary 输出同类汇总，只保留数量、错误码分布、通过状态等信息，不含文件名、诊断消息或样本原文。修复和缩减后的文本也可能保留敏感信息，不能用于匿名化。
 
+### 带 BOM 的文件怎么核对？
+
+网页和命令行都接受带或不带 UTF-8 BOM 的契约、参考答案和样本文件。独立文件开头的一个编码标记不参与比较。把同一条回复分别保存成这两种编码，逐字核对也应通过。
+
+正文里的 U+FEFF 仍然算一个字符。例如订单号中间多出一个不可见字符，快照或参考答案会发现它。网页的差异高亮会显示 U+FEFF，保存进度保留原文。JSONL 的 `text` 是已保存的回复，开头的 U+FEFF 也算正文。
+
 ### 每个版本只用一个文件
 
 批量检查和版本对比都支持 UTF-8 的 .jsonl 文件。在「版本对比」页展开「样本、契约与严格模式」，原版本选 [v1.jsonl](examples/compare/v1.jsonl)，新版本选 [v2.jsonl](examples/compare/v2.jsonl)，点击「运行对比」。新版特意倒序排列，仍能找到第 04 号订单。

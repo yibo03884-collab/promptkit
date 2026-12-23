@@ -333,3 +333,25 @@ test "snapshot still decodes explicitly quoted and legacy escaped objects" {
     assert_eq(c.snapshot, Some("{\"x\":\"a\\nb\"}"))
   }
 }
+
+///|
+test "allow one UTF-8 BOM before a contract, never within its directives" {
+  let bom = "\u{feff}"
+  let rule = "version 1\r\nfield x string required\r\nsnapshot {\"x\":\"a" +
+    bom +
+    "b\"}"
+  guard @contract.compile_contract(bom + rule) is Ok(c) else {
+    abort("BOM-prefixed rule rejected")
+  }
+  assert_eq(c.snapshot, Some("{\"x\":\"a" + bom + "b\"}"))
+  assert_true(@contract.compile_contract(bom + bom + rule) is Err(_))
+  assert_true(
+    @contract.compile_contract("version 1\n" + bom + "field x string required")
+    is Err(_),
+  )
+  guard @contract.compile_contract(bom + "bad\n" + rule) is Err(ds) else {
+    abort("invalid directive accepted")
+  }
+  guard ds[0].pos is Some(pos) else { abort("no position") }
+  assert_eq(pos.column, 1)
+}

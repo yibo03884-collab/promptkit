@@ -290,6 +290,7 @@ fn snapshot_symbol(ch : Char?) -> String {
     Some('\r') => "回车"
     Some('\t') => "制表符"
     Some(' ') => "空格"
+    Some('\u{feff}') => "不可见字符 U+FEFF"
     Some(c) => "「" + c.to_string() + "」"
   }
 }
