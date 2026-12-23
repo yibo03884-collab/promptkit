@@ -1,0 +1,7 @@
+import {
+  "promptkit/promptkit/src/contract",
+  "promptkit/promptkit/src/check",
+  "promptkit/promptkit/src/suite",
+}
+
+pkgtype(kind: "executable")

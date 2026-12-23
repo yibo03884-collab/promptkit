@@ -14,6 +14,24 @@
 
 20 条评论由项目模拟，40 条回复由同一个本机模型生成并保存。演示只重放这些数据，不调用模型。原始统计始终保留，试改没有改变模型的实际成绩。可查阅[提示词和实验记录](examples/review-run/)，也可在[离线工作台](dist/promptkit.html)顶部点「体验评分复查」。
 
+## 用 MoonBit 复现第 09 条
+
+安装 MoonBit 后，在源码仓库根目录运行以下命令。默认使用 Wasm，无需网页、Node.js 或模型密钥。
+
+```sh
+moon run examples/quickstart
+```
+
+```text
+rating is a number = true
+reference = {"rating":3.5}
+rating matches reference = false
+C017 字段 rating 与参考答案不一致
+sample 09 reduced = {"rating":3}
+```
+
+[示例源码](examples/quickstart/main.mbt)只要求评分是数字，3 和 3.5 都能通过。加上参考答案后，程序会从整条回复中删掉商品名、摘要等无关字段，留下仍能复现错误的 `{"rating":3}`。想在自己的项目里用，可按[独立模块接入说明](examples/quickstart/)操作。
+
 ## 把同一类问题放在一起看
 
 打开[离线工作台](dist/promptkit.html)，点 **版本对比 → 核对实测回复**。第 09 条会直接显示原评分 3.5 分和 AI 写的 3 分。点「长度不符」可逐条翻看 10 条摘要。20 条新版回复中有 11 条未通过，第 20 条同时有长度和类型问题，所以各类数量不能直接相加。
@@ -293,7 +311,7 @@ node --test tools/integration.test.mjs
 node tools/consumer.mjs
 ```
 
-修改代码后先重建两个目标，再运行 `npm run sync-dist` 和 `npm run check-dist`，同步并检查引擎、工作台和实测报告。跨工具链版本可能有字节差异。独立接入示例 [consumer.mjs](tools/consumer.mjs) 仅复制源码库及模块清单，创建第二个 MoonBit 模块并实际导入测试。
+修改代码后先重建两个目标，再运行 `npm run sync-dist` 和 `npm run check-dist`，同步并检查引擎、工作台和实测报告。跨工具链版本可能有字节差异。独立接入示例 [consumer.mjs](tools/consumer.mjs) 在独立模块中导入源码库，使用 Wasm 和 JS 分别验证示例的原始回复与修正副本。
 
 ## 许可证
 

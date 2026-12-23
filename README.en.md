@@ -4,6 +4,16 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## Run the MoonBit example
+
+From the root of the source checkout, run the [quickstart](examples/quickstart/main.mbt) with MoonBit. The default Wasm target needs no browser, Node.js or model key.
+
+```sh
+moon run examples/quickstart
+```
+
+Sample 09 has a numeric rating of 3. The type check succeeds. Comparing it with the reference of 3.5 reports C017. The example removes unrelated fields and prints `sample 09 reduced = {"rating":3}`. In a copy of the example, change the rating in `reply` to 3.5 and run it again. The reference check now passes. See the [local workspace guide](examples/quickstart/) for use from a second module.
+
 ## Review conflicting amounts
 
 Open the [offline workbench](dist/promptkit.html) and choose **版本对比 → 看看金额冲突**. The first simulated reply contains `{"金额":"89"},"金额":99`. Even with 89 as the reference, the workbench preserves the entire reply for review (C014). It converts `"36"` to a number in the second reply and checks the copy again. Choose **逐条核对** to inspect the remaining conflict.
