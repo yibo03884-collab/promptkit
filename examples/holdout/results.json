@@ -1,0 +1,225 @@
+{
+  "freeze": "3f1e455727c68320a11e3f940c24510829f2391c44a28f4cbc46f5158210c251",
+  "sha256": {
+    "a.jsonl": "7910f7f020f84a887a0576ea956f91034e052f0a4d601cfbf27c118b30c80891",
+    "b.jsonl": "e2a90598b8437372aaa54c26d56008c099e7e54a37647e9ed09ab0a8798e2f0c"
+  },
+  "stops": {
+    "a.jsonl": {
+      "eogToken": 200,
+      "maxTokens": 0
+    },
+    "b.jsonl": {
+      "eogToken": 200,
+      "maxTokens": 0
+    }
+  },
+  "replies": 400,
+  "distinctTexts": 319,
+  "all": {
+    "pairs": 200,
+    "a": {
+      "pass": 178,
+      "wrong": 20,
+      "invalid": 2
+    },
+    "b": {
+      "pass": 185,
+      "wrong": 14,
+      "invalid": 1
+    },
+    "delta": 7,
+    "formatOnly": {
+      "a": 198,
+      "b": 199,
+      "ok": true,
+      "improvements": [
+        "H097"
+      ],
+      "regressions": []
+    },
+    "improvements": 10,
+    "regressions": 3,
+    "both": 175,
+    "neither": 12,
+    "silentRegressions": 3,
+    "ok": false,
+    "ids": {
+      "improvements": [
+        "H081",
+        "H141",
+        "H142",
+        "H171",
+        "H172",
+        "H173",
+        "H174",
+        "H177",
+        "H179",
+        "H191"
+      ],
+      "regressions": [
+        "H061",
+        "H082",
+        "H094"
+      ],
+      "silent": [
+        "H061",
+        "H082",
+        "H094"
+      ]
+    }
+  },
+  "groups": {
+    "control": {
+      "pairs": 50,
+      "a": {
+        "pass": 50,
+        "wrong": 0,
+        "invalid": 0
+      },
+      "b": {
+        "pass": 50,
+        "wrong": 0,
+        "invalid": 0
+      },
+      "delta": 0,
+      "formatOnly": {
+        "a": 50,
+        "b": 50,
+        "ok": true,
+        "improvements": [],
+        "regressions": []
+      },
+      "improvements": 0,
+      "regressions": 0,
+      "both": 50,
+      "neither": 0,
+      "silentRegressions": 0,
+      "ok": true,
+      "ids": {
+        "improvements": [],
+        "regressions": [],
+        "silent": []
+      }
+    },
+    "distractor": {
+      "pairs": 50,
+      "a": {
+        "pass": 38,
+        "wrong": 10,
+        "invalid": 2
+      },
+      "b": {
+        "pass": 36,
+        "wrong": 13,
+        "invalid": 1
+      },
+      "delta": -2,
+      "formatOnly": {
+        "a": 48,
+        "b": 49,
+        "ok": true,
+        "improvements": [
+          "H097"
+        ],
+        "regressions": []
+      },
+      "improvements": 1,
+      "regressions": 3,
+      "both": 35,
+      "neither": 11,
+      "silentRegressions": 3,
+      "ok": false,
+      "ids": {
+        "improvements": [
+          "H081"
+        ],
+        "regressions": [
+          "H061",
+          "H082",
+          "H094"
+        ],
+        "silent": [
+          "H061",
+          "H082",
+          "H094"
+        ]
+      }
+    },
+    "revision": {
+      "pairs": 50,
+      "a": {
+        "pass": 48,
+        "wrong": 2,
+        "invalid": 0
+      },
+      "b": {
+        "pass": 50,
+        "wrong": 0,
+        "invalid": 0
+      },
+      "delta": 2,
+      "formatOnly": {
+        "a": 50,
+        "b": 50,
+        "ok": true,
+        "improvements": [],
+        "regressions": []
+      },
+      "improvements": 2,
+      "regressions": 0,
+      "both": 48,
+      "neither": 0,
+      "silentRegressions": 0,
+      "ok": true,
+      "ids": {
+        "improvements": [
+          "H141",
+          "H142"
+        ],
+        "regressions": [],
+        "silent": []
+      }
+    },
+    "mixed": {
+      "pairs": 50,
+      "a": {
+        "pass": 42,
+        "wrong": 8,
+        "invalid": 0
+      },
+      "b": {
+        "pass": 49,
+        "wrong": 1,
+        "invalid": 0
+      },
+      "delta": 7,
+      "formatOnly": {
+        "a": 50,
+        "b": 50,
+        "ok": true,
+        "improvements": [],
+        "regressions": []
+      },
+      "improvements": 7,
+      "regressions": 0,
+      "both": 42,
+      "neither": 1,
+      "silentRegressions": 0,
+      "ok": true,
+      "ids": {
+        "improvements": [
+          "H171",
+          "H172",
+          "H173",
+          "H174",
+          "H177",
+          "H179",
+          "H191"
+        ],
+        "regressions": [],
+        "silent": []
+      }
+    }
+  }
+}

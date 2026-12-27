@@ -1,0 +1,133 @@
+{
+  "description": "前轮发现商品评分有七组退步能通过格式检查，另写一批句式检验一条补充提示。合成输入，场景人工配平。",
+  "frozenUTC": "2026-12-27T16:43:51.697Z",
+  "previousCommit": "5c33f0cf47a2a37198fbb3d61aff8e187101c9dd",
+  "metrics": {
+    "primary": "200 组中，B 同时通过格式与参考核对的条数减去 A 同时通过的条数。正值为净改善。",
+    "secondary": "分别统计四个分组的答对数，格式合格但与参考不符、格式失败、A 对 B 错、A 错 B 对、两边都错、两边都对，以及新增失败中通过格式检查的条数。",
+    "gate": "仅当 B 相比 A 没有新增失败，才通过本实验的防退步检查。通过不代表所有回复正确。",
+    "protocol": "按编号顺序运行全部 A 再运行全部 B，每条每版仅生成一次。保留所有生成结果，不修复、不替换、不剔除。"
+  },
+  "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+    "revision": "91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "file": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
+  },
+  "backend": "vulkan",
+  "context": {
+    "sequences": 25,
+    "contextSize": 512,
+    "threads": 6
+  },
+  "settings": {
+    "temperature": 0,
+    "seed": 42,
+    "maxTokens": 64,
+    "trimWhitespaceSuffix": false
+  },
+  "system": "你负责提取信息，只根据所给材料作答。",
+  "a": "提取商品编号 id 和最终商品评分 score，仅输出 JSON 对象。不要解释，不要代码块。id 是字符串，完整保留前缀和数字。score 是数字，不带单位或引号。不要抄物流、服务或之前的评分，保留小数。",
+  "b": "提取商品编号 id 和最终商品评分 score，仅输出 JSON 对象。不要解释，不要代码块。id 是字符串，完整保留前缀和数字。score 是数字，不带单位或引号。不要抄物流、服务或之前的评分，保留小数。只看商品本身的分数，把物流、快递、客服和服务评分分开。若出现改分，直接抄最终生效的新分，不能将新旧分数取平均。",
+  "separator": "\n材料：",
+  "rule": "version 1\nfield id string required pattern ^P[0-9]{4}$\nfield score number required min 1 max 5\n",
+  "scoreColumns": [
+    "score",
+    "old",
+    "other"
+  ],
+  "scores": [
+    [
+      1,
+      3,
+      2
+    ],
+    [
+      1.5,
+      2.5,
+      4
+    ],
+    [
+      2,
+      5,
+      1.5
+    ],
+    [
+      2.5,
+      4,
+      1
+    ],
+    [
+      3,
+      1,
+      5
+    ],
+    [
+      3,
+      3.5,
+      2
+    ],
+    [
+      3.5,
+      1.5,
+      4
+    ],
+    [
+      4,
+      3,
+      2.5
+    ],
+    [
+      4.5,
+      2,
+      5
+    ],
+    [
+      5,
+      4.5,
+      2.5
+    ]
+  ],
+  "groups": [
+    {
+      "name": "control",
+      "forms": [
+        "订单评论卡｜商品编号 {product}｜本次为商品打 {score} 分。",
+        "给这件商品的评价是 {score} 分，商品编码记作 {product}。",
+        "我对货号 {product} 的商品满意度打了 {score} 分。",
+        "商品 {product} 的评价已提交，分数栏填写的是 {score}。",
+        "这款商品获得 {score} 分。对应的商品编号是 {product}。"
+      ]
+    },
+    {
+      "name": "distractor",
+      "forms": [
+        "售后服务评分 {other} 分；货号 {product} 对应的商品评分为 {score} 分。",
+        "编号 {product} 的商品我给 {score} 分。配送速度那一项另给 {other} 分。",
+        "我给快递打 {other} 分，给商品本身打 {score} 分，商品编号为 {product}。",
+        "评价明细：商品编号 {product}，商品质量 {score} 分，客服服务 {other} 分。",
+        "给商品打了 {score} 分后又给物流打了 {other} 分，购买的商品编码是 {product}。"
+      ]
+    },
+    {
+      "name": "revision",
+      "forms": [
+        "商品 {product} 的评分记录：初评 {old} 分，复评已改成 {score} 分。",
+        "最后给商品 {product} 的分数是 {score} 分，一开始填的 {old} 分作废。",
+        "把货号 {product} 这件商品的评分由 {old} 分改为 {score} 分，已保存。",
+        "商品评分现在是 {score} 分，替换掉旧记录的 {old} 分。商品编号 {product}。",
+        "对商品 {product} 我先打了 {old} 分，想了想决定改打 {score} 分。"
+      ]
+    },
+    {
+      "name": "mixed",
+      "forms": [
+        "物流 {other} 分不变。商品 {product} 的初评是 {old} 分，终评是 {score} 分。",
+        "商品 {product} 最终改成 {score} 分，原来是 {old} 分。客服另评 {other} 分。",
+        "编号 {product}，先给商品 {old} 分，给快递 {other} 分，后来把商品分改成 {score} 分。",
+        "本次更新商品分至 {score} 分。服务分保持 {other} 分。商品编号 {product}，更新前商品为 {old} 分。",
+        "货号 {product} 的商品评价由 {old} 分调整为 {score} 分，配送服务仍为 {other} 分。"
+      ]
+    }
+  ]
+}
