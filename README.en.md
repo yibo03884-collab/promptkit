@@ -4,6 +4,10 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+**[Download the interactive demo in Chinese](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)** and extract the ZIP. Open `demo.html` in a browser. It includes the full workbench and the recorded run, all offline. Compare the two receipts, then edit a copy and check again. The order example is synthetic. The other two scenarios each show a deliberately selected regression and improvement from the recorded run. The 50% shown is for those pairs only.
+
+![A new prompt fixes one price but breaks the other. An edit to a copy passes both checks.](docs/demo.gif)
+
 ## Install and try it
 
 Install the [MoonBit toolchain](https://www.moonbitlang.com/download/) and check `moon version --all`. This release was verified with `moonc v1.0.0-rc3`. Extract the [source archive](https://github.com/yibo03884-collab/promptkit/archive/refs/heads/main.zip) and run `moon run examples/quickstart` in the directory containing `moon.mod`. The expected C017 diagnostic identifies an incorrect rating.
@@ -189,6 +193,8 @@ node tools/consumer.mjs
 ```
 
 Use moon 0.1.20261218 for byte comparisons. The separate consumer demonstrates local integration through a MoonBit workspace. The test corpus and schema validator used by tools/benchmark.mjs are optional and are not bundled.
+
+After editing the interactive demo or its embedded reports run `node tools/demo.mjs` and `python tools/demo-zip.py --write` to refresh the download.
 
 With Python 3, run `python tools/check-package.py` to verify the archive contents, run the extracted tests and exercise the package guide in an independent client. This does not publish anything.
 

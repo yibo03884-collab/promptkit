@@ -63,6 +63,9 @@ jobs:
       - name: Verify Mooncakes archive and example in a clean client
         run: python tools/check-package.py
 
+      - name: Check offline demo download against the standalone HTML
+        run: python tools/demo-zip.py --check
+
       - name: Build browser module
         run: moon build cmd/browser --target wasm --release
 

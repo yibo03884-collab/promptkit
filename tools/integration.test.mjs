@@ -1,4 +1,6 @@
 import {test} from "node:test";
+import {demoCases,demoHTML} from "../tools/demo.mjs";
+import {runDemo} from "../web/demo.mjs";
 import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import {mkdtempSync,writeFileSync,readFileSync,mkdirSync,rmSync} from "node:fs";
@@ -1395,5 +1397,40 @@ test("saved extraction replies reproduce the report and six CLI comparisons",()=
     assert.equal(actual.regressions,result.regressions);
     assert.equal(actual.improvements,result.improvements);
     assert.equal(actual.persistent,result.neither);
+  }
+});
+
+test("offline demo embeds both local pages and reproduces each counterexample",()=>{
+  const html=readFileSync("dist/demo.html","utf8").replaceAll("\r\n","\n");
+  assert.ok(demoHTML()===html,"Run node tools/demo.mjs to refresh the demo");
+  const scenarios=demoCases();
+  assert.deepEqual(scenarios.map(s=>s.name),["orders","ratings","returns"]);
+  for(const s of scenarios){
+    const [first,second]=s.rows;
+    const saved=JSON.stringify(s);
+    const {original}=runDemo(engine,s);
+    assert.equal(original.before.passRate,0.5);
+    assert.equal(original.after.passRate,0.5);
+    assert.deepEqual(original.regressions,[first.id]);
+    assert.deepEqual(original.improvements,[second.id]);
+    const trial=runDemo(engine,s,String(first.expected[first.field]));
+    assert.equal(trial.current.after.passRate,1);
+    assert.equal(trial.original.after.passRate,0.5);
+    assert.equal(trial.b.get(second.id),second.b);
+    assert.equal(JSON.stringify(s),saved);
+    assert.equal(runDemo(engine,s).b.get(first.id),first.b);
+    assert.ok(runDemo(engine,s,"   ").error);
+  }
+});
+test("demo trial runs the real reference check without rounding or guessing",()=>{
+  const [orders,ratings,returns]=demoCases();
+  assert.equal(runDemo(engine,orders).formats.after.passed,2);
+  for(const bad of ["-1","NaN","13.18e0","013.18",'13.18,"paid":0']){
+    assert.ok(runDemo(engine,orders,bad).error);
+  }
+  for(const [s,wrong] of [[orders,"13.1800000000000001"],[ratings,"3.5"],[returns,"T4013"]]){
+    const {current}=runDemo(engine,s,wrong);
+    assert.deepEqual(current.regressions,[s.rows[0].id]);
+    assert.ok(current.after.results[0].diagnostics.some(x=>x.code==="C017"));
   }
 });

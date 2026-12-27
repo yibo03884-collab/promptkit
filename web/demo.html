@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f6f7f3">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; worker-src blob:; frame-src 'self' blob: about:; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<title>promptkit · 两版 AI 回复，哪一版更可靠？</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#102f2d;--green:#087663;--mint:#a7f2cb;--muted:#526c68;--line:#dce4df;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+body{margin:0;background:#f6f7f3;color:var(--ink);font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}button,a,summary{touch-action:manipulation;cursor:pointer}
+a{color:inherit;text-decoration:none}a:hover{color:var(--green);text-decoration:underline}
+button{border:none;background:none;padding:0}
+button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #469df6;outline-offset:4px}
+h1,h2,p,pre{margin:0}
+svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;flex:none}
+.wrap{width:min(1080px,92%);margin:auto}
+header{border-bottom:1px solid var(--line);background:#fffefa}
+header .wrap,nav,.brand,nav a,.top,.tabs,.tabs button,.row,.head,.score,.action,.label,.tools,.primary,.foot,.meta,.data-title,.controls,.hint,.editbox,.compare-sign{display:flex;align-items:center}
+header .wrap,.top,.head,.row,.score,.action,.foot,.meta,.data-title{justify-content:space-between}
+header .wrap{height:68px}
+.brand{gap:9px;font:750 24px/1 Arial,sans-serif;letter-spacing:-1px}
+.brand svg{width:32px;height:32px}
+.brand small{font:500 13px/1 system-ui;letter-spacing:.06em;border-left:1px solid #d2ddd6;padding:3px 0 3px 15px;margin-left:7px;color:var(--muted)}
+nav{gap:26px;font-size:14px;font-weight:550}
+nav a{gap:6px}nav a svg{width:15px;height:15px}nav a.repo svg{width:18px;height:18px}
+.top{padding:34px 0 25px;gap:18px;align-items:flex-end}
+h1{font-size:clamp(27px,3vw,40px);letter-spacing:-.04em;line-height:1.25;font-weight:760}
+h1 span{color:var(--green);font-family:Arial,sans-serif;letter-spacing:-.035em}
+.top p{color:var(--muted);margin-top:10px}
+.tabs{background:#e7ebe6;border-radius:13px;padding:4px;gap:3px;flex:none}
+.tabs button{justify-content:center;padding:10px 15px;gap:7px;color:#49605a;line-height:1.4;font-size:14px;font-weight:600;border-radius:10px}
+.tabs button:hover{background:#ffffff70}
+.tabs button[aria-pressed=true]{background:#fff;color:#006654;box-shadow:0 1px 4px #0c32221a}
+.tabs svg{width:17px;height:17px}
+.stage{isolation:isolate;position:relative;overflow:hidden;border-radius:25px;background:#103d39;background-image:radial-gradient(ellipse at 50% -30%,#24695b,#113e3b 73%);color:white;box-shadow:0 12px 26px #173c3312}
+.stage:before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(circle,#bcf7d928 1px,transparent 1.35px) 0 0/18px 18px;mask-image:linear-gradient(#000,85%,transparent)}
+.meta{padding:20px 32px 0;color:#d1e9e1;font-size:13px}
+.meta span,.reset{display:flex;align-items:center;gap:7px}
+.meta span:before{content:"";width:7px;height:7px;border-radius:50%;background:#9df5c8;box-shadow:0 0 0 4px #9df5c81f;margin-right:4px}
+.reset{font-size:13px;color:#d5ece4;padding:3px}
+.reset svg{width:15px;height:15px}.reset:hover,.link:hover{color:white;text-decoration:underline}
+.board{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:clamp(66px,8.5vw,108px);max-width:920px;width:85%;margin:22px auto 36px}
+.ticket{position:relative;min-width:0;background:#fffef9;color:var(--ink);border-radius:13px 13px 0 0;box-shadow:0 12px 25px #071c1b44;padding:21px 26px 19px}
+.ticket:after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:9px;background:linear-gradient(135deg,#fffef9 50%,transparent 50%) 0 0/16px 100%,linear-gradient(-135deg,#fffef9 50%,transparent 50%) 0 0/16px 100%}
+.head{gap:8px}
+.head h2{display:flex;align-items:center;gap:9px;font-size:17px;letter-spacing:-.02em}
+.letter{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:#173f3a;color:white;font:bold 15px/1 Arial}
+#b .letter{background:#b5f0d0;color:#125340}
+.barcode{width:70px;height:20px;background:repeating-linear-gradient(90deg,#4d5e57 0 1px,transparent 1px 3px,#4d5e57 3px 5px,transparent 5px 7px,#4d5e57 7px 8px,transparent 8px 9px,#4d5e57 9px 13px,transparent 13px 16px,#4d5e57 16px 17px,transparent 17px 20px);opacity:.7}
+.score{margin:14px 0 8px;padding:0 0 14px;border-bottom:1.5px dashed #c7d2c9;position:relative}
+.score b{font:700 62px/1 Arial,sans-serif;letter-spacing:-.064em}
+.score small{font-size:.55em;margin-left:3px;letter-spacing:-.035em}
+.score p{color:var(--muted);font-size:13px;margin-top:4px}
+.ring{width:75px;height:75px;transform:rotate(-90deg);stroke-width:9;stroke-linecap:butt}
+.ring circle{stroke:#e1e9e2}.ring circle:last-child{stroke:#0b9877;transition:stroke-dasharray .45s}
+.row{min-height:47px;gap:8px;position:relative;border-radius:8px}
+.row+.row{margin-top:2px}
+.label{gap:10px;color:#374e49;font-weight:550}
+.pic{display:grid;place-items:center;background:#ffebc9;color:#835125;width:33px;height:33px;border-radius:9px}
+.row+.row .pic{background:#e2e7fd;color:#485895}
+.pic svg{width:21px;height:21px;stroke-width:1.7}
+.value{font:650 19px/1.3 var(--mono);display:flex;gap:7px;align-items:center;color:#133832;letter-spacing:-.04em;overflow-wrap:anywhere}
+.value svg{display:none;border-radius:50%;width:19px;height:19px;color:white;stroke-width:2.7;padding:2px}
+.row[data-state=ok] .value{color:#087156}.row[data-state=ok] .value svg{display:block;background:#108365}
+.row[data-state=bad] .value{color:#b8381e}.row[data-state=bad] .value svg{display:block;background:#d1482e}
+.row[data-state=bad]{background:#ffede5;margin-left:-9px;margin-right:-9px;padding:0 9px}
+.compare-sign{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:55px;height:55px;justify-content:center;border-radius:50%;border:1px solid #bdf9da6b;color:#c6f7dd;background:#20564e;font:500 32px/1 Arial}
+.compare-sign[data-diff=yes]{background:#fed5b6;color:#85371c;border-color:#fff1d9}
+.action{background:#082f2dd9;padding:23px 35px;gap:16px;border-top:1px solid #c7f8eb28}
+.hint{gap:15px;flex:1;min-width:0}
+.hint>svg{color:var(--mint);width:26px;height:26px}
+.hint h2{font-size:19px;font-weight:620;line-height:1.45}
+.hint p{font-size:14px;color:#c5ded6;margin-top:4px}
+.controls{gap:12px;flex:none}
+.primary{background:var(--mint);color:#07352d;justify-content:center;gap:11px;font-size:16px;font-weight:700;border-radius:12px;min-height:50px;padding:0 24px;transition:background .18s,transform .18s}
+.primary:hover{background:#c1ffdc;transform:translateY(-2px)}
+.primary:active{transform:translateY(1px)}
+.editbox{gap:7px;font-size:13px;color:#d0e9e0}
+input{border-radius:9px;padding:10px 9px;min-height:46px;width:102px;border:1px solid #c8ffe077;background:#082e2c;color:white;font:600 17px var(--mono);text-align:center}
+.link{color:#dcf7e9;text-decoration:underline;text-underline-offset:4px;font-size:14px}
+#message{color:#ffcbac}
+@media(min-width:721px) and (max-height:760px){
+ header .wrap{height:56px}.top{padding:20px 0}.board{margin:13px auto 26px}
+ .ticket{padding-block:15px}.score{margin-top:9px;padding-bottom:9px}.action{padding-block:17px}
+}
+[hidden]{display:none!important}
+.data{margin-top:20px;background:#fffefa;border:1px solid var(--line);border-radius:16px}
+summary{list-style:none}
+summary::-webkit-details-marker{display:none}
+.data-title{padding:17px 21px;gap:8px}
+.data-title b{font-size:15px}.data-title svg{margin-right:8px;color:var(--green)}
+.data-title span{font-size:13px;color:var(--muted)}
+details[open] .down{transform:rotate(180deg)}
+.data-title svg.down{margin:0 0 0 7px}
+#evidence{padding:0 22px 22px;overflow-wrap:anywhere}
+#evidence h3{font-size:15px;margin:16px 0 6px}
+#evidence p{color:#465b56;font-size:14px}
+.raw{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font:13px/1.55 var(--mono)}
+.raw pre,#rule{background:#f0f4ef;padding:14px;border-radius:10px}
+.foot{gap:14px;padding:21px 3px;font-size:13px;color:var(--muted)}
+.foot a{color:#076c58;font-weight:600}
+.foot a svg{width:15px;height:15px}
+footer{border-top:1px solid var(--line);padding:16px 0 25px;color:#64756f;font-size:12px;display:flex;gap:18px;flex-wrap:wrap}
+footer details[open]{width:100%}footer pre{margin-top:12px;max-height:240px;overflow:auto}footer summary:hover{text-decoration:underline}
+#failure{padding:20px;background:#fff3dc;color:#692d16}
+@keyframes reveal{from{opacity:.25;transform:translateY(7px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){.animate .row,.animate .hint{animation:reveal .32s ease-out}.animate .row+.row{animation-delay:.06s}}
+@media(max-width:1020px){.top{align-items:flex-start;flex-direction:column;padding:26px 0 18px}.board{width:91%;gap:64px}.ticket{padding:18px}.action{padding:20px 24px}.meta{padding:17px 24px 0}.hint>svg{display:none}.hint h2{font-size:17px}.action[data-mode=edit]{align-items:stretch;flex-direction:column}.controls{justify-content:flex-end}.primary{padding:0 18px}.tabs{align-self:stretch}.tabs button{flex:1}}
+@media(max-width:720px){nav{gap:14px}header .wrap{height:58px}.brand small,.repo span,.barcode{display:none}.brand{font-size:21px}.brand svg{width:28px;height:28px}.wrap{width:94%}.board{width:93%;gap:28px}.ticket{padding:14px 12px}.compare-sign{width:34px;height:34px;font-size:23px}.ring{width:43px;height:43px;stroke-width:11}.score b{font-size:40px}.score p{font-size:12px}.head h2{font-size:14px;gap:6px}.letter{width:21px;height:21px;font-size:13px}.row{align-items:flex-start;flex-direction:column;gap:2px;padding:5px 2px}.label{font-size:12px;gap:5px}.pic{width:22px;height:22px;border-radius:6px}.pic svg{width:16px;height:16px}.value{font-size:17px;align-self:flex-end;gap:4px}.value svg{width:16px;height:16px}.row[data-state=bad]{margin:0 -5px;padding:5px 7px}.action{flex-direction:column;padding:17px;align-items:stretch;gap:12px}.controls{justify-content:space-between;gap:8px;flex-wrap:wrap}.primary{flex:1;font-size:15px;min-height:46px}.hint p{font-size:13px}.meta{padding:14px 16px 0;font-size:12px}.reset{font-size:12px}.stage{border-radius:18px}.foot{flex-wrap:wrap;justify-content:flex-start;gap:9px 24px}.raw{grid-template-columns:1fr}.data-title{padding:14px}.data-title span{font-size:0}.data-title b{font-size:14px}#evidence{padding:0 14px 14px}.board{margin:13px auto 25px}.data{margin-top:14px}input{width:94px}.tabs button{font-size:13px;padding:8px 0;gap:4px}.tabs svg{width:15px;height:15px}.top{gap:14px;padding:20px 0 14px}.top p{font-size:13px;margin-top:6px}nav a{font-size:13px;gap:3px}h1{font-size:clamp(21px,5.8vw,30px)}.score{margin:12px 0 5px;padding-bottom:10px}.brand{gap:5px}nav .report-link{display:none}.repo svg{width:19px;height:19px}.hint h2{font-size:16px}}
+@media(max-width:390px){.ring{width:31px;height:31px}.score b{font-size:34px}.ticket{padding:12px 9px}.tabs button{font-size:12px}.primary{padding:0 10px}.label{font-size:12px}.meta{font-size:11px;padding:13px 11px 0}.value{font-size:15px}.editbox{gap:4px;font-size:12px}.action{padding:14px}.board{gap:23px}.ticket:after{background-size:12px 100%}.compare-sign{width:29px;height:29px}}
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="open" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11"/></symbol>
+<symbol id="reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 9a8.5 8.5 0 1 1 .5 7"/></symbol>
+<symbol id="headset" viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 1 1 18 0v3"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M3 8h13v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4zM16 10h2a3 3 0 0 1 0 6h-2M7 2v2m5-2v2"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="m12 2 3 6.4 7 1-5 5 1.2 7-6.2-3.3-6.2 3.3L7 14.4l-5-5 7-1z"/></symbol>
+<symbol id="receipt" viewBox="0 0 24 24"><path d="M5 21V3l3 1.5L12 3l4 1.5L19 3v18l-3-1.5-4 1.5-4-1.5zM9 9h6m-6 5h4"/></symbol>
+<symbol id="tag" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12z"/><circle cx="8" cy="8" r="1.4"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 7"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+</svg>
+<header><div class="wrap">
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="10" fill="#0b5147" stroke="none"/><path stroke="#a7f2cb" d="M14 9H9v5m13-5h5v5M9 22v5h5m13-5v5h-5" stroke-width="2.4"/><path d="m13 18 3.5 3.5 6-7" stroke="#fff" stroke-width="2.8"/></svg>promptkit<small>互动演示</small></div>
+<nav aria-label="更多工具">
+<a class="report-link" data-page="report" target="_blank" rel="noopener">1,200 条实测<svg><use href="#open"/></svg></a>
+<a data-page="workbench" target="_blank" rel="noopener">完整工作台<svg><use href="#open"/></svg></a>
+<a class="repo" aria-label="GitHub 仓库" href="https://github.com/yibo03884-collab/promptkit" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.2"/><circle cx="18" cy="7" r="2.2"/><circle cx="6" cy="19" r="2.2"/><path d="M6 7.5v9M18 10c0 5-12 1-12 7"/></svg><span>GitHub</span></a>
+</nav></div></header>
+<main class="wrap">
+<div class="top">
+<div><h1 id="title">两版都对了 <span>50%</span>，能换新版吗？</h1><p id="subtitle">换了一版提示词，AI 填的两笔金额发生了变化。</p></div>
+<div class="tabs" role="group" aria-label="切换案例">
+<button aria-pressed="true"><svg><use href="#receipt"/></svg>订单金额</button>
+<button aria-pressed="false"><svg><use href="#star"/></svg>商品评分</button>
+<button aria-pressed="false"><svg><use href="#box"/></svg>退货工单</button>
+</div></div>
+<noscript>请用启用 JavaScript 和 WebAssembly 的浏览器打开。</noscript>
+<p id="failure" role="alert" hidden>演示未能加载。请下载完整 HTML，用较新的浏览器打开。</p>
+<section class="stage" aria-label="提示词版本对比">
+<div class="meta"><span id="source"></span><button class="reset" id="resetCase"><svg><use href="#reset"/></svg>重新体验</button></div>
+<div class="board">
+<article class="ticket" id="a"></article>
+<article class="ticket" id="b"></article>
+<span class="compare-sign" id="symbol" aria-hidden="true">=</span>
+</div>
+<form class="action" id="action">
+<div class="hint">
+<svg><use id="hintIcon" href="#search"/></svg>
+<div aria-live="polite" aria-atomic="true"><h2 id="headline"></h2><p id="tip"></p><p id="message" role="alert" hidden></p></div>
+</div>
+<div class="controls">
+<label class="editbox" id="editbox" hidden><span>试改为</span><input id="draft" aria-label="试改新版的错值" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="tip message"></label>
+<button class="link" id="undo" type="button" hidden>撤销试改</button>
+<button class="primary" id="primary" disabled><span id="cta">逐笔核对</span><svg><use href="#arrow"/></svg></button>
+</div>
+</form>
+</section>
+<details class="data" id="details">
+<summary class="data-title"><b><svg><use href="#code"/></svg>查看原文和检查规则</b><span>原始记录始终保留<svg class="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+<div id="evidence"></div>
+</details>
+<div class="foot"><span>由 MoonBit 在本机核对，试改只影响副本。</span>
+<a data-page="report" target="_blank" rel="noopener">看 1,200 条模型回复中的 12 组退步 <svg><use href="#arrow"/></svg></a></div>
+<footer><span>promptkit · Apache-2.0</span><a href="https://mooncakes.io/docs/yibo03884-collab/promptkit" target="_blank" rel="noopener noreferrer">Mooncakes ↗</a>
+<details><summary>开源许可与声明</summary><pre><!--LICENSE--></pre></details></footer>
+</main>
+<template id="ticket">
+<div class="head"><h2><span class="letter"></span><span class="version"></span></h2><div class="barcode" aria-hidden="true"></div></div>
+<div class="score"><div><b><span class="percent"></span><small>%</small></b><p></p></div>
+<svg class="ring" viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="33"/><circle cx="40" cy="40" r="33" pathLength="100" stroke-dasharray="50 100"/></svg></div>
+</template>
+<template id="line"><div class="row"><span class="label"><span class="pic"><svg><use/></svg></span><span></span></span><span class="value"><span></span><svg aria-hidden="true"><use/></svg></span></div></template>
+<script type="module">
+/*DEMO*/
+</script>
+</body></html>

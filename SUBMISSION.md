@@ -10,6 +10,10 @@
 
 [Mooncakes 安装与文档](https://mooncakes.io/docs/yibo03884-collab/promptkit) · `moon add yibo03884-collab/promptkit@0.2.24`
 
+## 互动演示
+
+[下载互动演示](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)，解压后双击 `demo.html`，点「逐笔核对」。两版各答对一笔订单。新版改对了水杯，却把耳机的 13.18 元抄成 13.81 元。点「复查副本」验证试改，原始回复始终保留。另有来自实测的评分和退货案例，可展开输入与原始输出。
+
 ## 双模型实测
 
 [离线报告](docs/paired-run.html)从一条评分错误开始。用户给商品 3 分、快递 3.5 分，模型改用更详细的提示词后，误把商品评分填成了 3.5。这个数字仍在 1 到 5 的范围内，核对原始评分才能发现问题。

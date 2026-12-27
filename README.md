@@ -1,8 +1,14 @@
 # promptkit
 
-**AI 把 3.5 分抄成了 3 分，格式检查却说通过。** promptkit 是用 MoonBit 编写的模型输出测试库。给它两版回复和检查规则，它会找出哪些样本变差了。提供原评分等参考值后，还能发现格式正确、内容却抄错的字段。
+**两版 AI 都答对了 50%，为什么还要拦下新版？** promptkit 是用 MoonBit 写的模型输出测试库。它能按编号对比两版回复，检查格式和指定的参考值，找出原本答对、后来答错的样本。
 
-[English](README.en.md) · [验证数据](docs/validation.md) · [项目说明](SUBMISSION.md) · [设计](DESIGN.md)
+**[下载互动演示](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)**　·　[English](README.en.md)　·　[Mooncakes](https://mooncakes.io/docs/yibo03884-collab/promptkit)　·　[验证数据](docs/validation.md)　·　[项目说明](SUBMISSION.md)　·　[设计](DESIGN.md)
+
+![两版各答对一笔。新版改对了水杯，却把耳机实付 13.18 元抄成 13.81 元。点击复查，试改副本两笔都通过。](docs/demo.gif)
+
+下载后解压，双击 `demo.html`，点 **逐笔核对**，再点 **复查副本**。也可以把金额改成 `13.19` 试试。单个文件包含工作台和 1,200 条回复的实测报告，断网可用，无需安装或填写密钥。
+
+订单金额是手写的模拟案例。切换到「商品评分」或「退货工单」可以查看模型实测原文。每个场景特选一组退步和一组改善，50% 只代表这两组。试改仅在副本中生效。
 
 ## 安装与快速验证
 
@@ -351,6 +357,8 @@ node tools/consumer.mjs
 ```
 
 修改代码后先重建两个目标，再运行 `npm run sync-dist` 和 `npm run check-dist`，同步并检查引擎、工作台和实测报告。跨工具链版本可能有字节差异。独立接入示例 [consumer.mjs](tools/consumer.mjs) 在独立模块中导入源码库，使用 Wasm 和 JS 分别验证示例的原始回复与修正副本。
+
+更新演示页面或内嵌报告后，依次执行 `node tools/demo.mjs` 和 `python tools/demo-zip.py --write`。持续集成会核对生成的页面、压缩包和实际样本。
 
 使用 Python 3 运行 `python tools/check-package.py`，可在临时目录解压 `moon package` 的产物，验证文件清单、库测试、示例输出，并在另一模块编译包说明中的代码。全过程无需发布权限。
 
