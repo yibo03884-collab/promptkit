@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-import {readFileSync, readdirSync, statSync} from "node:fs";
+import {buildHealth,checkSources,healthHTML,healthText} from "../web/health.mjs";
+import {writeFileSync,readFileSync, readdirSync, statSync} from "node:fs";
 import {join} from "node:path";
 import {spawnSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
@@ -11,7 +12,9 @@ const args = process.argv.slice(2);
 const brief=args.includes("--summary");
 const strict=args.includes("--strict");
 const json = args.includes("--json") || brief;
-let argv = args.filter(a=>!["--json","--summary","--strict"].includes(a));
+const health=args.includes("--health")||args.includes("--report");
+const details=args.includes("--details");
+let argv=args.filter(a=>!["--json","--summary","--strict","--health","--details"].includes(a));
 const help = [
   "promptkit [--json | --summary] <contract> <output>",
   "promptkit [--json | --summary] --suite <directory|file.jsonl> <contract>",
@@ -19,6 +22,8 @@ const help = [
   "  before/after: directory or .jsonl file with string fields id and text",
   "promptkit [--json | --summary] --reconcile <original.tsv> <output.tsv>",
   "  --reference <file|directory|file.jsonl> for check, --suite or --compare",
+  "  --compare accepts --health [--sources <directory|file.jsonl>] [--report <new.html>] [--details]",
+  "  --report implies --health. --details includes private sample data and cannot use --summary.",
   "promptkit --demo",
 ].join("\n");
 // A plain output file loses one UTF-8 signature here. Contracts, references,
@@ -54,6 +59,18 @@ function render(r,label) {
 }
 function main(){
   if (["--help","-h"].includes(argv[0])) {console.log(help);return 0}
+  function option(name){
+    const i=argv.indexOf(name);
+    if(i<0)return;
+    const v=argv[i+1];
+    if(!v||v.startsWith("--"))throw Error(help);
+    argv.splice(i,2);
+    if(argv.includes(name))throw Error(help);
+    return v;
+  }
+  const reportPath=option("--report"),sourcesPath=option("--sources");
+  if(reportPath&&!/\.html?$/i.test(reportPath))throw Error("请为体检报告指定新的 .html 文件");
+  if(details&&(brief||!health)||sourcesPath&&!health)throw Error(help);
   const index=argv.indexOf("--reference");
   let referencePath;
   if(index>=0){
@@ -62,7 +79,7 @@ function main(){
     argv.splice(index,2);
     if(!argv.length || argv.includes("--reference") || ["--demo","--reconcile"].includes(argv[0]))throw Error(help);
   }
-  if(strict && argv[0]!=="--compare") throw Error(help);
+  if((strict||health) && argv[0]!=="--compare") throw Error(help);
   if (!json && (!argv.length || (argv.length===1 && argv[0]==="--demo"))) {
     const env={...process.env};
     for(const key of ["PK_OUTPUT","PK_CONTRACT","PK_SUITE"]) delete env[key];
@@ -88,6 +105,7 @@ function main(){
   }
   const contract=engine.compile(file(mode==="check"?argv[0]:argv.at(-1)));
   if(!contract.ok){
+    if(health)throw Error("规则无效，请先检查规则文件");
     if(json) console.log(JSON.stringify(brief?{mode:"contract",ok:false,codes:contract.diagnostics.map(d=>d.code)}:{mode:"contract",...contract}));
     else console.error(diagnostics(contract.diagnostics));
     return 2;
@@ -96,7 +114,16 @@ function main(){
     mode==="check"?file(referencePath):batchInput(referencePath,file);
   let data;
   if (mode==="compare") {
-    data=compare(engine,batchInput(argv[1]),batchInput(argv[2]),strict,references);
+    const before=batchInput(argv[1]),after=batchInput(argv[2]);
+    const sources=sourcesPath?batchInput(sourcesPath):undefined;
+    checkSources(after,references,sources);
+    data=compare(engine,before,after,strict,references);
+    if(health){
+      const report=buildHealth(engine,data,after,references,sources,{details});
+      if(reportPath)writeFileSync(reportPath,healthHTML(report),{flag:"wx",mode:0o600});
+      console.log(json?JSON.stringify({mode,...report}):healthText(report));
+      return data.ok?0:1;
+    }
     if (!json) {
       console.log("通过 "+data.before.passed+"/"+data.before.total+" → "+data.after.passed+"/"+data.after.total);
       console.log("改善 "+data.improvements.length+" · 新增失败 "+data.regressions.length+" · 持续失败 "+data.unchangedFailures.length);
@@ -126,7 +153,11 @@ function main(){
   return data.ok?0:1;
 }
 try {process.exitCode=main()} catch(e) {
-  if(json) console.log(JSON.stringify({ok:false,mode:"error",message:brief?"输入或运行错误":e.message}));
-  else console.error(e.message);
+  const message=brief?"输入或运行错误":health?
+    (e.code==="EEXIST"?"报告文件已存在，请换一个文件名。":
+      e.message===help||e.message.startsWith("原始材料")||e.message.startsWith("分析原始材料")||e.message.startsWith("请为体检报告")?
+        e.message:"输入或运行错误，请检查文件、规则和样本编号。"):e.message;
+  if(json) console.log(JSON.stringify({ok:false,mode:"error",message}));
+  else console.error(message);
   process.exitCode=2;
 }

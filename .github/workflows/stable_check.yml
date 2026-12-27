@@ -56,12 +56,18 @@ jobs:
 
       - name: Test distributed CLI, comparison and browser module
         run: |
-          node --test tools/integration.test.mjs
+          node --test tools/integration.test.mjs tools/health.test.mjs
           node tools/consumer.mjs
           node tools/offline.mjs --check
 
       - name: Verify Mooncakes archive and example in a clean client
         run: python tools/check-package.py
+
+      - name: Reproduce the rating workflow and held-out comparison
+        run: |
+          node integrations/ratings-ledger/run.mjs --check
+          node examples/holdout/verify.mjs --check
+          node tools/health-example.mjs --check
 
       - name: Check offline demo download against the standalone HTML
         run: python tools/demo-zip.py --check
@@ -75,7 +81,7 @@ jobs:
       - name: Verify rebuilt CLI and WebAssembly against the same fixtures
         run: |
           node tools/sync-dist.mjs
-          node --test tools/integration.test.mjs
+          node --test tools/integration.test.mjs tools/health.test.mjs
 
       - name: Verify reproducible distribution
         run: git diff --exit-code -- dist/

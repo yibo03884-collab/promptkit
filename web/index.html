@@ -197,6 +197,16 @@ body:has(#reviewDialog[open]){overflow:hidden}
 #centPanel p{margin-top:4px}
 @media(max-width:540px){#centPanel{padding:14px}#centPanel .values{gap:18px}#centPanel button{width:100%}}
 .diff .invisibleChar{font:600 12px/1.6 Consolas,monospace;color:#633900;background:#fff0b5;border:1px dashed #995f09;border-radius:4px;padding:0 3px;margin:0 2px}
+.sourceNote{padding:12px 16px 15px;background:#f0f8f5;border-radius:12px;overflow-wrap:anywhere;line-height:1.6}
+.sourceNote b{color:#14604e;display:block;margin-top:5px}.sourceNote div{white-space:pre-wrap}
+#healthBar{margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#f3fbf9;border-color:#b9ded7}
+#healthBar[hidden]{display:none}#healthBar .muted{margin-top:3px}#healthBar strong{color:#095646}#healthBar[data-verdict="block"] strong{color:#a03817}
+#healthDialog{border:none;border-radius:16px;width:min(990px,98vw);max-width:100%;height:94vh;height:94dvh;max-height:100%;padding:0;background:#f1f5f2}
+#healthDialog::backdrop{background:#0a1e3a99}#healthDialog[open]{display:flex;flex-direction:column}
+#healthDialog .row{background:white;padding:10px 16px;border-bottom:1px solid #dde4ed;gap:10px;display:flex;flex-wrap:wrap;align-items:center}
+#healthDialog label{font-size:14px;margin-right:auto;cursor:pointer;display:flex;gap:8px;align-items:center}#healthDialog input[type="checkbox"]{width:auto;margin:0}#healthDialog input{vertical-align:middle}
+body:has(#healthDialog[open]){overflow:hidden}#healthPage{flex:1;min-height:0;width:100%;border:0}
+@media(max-width:720px){#healthDialog{width:100%;height:100dvh;border-radius:0}#healthDialog label{width:100%}#healthDialog .row{padding:9px;gap:6px}#healthDialog button{font-size:13px;padding:9px}}
 </style></head>
 <body><header><div class="wrap"><div class="brand"><span class="mark">{✓}</span>promptkit</div>
 <nav><button id="reconcile" class="active">原单核对</button><button id="orders">订单检查</button><button id="batch">版本对比</button><button id="single">单条检查</button></nav>
@@ -214,6 +224,11 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <button id="savePosition">保存进度（含两版原文和参考答案）</button></div>
 <div class="actions"><button id="prevFailure">上一条</button><strong id="failurePosition"></strong><button id="nextFailure" class="primary">下一条</button></div>
 </div>
+</dialog>
+<dialog id="healthDialog" aria-label="AI 输出体检报告">
+<div class="row"><label><input type="checkbox" id="healthDetails"> 含失败明细和原始材料，分享前请确认</label>
+<button id="reviewHealth">逐条核对</button><button id="saveHealth" class="primary" disabled>下载离线报告</button><button id="closeHealth">关闭</button></div>
+<div class="pad" id="healthStatus" role="status"></div><iframe id="healthPage" title="AI 输出体检报告正文" sandbox=""></iframe>
 </dialog>
 <dialog id="reviewDialog" aria-label="评分复查演示">
 <div class="row"><strong>评分复查 · 本机演示</strong><button id="closeReview" autofocus>返回工作台</button></div>
@@ -325,6 +340,8 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <p class="muted" id="precisionNote"></p>
 </div>
 <div class="metrics" id="stats"></div>
+<div class="panel pad" id="healthBar" hidden><div><strong id="healthLabel"></strong><div class="muted" id="healthHint"></div></div>
+<div class="row"><button id="sampleHealth" hidden>试用 200 组实测</button><button class="primary" id="openHealth">查看体检报告</button></div></div>
 <div class="panel pad row" id="repairBar" hidden style="margin-bottom:16px">
 <div><strong id="repairLabel" aria-live="polite"></strong><div class="muted" id="repairHint"></div></div>
 <div class="actions"><button id="openFailures" aria-haspopup="dialog" hidden>逐条核对</button><button id="tryBatch" class="primary">试修并复查</button>
@@ -340,6 +357,8 @@ body:has(#reviewDialog[open]){overflow:hidden}
 <div class="grid card"><label>原版本<input type="file" id="before" multiple></label><label>新版本<input type="file" id="after" multiple></label></div>
 <label class="card" style="display:block">参考答案（可选，按相同编号核对两版）<input id="refFiles" type="file" multiple></label>
 <p class="muted">可选一个 JSONL 文件或一组同名文件。每条参考答案只填写要核对的字段，例如 {"rating":3.5}。</p>
+<label class="card" style="display:block">原始材料（可选，与参考答案一起使用）<input id="sourceFiles" type="file" multiple></label>
+<p class="muted">用同编号的原文寻找错值线索。材料不会写入复查进度，恢复后需重新选择。</p>
 <div class="panel code card"><div class="row"><h2>对比契约</h2><small>.pcontract</small></div><textarea id="batchrule" aria-label="对比契约" spellcheck="false"></textarea></div></details>
 </section>
 <section id="one" hidden>

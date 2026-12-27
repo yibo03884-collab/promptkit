@@ -8,6 +8,14 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 ![A new prompt fixes one price but breaks the other. An edit to a copy passes both checks.](docs/demo.gif)
 
+## More passes, three new mistakes
+
+A prompt change raised the pass count from 178 to 185 on [200 new synthetic product reviews](examples/holdout/). The same local model answered each review once per prompt. Ten answers improved, three regressed and twelve failed both times. All three new mistakes passed the structural rules. In H082 the new answer matched the service rating of 4 instead of the product rating of 1.5. In H061 the evidence was inconclusive.
+
+Open the demo and select **体检报告** for the offline report. In the workbench, select **版本对比 → 试用 200 组实测** to replay the 400 replies. For your own files, see the [report guide](docs/health.md). The CLI defaults to aggregate counts. Use `--details` only if the report may include private source text and field values.
+
+The [ratings ledger](integrations/ratings-ledger/) is a separate MoonBit application built by this project's maintainers. It imports the released 0.2.24 package and replays 100 earlier replies. Both lists contained 34 low scores, but three one-star reviews would have gone to the wrong product. This simulated workflow sends no tickets.
+
 ## Install and try it
 
 Install the [MoonBit toolchain](https://www.moonbitlang.com/download/) and check `moon version --all`. This release was verified with `moonc v1.0.0-rc3`. Extract the [source archive](https://github.com/yibo03884-collab/promptkit/archive/refs/heads/main.zip) and run `moon run examples/quickstart` in the directory containing `moon.mod`. The expected C017 diagnostic identifies an incorrect rating.

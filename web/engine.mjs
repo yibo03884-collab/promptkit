@@ -32,6 +32,7 @@ export function createEngine(bytes) {
     const {extra,...result}=expected===undefined ? call("evaluate",text) :
       reference(expected,text,"evaluate_reference");
     if(expected===undefined || result.error)return result;
+    result.formatOk=result.ok;
     result.referenceExcerpt=extra.excerpt;
     result.referenceOk=extra.ok;
     result.ok=result.ok && extra.ok;
@@ -58,7 +59,10 @@ export function createEngine(bytes) {
     for(const row of result.rows){row.expected??=null;row.observed??=null}
     return result;
   }
-  return {compile: source => call("compile", source), evaluate, reference, reconcile};
+  function diagnose(expected,text,source=""){
+    return call("diagnose",JSON.stringify([expected,text,source]));
+  }
+  return {compile: source => call("compile", source), evaluate, reference, reconcile, diagnose};
 }
 
 export function suite(engine, samples, references) {

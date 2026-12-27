@@ -28,6 +28,13 @@
     "examples/compare/",
     "examples/review-run/",
     "examples/paired-run/",
+    "examples/holdout/",
+    "integrations/ratings-ledger/",
+    "docs/health.html",
+    "docs/health.md",
+    "docs/health.png",
+    "docs/health-clue.png",
+    "tools/health-example.mjs",
     "docs/paired-run.html",
     "docs/review-run.html",
     "README.en.md",
@@ -55,12 +62,12 @@
     "DESIGN.md"
   ],
   "scripts": {
-    "sync-dist": "node tools/sync-dist.mjs && node tools/offline.mjs dist/promptkit.html && node examples/review-run/build.mjs && node tools/demo.mjs",
-    "check-dist": "node tools/sync-dist.mjs --check && node tools/offline.mjs --check && node examples/review-run/build.mjs --check && node tools/demo.mjs --check",
+    "sync-dist": "node tools/sync-dist.mjs && node tools/offline.mjs dist/promptkit.html && node examples/review-run/build.mjs && node tools/health-example.mjs && node tools/demo.mjs && python tools/demo-zip.py --write",
+    "check-dist": "node tools/sync-dist.mjs --check && node tools/offline.mjs --check && node examples/review-run/build.mjs --check && node tools/health-example.mjs --check && node tools/demo.mjs --check && python tools/demo-zip.py --check",
     "demo": "node tools/promptkit.mjs --demo",
     "suite": "node tools/promptkit.mjs --suite examples/regression examples/contract/review.pcontract",
     "compare": "node tools/promptkit.mjs --compare examples/compare/v1 examples/compare/v2 examples/compare/receipt.pcontract",
-    "test": "node --test tools/integration.test.mjs"
+    "test": "node --test tools/integration.test.mjs tools/health.test.mjs"
   },
   "engines": {
     "node": ">=18"

@@ -112,6 +112,9 @@ footer details[open]{width:100%}footer pre{margin-top:12px;max-height:240px;over
 @media(max-width:1020px){.top{align-items:flex-start;flex-direction:column;padding:26px 0 18px}.board{width:91%;gap:64px}.ticket{padding:18px}.action{padding:20px 24px}.meta{padding:17px 24px 0}.hint>svg{display:none}.hint h2{font-size:17px}.action[data-mode=edit]{align-items:stretch;flex-direction:column}.controls{justify-content:flex-end}.primary{padding:0 18px}.tabs{align-self:stretch}.tabs button{flex:1}}
 @media(max-width:720px){nav{gap:14px}header .wrap{height:58px}.brand small,.repo span,.barcode{display:none}.brand{font-size:21px}.brand svg{width:28px;height:28px}.wrap{width:94%}.board{width:93%;gap:28px}.ticket{padding:14px 12px}.compare-sign{width:34px;height:34px;font-size:23px}.ring{width:43px;height:43px;stroke-width:11}.score b{font-size:40px}.score p{font-size:12px}.head h2{font-size:14px;gap:6px}.letter{width:21px;height:21px;font-size:13px}.row{align-items:flex-start;flex-direction:column;gap:2px;padding:5px 2px}.label{font-size:12px;gap:5px}.pic{width:22px;height:22px;border-radius:6px}.pic svg{width:16px;height:16px}.value{font-size:17px;align-self:flex-end;gap:4px}.value svg{width:16px;height:16px}.row[data-state=bad]{margin:0 -5px;padding:5px 7px}.action{flex-direction:column;padding:17px;align-items:stretch;gap:12px}.controls{justify-content:space-between;gap:8px;flex-wrap:wrap}.primary{flex:1;font-size:15px;min-height:46px}.hint p{font-size:13px}.meta{padding:14px 16px 0;font-size:12px}.reset{font-size:12px}.stage{border-radius:18px}.foot{flex-wrap:wrap;justify-content:flex-start;gap:9px 24px}.raw{grid-template-columns:1fr}.data-title{padding:14px}.data-title span{font-size:0}.data-title b{font-size:14px}#evidence{padding:0 14px 14px}.board{margin:13px auto 25px}.data{margin-top:14px}input{width:94px}.tabs button{font-size:13px;padding:8px 0;gap:4px}.tabs svg{width:15px;height:15px}.top{gap:14px;padding:20px 0 14px}.top p{font-size:13px;margin-top:6px}nav a{font-size:13px;gap:3px}h1{font-size:clamp(21px,5.8vw,30px)}.score{margin:12px 0 5px;padding-bottom:10px}.brand{gap:5px}nav .report-link{display:none}.repo svg{width:19px;height:19px}.hint h2{font-size:16px}}
 @media(max-width:390px){.ring{width:31px;height:31px}.score b{font-size:34px}.ticket{padding:12px 9px}.tabs button{font-size:12px}.primary{padding:0 10px}.label{font-size:12px}.meta{font-size:11px;padding:13px 11px 0}.value{font-size:15px}.editbox{gap:4px;font-size:12px}.action{padding:14px}.board{gap:23px}.ticket:after{background-size:12px 100%}.compare-sign{width:29px;height:29px}}
+.ledgerText{padding:0 22px 20px;font-size:15px;line-height:1.75}.ledgerText h3{font-size:19px;margin:8px 0}.ledgerText p{margin:10px 0}.ledgerText small{color:var(--muted)}.ledgerText table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}.ledgerText th,.ledgerText td{padding:9px 6px;border-bottom:1px solid #dae6de}.ledgerText td:nth-child(2){color:#b24223}.ledgerText td:last-child{color:var(--green);font-weight:bold}
+@media(max-width:720px){nav .report-link{display:none}nav{gap:10px;font-size:13px}nav a svg{display:none}nav .repo svg{display:block}.ledgerText{font-size:14px;padding:0 14px 16px}.ledgerText table{font-size:13px}}
+@media(max-width:370px){nav{font-size:12px;gap:7px}.brand{font-size:17px}.brand svg{width:23px}}
 </style>
 </head>
 <body>
@@ -133,6 +136,7 @@ footer details[open]{width:100%}footer pre{margin-top:12px;max-height:240px;over
 <header><div class="wrap">
 <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="10" fill="#0b5147" stroke="none"/><path stroke="#a7f2cb" d="M14 9H9v5m13-5h5v5M9 22v5h5m13-5v5h-5" stroke-width="2.4"/><path d="m13 18 3.5 3.5 6-7" stroke="#fff" stroke-width="2.8"/></svg>promptkit<small>互动演示</small></div>
 <nav aria-label="更多工具">
+<a data-page="health" target="_blank" rel="noopener">体检报告<svg><use href="#open"/></svg></a>
 <a class="report-link" data-page="report" target="_blank" rel="noopener">1,200 条实测<svg><use href="#open"/></svg></a>
 <a data-page="workbench" target="_blank" rel="noopener">完整工作台<svg><use href="#open"/></svg></a>
 <a class="repo" aria-label="GitHub 仓库" href="https://github.com/yibo03884-collab/promptkit" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.2"/><circle cx="18" cy="7" r="2.2"/><circle cx="6" cy="19" r="2.2"/><path d="M6 7.5v9M18 10c0 5-12 1-12 7"/></svg><span>GitHub</span></a>
@@ -170,6 +174,15 @@ footer details[open]{width:100%}footer pre{margin-top:12px;max-height:240px;over
 <summary class="data-title"><b><svg><use href="#code"/></svg>查看原文和检查规则</b><span>原始记录始终保留<svg class="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
 <div id="evidence"></div>
 </details>
+<details class="data" id="ledger">
+<summary class="data-title"><b><svg><use href="#star"/></svg>同样是 34 条低分，为什么还要复查？</b><span>独立应用验证<svg class="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></summary>
+<div class="ledgerText">
+<h3>3 条一星评价会跟进到错误的商品</h3>
+<p>一个独立的 MoonBit 评分应用用 promptkit 核对了 100 条模型回复。格式全部合格，和原单对比却有 8 条商品编号不符、5 条评分不符。即使低分总数完全一样，直接采用模型输出也会把下列评价都算到 P0002。</p>
+<table><thead><tr><th>评论</th><th>模型给出的编号</th><th>原单编号</th></tr></thead><tbody><!--LEDGER--></tbody></table>
+<p><b>先保留 87 条，暂缓出表。</b>用原单复核这 13 条后重新检查，34 条低分的商品编号全部吻合。</p>
+<small>项目作者接入验证，使用上轮 1.5B 模型的 100 条回复。订单与复核流程为模拟，未发送工单。</small>
+</div></details>
 <div class="foot"><span>由 MoonBit 在本机核对，试改只影响副本。</span>
 <a data-page="report" target="_blank" rel="noopener">看 1,200 条模型回复中的 12 组退步 <svg><use href="#arrow"/></svg></a></div>
 <footer><span>promptkit · Apache-2.0</span><a href="https://mooncakes.io/docs/yibo03884-collab/promptkit" target="_blank" rel="noopener noreferrer">Mooncakes ↗</a>

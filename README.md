@@ -6,9 +6,29 @@
 
 ![两版各答对一笔。新版改对了水杯，却把耳机实付 13.18 元抄成 13.81 元。点击复查，试改副本两笔都通过。](docs/demo.gif)
 
-下载后解压，双击 `demo.html`，点 **逐笔核对**，再点 **复查副本**。也可以把金额改成 `13.19` 试试。单个文件包含工作台和 1,200 条回复的实测报告，断网可用，无需安装或填写密钥。
+下载后解压，双击 `demo.html`，点 **逐笔核对**，再点 **复查副本**。也可以把金额改成 `13.19` 试试。单个文件包含工作台、两轮实验报告和评分应用的复核结果，断网可用，无需安装或填写密钥。
 
 订单金额是手写的模拟案例。切换到「商品评分」或「退货工单」可以查看模型实测原文。每个场景特选一组退步和一组改善，50% 只代表这两组。试改仅在副本中生效。
+
+## 正确率从 89% 升到 92.5%，为什么先别换？
+
+下载演示后点 **体检报告**。我们根据上一轮的错答补了一句提示，要求分清商品和服务评分，改分时只取最终值。再用 200 份新材料让同一个模型各答两次。新版多答对 7 条，却把原本答对的 3 条答错了。只查格式，三条都发现不了。
+
+| 打开演示后试一试 | 看到的结果 |
+| --- | --- |
+| **完整工作台 → 版本对比 → 试用 200 组实测** | 在本机重算 400 条回复。点「逐条核对 → 下一条」，H082 应为商品分 1.5，模型填了与客服评分相同的 4。 |
+| **同样是 34 条低分，为什么还要复查？** | 独立评分应用回放前一轮的 100 条回复。发现 3 条一星评价会派给错误的商品，暂停出表，保留 13 条待复核记录。 |
+
+[200 组对照与原始回复](examples/holdout/) · [独立 MoonBit 应用](integrations/ratings-ledger/) · [报告用法与复验命令](docs/health.md)
+
+<details>
+<summary>预览体检报告与逐条复查</summary>
+
+<img alt="200 组对比，10 条改善，3 条退步，12 条持续失败" width="46%" src="docs/health.png"> <img alt="H082 的原始材料、参考评分、实际输出和线索" width="46%" src="docs/health-clue.png">
+
+</details>
+
+输入是合成材料，回复来自本机模型。评分应用由本项目作者用公开的 Mooncakes 包接入，未对外派单。报告只核对指定字段，对证据不足的错答明确标出「线索不足」。
 
 ## 安装与快速验证
 
@@ -352,13 +372,16 @@ moon build --target js --release
 moon build cmd/browser --target wasm --release
 node tools/sync-dist.mjs --check
 node tools/offline.mjs --check
-node --test tools/integration.test.mjs
+node --test tools/integration.test.mjs tools/health.test.mjs
 node tools/consumer.mjs
+node integrations/ratings-ledger/run.mjs --check
+node examples/holdout/verify.mjs --check
+node tools/health-example.mjs --check
 ```
 
 修改代码后先重建两个目标，再运行 `npm run sync-dist` 和 `npm run check-dist`，同步并检查引擎、工作台和实测报告。跨工具链版本可能有字节差异。独立接入示例 [consumer.mjs](tools/consumer.mjs) 在独立模块中导入源码库，使用 Wasm 和 JS 分别验证示例的原始回复与修正副本。
 
-更新演示页面或内嵌报告后，依次执行 `node tools/demo.mjs` 和 `python tools/demo-zip.py --write`。持续集成会核对生成的页面、压缩包和实际样本。
+使用 Python 3 和 Node.js 运行 `npm run sync-dist` 可以同时更新两份演示页面和 ZIP 下载。持续集成会核对生成的页面、压缩包和实际样本。
 
 使用 Python 3 运行 `python tools/check-package.py`，可在临时目录解压 `moon package` 的产物，验证文件清单、库测试、示例输出，并在另一模块编译包说明中的代码。全过程无需发布权限。
 

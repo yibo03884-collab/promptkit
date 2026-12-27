@@ -31,7 +31,8 @@ createServer(async (req, res) => {
     return;
   }
   const assets = new Set(["/examples/review-run/a.jsonl","/examples/review-run/b.jsonl",
-    "/examples/review-run/ratings.jsonl","/examples/contract/review.pcontract","/docs/review-run.html","/web/index.html","/web/worker.mjs","/web/engine.mjs","/web/app.mjs","/web/samples.mjs","/web/orders.mjs","/web/order-report.mjs","/dist/promptkit.wasm","/NOTICE","/LICENSE","/third_party/moonbit-core/LICENSE"]);
+    "/examples/review-run/ratings.jsonl","/examples/contract/review.pcontract","/docs/review-run.html","/web/index.html","/web/worker.mjs","/web/engine.mjs","/web/app.mjs","/web/health.mjs",
+    "/examples/holdout/a.jsonl","/examples/holdout/b.jsonl","/examples/holdout/sources.jsonl","/examples/holdout/reference.jsonl","/examples/holdout/ratings.pcontract","/web/samples.mjs","/web/orders.mjs","/web/order-report.mjs","/dist/promptkit.wasm","/NOTICE","/LICENSE","/third_party/moonbit-core/LICENSE"]);
   if (!assets.has(url)) {res.writeHead(404).end("not found");return;}
   const path = resolve(join(root, url));
   // 只允许读仓库内的文件，别让 ../ 跑到外面去。

@@ -35,6 +35,18 @@ export function demoCases(){
   ];
 }
 
+// Read the independent MoonBit client's recorded outcome. The CI job also
+// rebuilds the client and compares the complete evidence file byte for byte.
+function ledgerExample(){
+  const data=JSON.parse(read("integrations/ratings-ledger/evidence.json"));
+  assert.deepEqual([data.unchecked.lowScores,data.source.lowScores,data.import.formatPassed,
+    data.import.verified,data.quarantineCount,data.misrouted.length],[34,34,100,87,13,3]);
+  return data.misrouted.map(({id,predicted,expected,score})=>{
+    assert.ok(/^\d{3}$/.test(id)&&[predicted,expected].every(x=>/^P\d{4}$/.test(x))&&score===1);
+    return '<tr><td>'+id+' · 1 星</td><td>'+predicted+'</td><td>'+expected+'</td></tr>';
+  }).join("");
+}
+
 export function demoHTML(){
   const scenarios=demoCases();
   const bytes=readFileSync(path("dist/promptkit.wasm"));
@@ -50,12 +62,12 @@ export function demoHTML(){
       }
     }
   }
-  const bundle=JSON.stringify({scenarios,workbench:read("dist/promptkit.html"),report:read("docs/paired-run.html"),wasm:bytes.toString("base64")}).replaceAll("<","\\u003c");
+  const bundle=JSON.stringify({scenarios,health:read("docs/health.html"),workbench:read("dist/promptkit.html"),report:read("docs/paired-run.html"),wasm:bytes.toString("base64")}).replaceAll("<","\\u003c");
   const scripts=["web/engine.mjs","web/demo.mjs","web/demo-ui.mjs"].map(f=>
     read(f).replace(/^import .*\n/gm,"").replaceAll("export function ","function ")).join("\n");
   const notices=["NOTICE","LICENSE","third_party/moonbit-core/LICENSE"].map(read).join("\n\n")
     .replaceAll("&","&amp;").replaceAll("<","&lt;");
-  return read("web/demo.html").replace("<!--LICENSE-->",()=>notices)
+  return read("web/demo.html").replace("<!--LEDGER-->",ledgerExample).replace("<!--LICENSE-->",()=>notices)
     .replace("/*DEMO*/",()=>"const bundle="+bundle+";\n"+scripts);
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){

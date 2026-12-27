@@ -124,7 +124,7 @@ try{
     $(key).append($("ticket").content.cloneNode(true));
     for(let i=0;i<2;i++)$(key).append($("line").content.cloneNode(true));
   }
-  for(const key of ["report","workbench"]){
+  for(const key of ["report","workbench","health"]){
     const href=URL.createObjectURL(new Blob([bundle[key]],{type:"text/html;charset=utf-8"}));
     for(const link of document.querySelectorAll('[data-page="'+key+'"]'))link.href=href;
   }
