@@ -1,6 +1,7 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {cases,tasks,prompt,system,rule} from "../examples/paired-run/cases.mjs";
+import {scoreSheet} from "./sheet-example.mjs";
 import {parseJsonl} from "../web/samples.mjs";
 import {createEngine} from "../web/engine.mjs";
 import {runDemo,demoObject} from "../web/demo.mjs";
@@ -62,8 +63,10 @@ export function demoHTML(){
       }
     }
   }
-  const bundle=JSON.stringify({scenarios,health:read("docs/health.html"),workbench:read("dist/promptkit.html"),report:read("docs/paired-run.html"),wasm:bytes.toString("base64")}).replaceAll("<","\\u003c");
-  const scripts=["web/engine.mjs","web/demo.mjs","web/demo-ui.mjs"].map(f=>
+  const materials=Object.fromEntries(parseJsonl(read("examples/holdout/sources.jsonl")));
+  const bundle=JSON.stringify({scenarios,scores:scoreSheet(),materials,health:read("docs/health.html"),workbench:read("dist/promptkit.html"),report:read("docs/paired-run.html"),wasm:bytes.toString("base64")}).replaceAll("<","\\u003c");
+  const scripts=["web/engine.mjs","web/samples.mjs","web/health.mjs","web/sheet.mjs",
+    "web/demo.mjs","web/sheet-ui.mjs","web/demo-ui.mjs"].map(f=>
     read(f).replace(/^import .*\n/gm,"").replaceAll("export function ","function ")).join("\n");
   const notices=["NOTICE","LICENSE","third_party/moonbit-core/LICENSE"].map(read).join("\n\n")
     .replaceAll("&","&amp;").replaceAll("<","&lt;");

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {compareSheet,sheetHTML} from "../web/sheet.mjs";
 import {buildHealth,checkSources,healthHTML,healthText} from "../web/health.mjs";
 import {writeFileSync,readFileSync, readdirSync, statSync} from "node:fs";
 import {join} from "node:path";
@@ -12,7 +13,7 @@ const args = process.argv.slice(2);
 const brief=args.includes("--summary");
 const strict=args.includes("--strict");
 const json = args.includes("--json") || brief;
-const health=args.includes("--health")||args.includes("--report");
+const health=args.includes("--health")||args.includes("--report")||args.includes("--sheet");
 const details=args.includes("--details");
 let argv=args.filter(a=>!["--json","--summary","--strict","--health","--details"].includes(a));
 const help = [
@@ -24,6 +25,8 @@ const help = [
   "  --reference <file|directory|file.jsonl> for check, --suite or --compare",
   "  --compare accepts --health [--sources <directory|file.jsonl>] [--report <new.html>] [--details]",
   "  --report implies --health. --details includes private sample data and cannot use --summary.",
+  "promptkit [--json | --summary] --sheet <number|text> <file.csv|file.tsv> [--report <new.html>] [--details]",
+  "  UTF-8 columns: id,expected,before,after. Without --details only aggregates are included.",
   "promptkit --demo",
 ].join("\n");
 // A plain output file loses one UTF-8 signature here. Contracts, references,
@@ -78,6 +81,17 @@ function main(){
     if(!referencePath || referencePath.startsWith("--"))throw Error(help);
     argv.splice(index,2);
     if(!argv.length || argv.includes("--reference") || ["--demo","--reconcile"].includes(argv[0]))throw Error(help);
+  }
+  if(argv[0]==="--sheet"){
+    const [,kind,path]=argv;
+    if(argv.length!==3 || !["text","number"].includes(kind) || path.startsWith("--") ||
+        strict || referencePath || sourcesPath)throw Error(help);
+    if(statSync(path).size>524288)throw Error("表格文件过大，请分批核对。");
+    const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
+    const {report}=compareSheet(engine,file(path),kind,details);
+    if(reportPath)writeFileSync(reportPath,sheetHTML(report,kind),{flag:"wx",mode:0o600});
+    console.log(json?JSON.stringify({mode:"sheet",kind,...report}):healthText(report));
+    return report.ok?0:1;
   }
   if((strict||health) && argv[0]!=="--compare") throw Error(help);
   if (!json && (!argv.length || (argv.length===1 && argv[0]==="--demo"))) {
@@ -155,7 +169,7 @@ function main(){
 try {process.exitCode=main()} catch(e) {
   const message=brief?"输入或运行错误":health?
     (e.code==="EEXIST"?"报告文件已存在，请换一个文件名。":
-      e.message===help||e.message.startsWith("原始材料")||e.message.startsWith("分析原始材料")||e.message.startsWith("请为体检报告")?
+      e.message===help||(argv[0]==="--sheet"&&/^(第 \d+ 行|表格|文件不是有效的 UTF-8|请粘贴)/.test(e.message))||e.message.startsWith("原始材料")||e.message.startsWith("分析原始材料")||e.message.startsWith("请为体检报告")?
         e.message:"输入或运行错误，请检查文件、规则和样本编号。"):e.message;
   if(json) console.log(JSON.stringify({ok:false,mode:"error",message}));
   else console.error(message);

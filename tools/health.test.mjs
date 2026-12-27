@@ -5,6 +5,8 @@ import {existsSync,mkdtempSync,readFileSync,readdirSync,rmdirSync,unlinkSync,wri
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createEngine,compare} from "../web/engine.mjs";
+import {compareSheet,sheetHTML} from "../web/sheet.mjs";
+import {scoreSheet} from "./sheet-example.mjs";
 import {cases} from "../examples/paired-run/cases.mjs";
 import {buildHealth,holdoutExample,checkSources,healthSummary,healthText,healthHTML} from "../web/health.mjs";
 import {parseJsonl,samplesJsonl} from "../web/samples.mjs";
@@ -313,4 +315,95 @@ test("original seven rule-passing rating regressions reproduce their concrete cl
     }
   }
   assert.deepEqual(counts,{other_field:5,midpoint:2});
+});
+
+const header="编号,正确值,旧版,新版\n";
+test("spreadsheet outcomes agree row by row with the complete archived study",()=>{
+  const source=scoreSheet();
+  assert.equal(source,read(root+"scores.csv"));
+  assert.match(source,/H003,2,2,2\.0\n/);
+  const {pairs,report:r}=compareSheet(checker(),source,"number");
+  const load=key=>parseJsonl(read(root+key+".jsonl"));
+  const c=compare(checker(read(root+"ratings.pcontract")),load("a"),load("b"),false,load("reference"));
+  assert.deepEqual(pairs.map(p=>[p.id,p.a,p.b]),c.before.results.map((a,i)=>[a.id,a.ok,c.after.results[i].ok]));
+  assert.deepEqual([r.total,r.before.passed,r.after.passed,r.regressions,r.improvements,r.persistent],[200,178,185,3,10,12]);
+  assert.deepEqual(pairs.filter(p=>p.status==="lost").map(p=>p.id),["H061","H082","H094"]);
+  assert.equal(r.verdict,"block");
+  assert.equal(r.rows,undefined);
+  assert.deepEqual(JSON.parse(cli(1,"--sheet","number",root+"scores.csv","--summary").stdout),{mode:"sheet",kind:"number",...r});
+});
+
+test("spreadsheet decimals, exponents and identifiers avoid Number coercion",()=>{
+  const data=header+"001,1.00,1e0,1.0000000000000001\n1,9007199254740993,9007199254740992,9007199254740993\nz,0,-0,0.000";
+  const e=checker(),result=compareSheet(e,data,"number",true);
+  assert.deepEqual(result.pairs.map(p=>[p.id,p.status]),[["001","lost"],["1","fixed"],["z","kept"]]);
+  assert.equal(result.report.rows[0].fields[0].observed,"1.0000000000000001");
+  for(const invalid of ["0123","1e9999999","9".repeat(512)])assert.throws(()=>compareSheet(e,header+"a,"+invalid+",123,0123","number"),/第 2 行/);
+  assert.equal(compareSheet(e,header+"a,0123,123,0123","text").pairs[0].status,"fixed");
+});
+
+test("empty or malformed replies count toward the denominator while bad references stop scoring",()=>{
+  const e=checker();
+  const {report:r,pairs}=compareSheet(e,header+'a,5,5,\nb,5,,5\nc,5,"5,000",5元\nd,5,5,"5,""x"":1"',"number");
+  assert.deepEqual(pairs.map(p=>p.status),["lost","fixed","missed","lost"]);
+  assert.deepEqual([r.total,r.after.passed,r.after.rulePassed,r.persistent],[4,1,1,1]);
+  for(const row of ["id,,1,","id,NaN,1,1","id,  ,1,2","id,5,1","id,1,1,1,2"])
+    assert.throws(()=>compareSheet(e,header+row,"number"),/第 2 行/);
+  assert.throws(()=>compareSheet(e,header+"ok,1,1,1","auto"));
+  assert.equal(compareSheet(e,header+"a,yes,,","text").report.verdict,"review");
+});
+
+test("quoted TSV with BOM and line breaks preserves physical row numbers",()=>{
+  const input='\ufeffid\texpected\tbefore\tafter\r\n😀\t"A,\t""B"""\t"A,\t""B"""\t"C\r\nD"\r\n003\t好\t好\t好';
+  const e=checker(),{pairs}=compareSheet(e,input,"text");
+  assert.deepEqual(pairs.map(p=>[p.id,p.line,p.status]),[["😀",2,"lost"],["003",4,"kept"]]);
+  assert.equal(pairs[0].expected,'A,\t"B"');
+  assert.equal(pairs[0].after,"C\r\nD");
+  assert.throws(()=>e.readSheet(input+"\r\n003\tx\ty\tz"),/第 5 行.*第 4 行/);
+  assert.throws(()=>e.readSheet(input+"\n\ud800"));
+  assert.equal(e.readSheet(input)[1].id,"003");
+});
+
+test("500 rows run together and oversized batches do not get partial scores",()=>{
+  const source=header+Array.from({length:500},(_,i)=>i+",1,1,"+(i===499?2:1)).join("\n");
+  const e=checker(),{report:r,pairs}=compareSheet(e,source,"number");
+  assert.deepEqual([r.total,r.regressions,pairs.at(-1).status],[500,1,"lost"]);
+  assert.throws(()=>compareSheet(e,source+"\n500,1,1,1","number"),/第 502 行/);
+  assert.throws(()=>compareSheet(e,header+"x".repeat(131072),"text"),/表格/);
+  assert.throws(()=>compareSheet(e,header+"A,1,1,"+"x".repeat(4097),"text"),/4096/);
+});
+
+test("sheet CLI excludes private contents unless details are requested",t=>{
+  const f=scratch(t),path=f("secret_filename.csv"),html=f("summary.html"),expanded=f("detail.html");
+  const source=header+"secret_key,secret_ref,secret_ref,<img src=secret_raw>\n";
+  writeFileSync(path,source);
+  const args=["--sheet","text",path];
+  const result=cli(1,...args,"--report",html);
+  assert.doesNotMatch(result.stdout+result.stderr+read(html),/secret_/);
+  assert.equal(read(html),sheetHTML(compareSheet(checker(),source,"text").report,"text"));
+  const detail=JSON.parse(cli(1,...args,"--report",expanded,"--details","--json").stdout);
+  assert.equal(detail.rows[0].id,"secret_key");
+  assert.match(read(expanded),/&lt;img src=secret_raw&gt;/);
+  assert.doesNotMatch(read(expanded),/<img src=secret_raw>/);
+  assert.doesNotMatch(cli(2,...args,"--report",html,"--details").stderr,/secret_/);
+  assert.doesNotMatch(read(html),/secret_/);
+});
+
+test("sheet CLI rejects ambiguous flags and invalid input before writing reports",t=>{
+  const f=scratch(t),input=f("private.csv"),html=f("private.html");
+  const args=["--sheet","number",input,"--report",html];
+  writeFileSync(input,header+"privateRow,1,1,1");
+  for(const extra of [["--strict"],["--reference",input],["--sources",input],["--summary","--details"],["--sheet","number",input]])
+    cli(2,...args,...extra);
+  assert.equal(existsSync(html),false);
+  writeFileSync(input,header+"privateRow,privateValue,1,1");
+  const failed=cli(2,...args);
+  assert.match(failed.stderr,/第 2 行/);
+  assert.doesNotMatch(failed.stderr,/private/);
+  writeFileSync(input,Buffer.from([0xc0,0x80]));
+  assert.match(cli(2,...args).stderr,/UTF-8/);
+  assert.equal(existsSync(html),false);
+  writeFileSync(input,header+"A,1,2,1");
+  assert.equal(JSON.parse(cli(0,...args,"--summary").stdout).verdict,"pass");
+  assert.match(read(html),/本批核对全部通过/);
 });

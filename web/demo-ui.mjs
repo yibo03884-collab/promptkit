@@ -181,4 +181,5 @@ try{
   };
   $("action").onsubmit=submit;
   enableTrial();choose(0);
+  enableSheet(engine,bundle.scores,bundle.materials);
 }catch(e){$("failure").hidden=false;console.error(e)}

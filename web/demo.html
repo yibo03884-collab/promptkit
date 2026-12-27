@@ -13,6 +13,7 @@
 <header class="wrap">
 <a class="brand" href="#" aria-label="promptkit 首页">promptkit<svg viewBox="0 0 42 34" aria-hidden="true"><use href="#check"/></svg></a>
 <nav aria-label="更多工具">
+<button id="sheetShortcut" aria-controls="sheet">试算 200 组</button>
 <a data-page="health" target="_blank" rel="noopener">体检报告</a>
 <a class="report-link" data-page="report" target="_blank" rel="noopener">1,200 条实测</a>
 <a data-page="workbench" target="_blank" rel="noopener">完整工作台</a>
@@ -54,6 +55,69 @@
   <p id="message" role="alert" hidden></p>
 </form>
 </section>
+<details class="data" id="sheet">
+<summary class="data-title">用一张表，批量核对两版回答</summary>
+<div class="sheetEntry" id="sheetEntry">
+  <div>
+    <h3>直接从 Excel 复制四列。</h3>
+    <p>连表头一起粘贴，每行核对一个值。也可以选择 UTF-8 编码的 CSV 或 TSV 文件。最多 500 行，数据只在本机处理。</p>
+    <div class="sheetLinks">
+      <button id="sheetExample">试算 200 组评分</button>
+      <button id="sheetTemplate">下载示例表 ↓</button>
+    </div>
+  </div>
+  <div class="sheetFields">
+    <div class="sheetLine">
+      <label for="sheetKind">核对方式 <select id="sheetKind"><option value="number">数字或金额</option><option value="text">文字或编号</option></select></label>
+      <button id="sheetLoad">选择文件</button>
+      <input type="file" id="sheetFile" accept=".csv,.tsv,.txt" hidden>
+    </div>
+    <textarea id="sheetInput" rows="4" autocomplete="off" spellcheck="false" wrap="off" aria-label="粘贴四列表格，含表头" aria-describedby="sheetHint sheetError" placeholder="编号,正确值,旧版,新版&#10;A01,13.18,13.18,13.81&#10;A02,42.21,42.12,42.21"></textarea>
+    <p id="sheetHint">表头依次为「编号、正确值、旧版、新版」。空回复计错。编号含前导零时选文字。</p>
+    <div class="sheetLinks">
+      <button class="primary" id="sheetRun">核对整张表 <svg aria-hidden="true"><use href="#arrow"/></svg></button>
+      <button id="sheetClear">清空</button>
+    </div>
+    <p id="sheetError" role="alert" hidden></p>
+  </div>
+</div>
+<section id="sheetResult" aria-labelledby="sheetTitle" hidden>
+  <div class="sheetLine sheetCap">
+    <span id="sheetSource"></span>
+    <button id="sheetBack">↑ 返回输入</button>
+  </div>
+  <div class="sheetSpread">
+    <div class="sheetLead">
+      <h2 id="sheetTitle" tabindex="-1"></h2>
+      <p id="sheetTally"></p>
+      <p id="sheetAdvice"></p>
+    </div>
+    <div class="sheetPlot">
+      <div id="sheetMap" role="group" aria-label="按原表顺序的核对结果，选择标记查看该条"></div>
+      <p>一个标记代表一行，点击查看原值。</p>
+    </div>
+  </div>
+  <div id="sheetFilters" aria-label="按结果筛选" role="group">
+    <button data-filter="lost"><i>×</i>改错 <b></b></button>
+    <button data-filter="fixed"><i>✓</i>改对 <b></b></button>
+    <button data-filter="missed"><i>−</i>都错 <b></b></button>
+    <button data-filter="kept"><i>•</i>都对 <b></b></button>
+    <button id="sheetAll" data-filter="all">全部 <b></b></button>
+  </div>
+  <p id="sheetGuide"></p>
+  <div id="sheetEvidence" role="status" hidden></div>
+  <div class="sheetList">
+    <table aria-label="表格逐行核对">
+      <thead><tr><th>编号</th><th>正确值</th><th>旧版</th><th>新版</th><th>变化</th></tr></thead>
+      <tbody id="sheetRows"></tbody>
+    </table>
+  </div>
+  <div class="sheetLine sheetEnd">
+    <button id="sheetSave">下载统计报告 ↓</button>
+    <span>报告不含编号和原值。</span>
+  </div>
+</section>
+</details>
 <details class="data" id="own">
 <summary class="data-title">用自己的两版回答试试</summary>
 <form id="trial" autocomplete="off">

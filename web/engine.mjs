@@ -62,7 +62,13 @@ export function createEngine(bytes) {
   function diagnose(expected,text,source=""){
     return call("diagnose",JSON.stringify([expected,text,source]));
   }
-  return {compile: source => call("compile", source), evaluate, reference, reconcile, diagnose};
+  function readSheet(text){
+    if(typeof text!=="string" || text.length>131072)throw Error("表格太大，请分批核对。每批最多 131,072 个 UTF-16 代码单元。");
+    const data=call("read_sheet",text);
+    if(data.error)throw Error(data.error);
+    return data.rows;
+  }
+  return {compile: source => call("compile", source), evaluate, reference, reconcile, diagnose, readSheet};
 }
 
 export function suite(engine, samples, references) {
