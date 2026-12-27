@@ -8,7 +8,9 @@
 
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，用 `moon version --all` 查看编译器。本项目用 `moonc v1.0.0-rc3` 验证。下载[源码压缩包](https://github.com/yibo03884-collab/promptkit/archive/refs/heads/main.zip)，解压并进入含 `moon.mod` 的目录。运行 `moon run examples/quickstart`，看到 `C017` 就复现了评分抄错的例子。
 
-[库的用法](README.mbt.md) · [独立项目接入](examples/quickstart/) · [自动检查](https://github.com/yibo03884-collab/promptkit/actions/workflows/stable_check.yml)
+在自己的 MoonBit 项目中运行 `moon add yibo03884-collab/promptkit@0.2.24` 安装指定版本，再按[库示例](README.mbt.md)导入契约与检查包。
+
+[Mooncakes 包页](https://mooncakes.io/docs/yibo03884-collab/promptkit) · [库的用法](README.mbt.md) · [独立项目接入](examples/quickstart/) · [自动检查](https://github.com/yibo03884-collab/promptkit/actions/workflows/stable_check.yml)
 
 ## 1,200 条回复里，格式检查漏掉了什么？
 

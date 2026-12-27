@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "promptkit/promptkit/cmd/browser"
+package "yibo03884-collab/promptkit/cmd/browser"
 
 // Values
 pub fn at(Int32) -> Int32

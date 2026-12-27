@@ -1,8 +1,8 @@
 import {
   "moonbitlang/core/string",
-  "promptkit/promptkit/src/diag",
-  "promptkit/promptkit/src/contract",
-  "promptkit/promptkit/src/snapshot",
+  "yibo03884-collab/promptkit/src/diag",
+  "yibo03884-collab/promptkit/src/contract",
+  "yibo03884-collab/promptkit/src/snapshot",
 }
 
 pkgtype(kind: "library")

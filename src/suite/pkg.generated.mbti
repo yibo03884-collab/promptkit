@@ -1,12 +1,12 @@
 // Generated file, DON'T EDIT IT
-package "promptkit/promptkit/src/suite"
+package "yibo03884-collab/promptkit/src/suite"
 
 import {
   "moonbitlang/core/debug",
   "moonbitlang/core/json",
-  "promptkit/promptkit/src/check",
-  "promptkit/promptkit/src/contract",
-  "promptkit/promptkit/src/diag",
+  "yibo03884-collab/promptkit/src/check",
+  "yibo03884-collab/promptkit/src/contract",
+  "yibo03884-collab/promptkit/src/diag",
 }
 
 // Values

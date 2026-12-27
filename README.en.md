@@ -8,7 +8,9 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 Install the [MoonBit toolchain](https://www.moonbitlang.com/download/) and check `moon version --all`. This release was verified with `moonc v1.0.0-rc3`. Extract the [source archive](https://github.com/yibo03884-collab/promptkit/archive/refs/heads/main.zip) and run `moon run examples/quickstart` in the directory containing `moon.mod`. The expected C017 diagnostic identifies an incorrect rating.
 
-[Library example](README.mbt.md) · [Independent client](examples/quickstart/) · [CI](https://github.com/yibo03884-collab/promptkit/actions/workflows/stable_check.yml)
+To install from Mooncakes in your own project, run `moon add yibo03884-collab/promptkit@0.2.24` and follow the library example below.
+
+[Mooncakes](https://mooncakes.io/docs/yibo03884-collab/promptkit) · [Library example](README.mbt.md) · [Independent client](examples/quickstart/) · [CI](https://github.com/yibo03884-collab/promptkit/actions/workflows/stable_check.yml)
 
 ## Replay 1,200 recorded replies
 

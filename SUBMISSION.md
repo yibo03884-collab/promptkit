@@ -8,6 +8,8 @@
 
 **版本与许可**　0.2.24 · Apache-2.0
 
+[Mooncakes 安装与文档](https://mooncakes.io/docs/yibo03884-collab/promptkit) · `moon add yibo03884-collab/promptkit@0.2.24`
+
 ## 双模型实测
 
 [离线报告](docs/paired-run.html)从一条评分错误开始。用户给商品 3 分、快递 3.5 分，模型改用更详细的提示词后，误把商品评分填成了 3.5。这个数字仍在 1 到 5 的范围内，核对原始评分才能发现问题。

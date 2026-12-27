@@ -1,10 +1,10 @@
 import {
   "moonbitlang/core/json",
-  "promptkit/promptkit/src/contract",
-  "promptkit/promptkit/src/diag",
-  "promptkit/promptkit/src/check",
-  "promptkit/promptkit/src/repair",
-  "promptkit/promptkit/src/suite",
+  "yibo03884-collab/promptkit/src/contract",
+  "yibo03884-collab/promptkit/src/diag",
+  "yibo03884-collab/promptkit/src/check",
+  "yibo03884-collab/promptkit/src/repair",
+  "yibo03884-collab/promptkit/src/suite",
 }
 
 pkgtype(kind: "foreign_library")

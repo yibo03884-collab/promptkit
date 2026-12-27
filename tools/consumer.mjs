@@ -20,9 +20,9 @@ try{
   const manifest=guide.match(/^```moonbit\n([\s\S]*?)^```$/m);
   assert.ok(manifest,"Missing client moon.mod in quickstart guide");
   const version=readFileSync(join(root,"moon.mod"),"utf8").match(/^version = "([^"]+)"/m)[1];
-  assert.ok(manifest[1].includes('"promptkit/promptkit@'+version+'"'));
+  assert.ok(manifest[1].includes('"yibo03884-collab/promptkit@'+version+'"'));
   save("moon.mod",manifest[1]);
-  save("moon.pkg",'import {\n  "promptkit/promptkit/src/contract",\n  "promptkit/promptkit/src/check",\n  "promptkit/promptkit/src/suite",\n} for "test"\n');
+  save("moon.pkg",'import {\n  "yibo03884-collab/promptkit/src/contract",\n  "yibo03884-collab/promptkit/src/check",\n  "yibo03884-collab/promptkit/src/suite",\n} for "test"\n');
   save("client_test.mbt",String.raw`///|
 test "validate without the UI" {
   let c = match @contract.compile_contract("version 1\nfield /order/id number required min 1") {

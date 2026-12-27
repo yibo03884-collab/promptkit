@@ -9,7 +9,7 @@
 //   "moonbitlang/x@0.4.6",
 // }
 
-name = "promptkit/promptkit"
+name = "yibo03884-collab/promptkit"
 
 version = "0.2.24"
 

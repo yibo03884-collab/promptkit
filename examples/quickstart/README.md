@@ -2,6 +2,10 @@
 
 [main.mbt](main.mbt) 只调用 promptkit 的公开接口。回复取自 [B 版输出](../review-run/b.jsonl) 的第 09 条，[参考值](../review-run/ratings.jsonl)来自模拟评论的原评分。两段输入直接写在示例里，方便复制到自己的程序中试用。
 
+## 从 Mooncakes 安装
+
+在另一个已有的 MoonBit 项目根目录运行 `moon add yibo03884-collab/promptkit@0.2.24`。新建 `quickstart` 子目录，复制本目录的 `main.mbt` 和 `moon.pkg`，然后在项目根目录执行 `moon run quickstart`。输出应与下方的本地接入方式一致。
+
 ## 用两个本地模块运行
 
 以下步骤使用本地源码，无需发布包。准备一个空目录，将下载的 promptkit 源码放入其中的 `library` 目录，确保能看到 `library/moon.mod`。在同一级创建 `client` 目录。
@@ -11,7 +15,7 @@
 ```moonbit
 name = "sample/client"
 version = "0.1.0"
-import { "promptkit/promptkit@0.2.24", }
+import { "yibo03884-collab/promptkit@0.2.24", }
 ```
 
 2. 创建 `client/quickstart`，把 [moon.pkg](moon.pkg) 和 [main.mbt](main.mbt) 原样复制进去。

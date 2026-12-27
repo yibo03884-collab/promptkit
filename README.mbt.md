@@ -2,6 +2,10 @@
 
 Check saved model replies locally with MoonBit. Validate required fields and types, compare reference values, preview conservative repairs and locate regressions between two runs. No network access or model key is needed for validation.
 
+## Installation
+
+In a MoonBit project run `moon add yibo03884-collab/promptkit@0.2.24`. The example below uses the `src/contract` and `src/check` packages.
+
 ## Check a rating
 
 The customer gave a product 3.5 stars. A model returned 3. The number passes the type check, but the reference reveals the mismatch.
@@ -11,8 +15,8 @@ Add the following imports to the consuming package's `moon.pkg` after adding the
 ```moonbit nocheck
 ///|
 import {
-  "promptkit/promptkit/src/contract",
-  "promptkit/promptkit/src/check",
+  "yibo03884-collab/promptkit/src/contract",
+  "yibo03884-collab/promptkit/src/check",
 } for "test"
 ```
 

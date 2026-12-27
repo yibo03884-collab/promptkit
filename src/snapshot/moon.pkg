@@ -1,5 +1,5 @@
 import {
-  "promptkit/promptkit/src/diag",
+  "yibo03884-collab/promptkit/src/diag",
 }
 
 pkgtype(kind: "library")

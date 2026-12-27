@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "promptkit/promptkit/src/diag"
+package "yibo03884-collab/promptkit/src/diag"
 
 import {
   "moonbitlang/core/debug",

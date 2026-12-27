@@ -1,10 +1,10 @@
 // Generated file, DON'T EDIT IT
-package "promptkit/promptkit/src/repair"
+package "yibo03884-collab/promptkit/src/repair"
 
 import {
   "moonbitlang/core/debug",
-  "promptkit/promptkit/src/contract",
-  "promptkit/promptkit/src/diag",
+  "yibo03884-collab/promptkit/src/contract",
+  "yibo03884-collab/promptkit/src/diag",
 }
 
 // Values

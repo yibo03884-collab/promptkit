@@ -1,9 +1,9 @@
 // Generated file, DON'T EDIT IT
-package "promptkit/promptkit/src/snapshot"
+package "yibo03884-collab/promptkit/src/snapshot"
 
 import {
   "moonbitlang/core/debug",
-  "promptkit/promptkit/src/diag",
+  "yibo03884-collab/promptkit/src/diag",
 }
 
 // Values

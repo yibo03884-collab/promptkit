@@ -2,9 +2,9 @@ import {
   "moonbitlang/core/bench",
   "moonbitlang/core/env",
   "moonbitlang/core/string",
-  "promptkit/promptkit/src/check",
-  "promptkit/promptkit/src/contract",
-  "promptkit/promptkit/src/suite",
+  "yibo03884-collab/promptkit/src/check",
+  "yibo03884-collab/promptkit/src/contract",
+  "yibo03884-collab/promptkit/src/suite",
 }
 
 pkgtype(kind: "executable")
