@@ -1,0 +1,50 @@
+name: 试用反馈 / Trial feedback
+description: 说说你试到了哪一步，也欢迎报错或说不适用。 / Tell us what worked or got in the way.
+title: "[试用] promptkit"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        这里是**公开**的 GitHub Issue，账号和回复都能被看到。请勿粘贴原文、模型回复、日志、密钥、个人信息或截图。可以只选三项。
+
+        **Public issue.** Your account and answers will be visible. Keep inputs, replies, logs, keys, personal details and screenshots private. The three dropdowns are enough.
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 你试到了哪一步？ / How far did you get?
+      options:
+        - "还没跑起来 / Could not get started"
+        - "只试了内置示例 / Built-in examples only"
+        - "用自己的数据试过 / Tried my own data"
+        - "已在自己的项目中接入并运行 / Integrated and ran it in my project"
+    validations:
+      required: true
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: 这次体验如何？ / What happened?
+      options:
+        - "遇到报错或无法继续 / Error or blocker"
+        - "结果看起来不对 / Unexpected result"
+        - "看不懂下一步或检查结果 / Instructions or results unclear"
+        - "不适合我的场景 / Not useful for my task"
+        - "达到了我的目的 / Worked for my task"
+        - "暂时无法判断 / Unsure"
+    validations:
+      required: true
+  - type: input
+    id: note
+    attributes:
+      label: 想补充一句吗？ / Anything to add?
+      description: 选填。只说操作和现象，别附原始数据。 / Optional. Describe the step and outcome without sharing data.
+      placeholder: 例如，点了复查副本，没看懂哪笔改了。 / I couldn't tell which row changed.
+  - type: dropdown
+    id: quotation
+    attributes:
+      label: 允许项目作者在公开文档中匿名引用这句补充吗？ / May we quote your note anonymously in public docs?
+      description: 选择不允许也可以正常反馈。Issue 本身仍公开。 / Declining is fine. This issue remains public.
+      options:
+        - "不允许引用 / Do not quote"
+        - "允许匿名引用补充内容，不附账号或链接 / Quote my note without my username or a link"
+    validations:
+      required: true
