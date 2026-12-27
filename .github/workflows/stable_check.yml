@@ -60,6 +60,9 @@ jobs:
           node tools/consumer.mjs
           node tools/offline.mjs --check
 
+      - name: Verify Mooncakes archive and example in a clean client
+        run: python tools/check-package.py
+
       - name: Build browser module
         run: moon build cmd/browser --target wasm --release
 

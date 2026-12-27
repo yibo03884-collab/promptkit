@@ -4,6 +4,12 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
+## Install and try it
+
+Install the [MoonBit toolchain](https://www.moonbitlang.com/download/) and check `moon version --all`. This release was verified with `moonc v1.0.0-rc3`. Extract the [source archive](https://github.com/yibo03884-collab/promptkit/archive/refs/heads/main.zip) and run `moon run examples/quickstart` in the directory containing `moon.mod`. The expected C017 diagnostic identifies an incorrect rating.
+
+[Library example](README.mbt.md) · [Independent client](examples/quickstart/) · [CI](https://github.com/yibo03884-collab/promptkit/actions/workflows/stable_check.yml)
+
 ## Replay 1,200 recorded replies
 
 Two sizes of Qwen2.5 Instruct each answered 300 synthetic inputs with two prompts. The detailed prompt passed 520 of 600 checks, up from 423, but 12 previously correct answers failed. Seven of those still passed structural checks. Across both prompts, 129 structurally valid replies disagreed with the reference fields. The 1,200 replies contain 675 distinct texts.
@@ -181,5 +187,7 @@ node tools/consumer.mjs
 ```
 
 Use moon 0.1.20261218 for byte comparisons. The separate consumer demonstrates local integration through a MoonBit workspace. The test corpus and schema validator used by tools/benchmark.mjs are optional and are not bundled.
+
+With Python 3, run `python tools/check-package.py` to verify the archive contents, run the extracted tests and exercise the package guide in an independent client. This does not publish anything.
 
 Apache-2.0. Retain [LICENSE](LICENSE), [NOTICE](NOTICE) and [upstream notices](third_party/moonbit-core/) with distributed builds.

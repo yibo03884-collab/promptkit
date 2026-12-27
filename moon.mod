@@ -13,13 +13,13 @@ name = "promptkit/promptkit"
 
 version = "0.2.24"
 
-readme = "README.md"
+readme = "README.mbt.md"
 
 repository = "https://github.com/yibo03884-collab/promptkit"
 
 license = "Apache-2.0"
 
-keywords = [ ]
+keywords = [ "llm", "validation", "json", "testing" ]
 
 preferred_target = "wasm"
 

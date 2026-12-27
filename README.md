@@ -4,6 +4,12 @@
 
 [English](README.en.md) · [验证数据](docs/validation.md) · [项目说明](SUBMISSION.md) · [设计](DESIGN.md)
 
+## 安装与快速验证
+
+安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，用 `moon version --all` 查看编译器。本项目用 `moonc v1.0.0-rc3` 验证。下载[源码压缩包](https://github.com/yibo03884-collab/promptkit/archive/refs/heads/main.zip)，解压并进入含 `moon.mod` 的目录。运行 `moon run examples/quickstart`，看到 `C017` 就复现了评分抄错的例子。
+
+[库的用法](README.mbt.md) · [独立项目接入](examples/quickstart/) · [自动检查](https://github.com/yibo03884-collab/promptkit/actions/workflows/stable_check.yml)
+
 ## 1,200 条回复里，格式检查漏掉了什么？
 
 在 300 条模拟输入上，用同系列两款本地模型分别回答两版提示词。详细版答对 **520 / 600**，简短版答对 **423 / 600**。总数变好，仍有 **12 组从对变错**，其中 7 组的新版格式完全合格。例如第 016 条，商品得了 3 分，详细版却填了快递的 3.5 分。
@@ -343,6 +349,8 @@ node tools/consumer.mjs
 ```
 
 修改代码后先重建两个目标，再运行 `npm run sync-dist` 和 `npm run check-dist`，同步并检查引擎、工作台和实测报告。跨工具链版本可能有字节差异。独立接入示例 [consumer.mjs](tools/consumer.mjs) 在独立模块中导入源码库，使用 Wasm 和 JS 分别验证示例的原始回复与修正副本。
+
+使用 Python 3 运行 `python tools/check-package.py`，可在临时目录解压 `moon package` 的产物，验证文件清单、库测试、示例输出，并在另一模块编译包说明中的代码。全过程无需发布权限。
 
 ## 许可证
 

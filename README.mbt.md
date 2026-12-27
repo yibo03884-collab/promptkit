@@ -1,1 +1,44 @@
-# promptkit/promptkit
+# promptkit
+
+Check saved model replies locally with MoonBit. Validate required fields and types, compare reference values, preview conservative repairs and locate regressions between two runs. No network access or model key is needed for validation.
+
+## Check a rating
+
+The customer gave a product 3.5 stars. A model returned 3. The number passes the type check, but the reference reveals the mismatch.
+
+Add the following imports to the consuming package's `moon.pkg` after adding the module. CI compiles these snippets in a separate client against the packaged library.
+
+```moonbit nocheck
+///|
+import {
+  "promptkit/promptkit/src/contract",
+  "promptkit/promptkit/src/check",
+} for "test"
+```
+
+Save this as `rating_test.mbt` and run `moon test`.
+
+```moonbit nocheck
+///|
+test "rating must agree with the source" {
+  let rule = "version 1\nfield rating number required"
+  guard @contract.compile_contract(rule) is Ok(contract) else {
+    abort("invalid contract")
+  }
+  let reply = "{\"rating\":3}"
+  assert_true(@check.check(contract, reply).ok)
+  guard @check.Reference::parse("{\"rating\":3.5}") is Ok(reference) else {
+    abort("invalid reference")
+  }
+  assert_false(reference.check(reply).ok)
+  assert_true(reference.check("{\"rating\":3.5}").ok)
+}
+```
+
+Only the supplied fields are compared. Without a reference the checker cannot infer the real rating. A formatting repair cannot decide which of two conflicting numbers is correct.
+
+## More examples
+
+Run `moon run examples/quickstart` in the extracted source tree to reduce the failing reply to the field that differs. See the [full guide](https://github.com/yibo03884-collab/promptkit#readme) for the CLI, browser demo and recorded model replies.
+
+Apache-2.0. See LICENSE and NOTICE.

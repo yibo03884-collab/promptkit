@@ -1,0 +1,16 @@
+# Ship the MoonBit library, tests and self-contained sample only.
+/*
+!/moon.mod
+!/moon.pkg
+!/pkg.generated.mbti
+!/README.mbt.md
+!/LICENSE
+!/NOTICE
+!/src/
+!/third_party/
+/third_party/*
+!/third_party/moonbit-core/
+!/examples/
+/examples/*
+!/examples/quickstart/
+/examples/quickstart/README.md
