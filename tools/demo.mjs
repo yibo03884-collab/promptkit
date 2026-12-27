@@ -67,7 +67,7 @@ export function demoHTML(){
     read(f).replace(/^import .*\n/gm,"").replaceAll("export function ","function ")).join("\n");
   const notices=["NOTICE","LICENSE","third_party/moonbit-core/LICENSE"].map(read).join("\n\n")
     .replaceAll("&","&amp;").replaceAll("<","&lt;");
-  return read("web/demo.html").replace("<!--LEDGER-->",ledgerExample).replace("<!--LICENSE-->",()=>notices)
+  return read("web/demo.html").replace("<!--ART-->",()=>read("web/demo-art.svg")).replace("<!--CSS-->",()=>read("web/demo.css")).replace("<!--LEDGER-->",ledgerExample).replace("<!--LICENSE-->",()=>notices)
     .replace("/*DEMO*/",()=>"const bundle="+bundle+";\n"+scripts);
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){

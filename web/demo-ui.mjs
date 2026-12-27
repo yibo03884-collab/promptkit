@@ -4,9 +4,9 @@ const tabs=[...document.querySelectorAll(".tabs button")];
 const icon=(el,name)=>el.setAttribute("href","#"+name);
 const fmt=(row,v)=>row.unit==="元"?"¥"+v:row.unit?v+" "+row.unit:v;
 const copy=[
-  ["换了一版提示词，AI 填的两笔金额发生了变化。","先别换。耳机的 ¥13.18 被抄成 ¥13.81。","新版改对了水杯，却抄错了耳机。试试用原值复查。"],
-  ["同一批评价，AI 会把快递评分填到商品栏吗？","商品得了 3 分，新版填了快递的 3.5 分。","另一条商品编号改对了。请按商品评分复查。"],
-  ["同一批退货记录，AI 要分清工单编号和退货数量。","编号应为 T4012，新版多写了“工单”两个字。","另一条退货数量改对了。请只保留工单编号。"]
+  ["换了提示词，AI 还是只抄对一笔。","两次抄错的是同一笔吗？","耳机的价格，","被抄错了。","新版改对了水杯，却把耳机的 13.18 元写成了 13.81 元。","按原单改回去，再核对一次。"],
+  ["AI 在整理商品评价。","它能分清商品评分和快递评分吗？","商品得分，","串了行。","商品是 3 分，快递是 3.5 分。新版填进了快递分，却改对了商品编号。","按商品评分再核对一次。"],
+  ["AI 在整理退货单。","它把工单编号和退货数量都抄对了吗？","工单编号，","多了两个字。","新版改对了数量，却在编号 T4012 前多写了“工单”。","只保留编号，再核对一次。"]
 ];
 let index=0,mode="start",engine,state;
 const scenario=()=>bundle.scenarios[index];
@@ -14,20 +14,18 @@ const scenario=()=>bundle.scenarios[index];
 function ticket(key,result,values){
   const card=$(key),old=key==="a",fixed=!old&&mode==="fixed";
   const percent=Math.round(result.passRate*100);
-  card.querySelector(".letter").textContent=key.toUpperCase();
-  card.querySelector(".version").textContent=old?"旧版回复":fixed?"新版 · 试改副本":"新版回复";
+  card.querySelector(".head i").textContent=key.toUpperCase();
+  card.querySelector(".head span").textContent=old?"旧版":fixed?"试改副本":"新版";
   card.querySelector(".percent").textContent=percent;
-  card.querySelector(".score p").textContent="答对 "+result.passed+" / "+result.total+" 条";
-  card.querySelector("circle:last-child").setAttribute("stroke-dasharray",percent+" 100");
+  card.querySelector(".score p").textContent=result.passed+" / "+result.total+" 通过";
   card.querySelectorAll(".row").forEach((el,i)=>{
     const row=scenario().rows[i],ok=result.results[i].ok;
     const value=fmt(row,demoObject(values.get(row.id))[row.field]);
     el.dataset.state=mode==="start"?"":ok?"ok":"bad";
-    icon(el.querySelector(".pic use"),row.icon);
-    el.querySelector(".label>span:last-child").textContent=row.label;
+    el.dataset.long=String(value).length>=7?"yes":"no";
     const cell=el.querySelector(".value");
     cell.querySelector("span").textContent=value;
-    icon(cell.querySelector("use"),ok?"check":"cross");
+    icon(cell.querySelector(".mark use"),ok?"check":"cross");
     cell.setAttribute("aria-label",value+(mode==="start"?"":ok?" 正确":" 错误"));
     cell.setAttribute("role","img");
   });
@@ -64,23 +62,19 @@ function render(){
   stage.classList.remove("animate");
   ticket("a",state.current.before,state.a);
   ticket("b",state.current.after,state.b);
-  $("symbol").dataset.diff=mode==="start"?"no":"yes";
-  put("symbol",fixed?"→":edit?"⇄":"=");
-  const title=$("title");
-  title.replaceChildren();
-  const emphasis=document.createElement("span");
-  if(fixed){
-    emphasis.textContent=Math.round(state.current.after.passRate*100)+"%";
-    title.append("改对一处，副本通过率升至 ",emphasis);
-  }else{
-    emphasis.textContent="50%";
-    title.append("两版都对了 ",emphasis,"，能换新版吗？");
-  }
-  put("subtitle",fixed?"两条样本都已通过。原始成绩保留，其他样本仍需单独验证。":content[0]);
-  put("source",s.size?"实测回放 · Qwen2.5 "+(s.size==="small"?"0.5B":"1.5B")+" · 精选两组":"模拟订单 · 两笔实付金额");
-  put("headline",fixed?"副本两条都答对了。":edit?content[1]:"两版分数一样，错的是同一条吗？");
-  put("tip",fixed?"原始回复仍然保留。可以撤销试改，或换个案例看看。":edit?content[2]:"按编号对照原始记录，看看新版改对了什么，又错在哪。");
-  icon($("hintIcon"),fixed?"check":"search");
+  stage.dataset.mode=mode;
+  stage.querySelectorAll(".record").forEach((el,i)=>{
+    const r=s.rows[i];
+    icon(el.querySelector("use"),r.icon);
+    el.querySelector("b").textContent=r.label;
+    el.querySelector("small").textContent=mode==="start"?r.id:"原值 "+fmt(r,r.expected[r.field]);
+  });
+  put("subject",["订单","评价","退货"][index]);
+  put("firstLine",fixed?"改回一处，":edit?content[2]:"都答对一半，");
+  put("secondLine",fixed?"两条都对了。":edit?content[3]:"该换新版吗？");
+  put("source",s.size?"实测选录　/　Qwen2.5 "+(s.size==="small"?"0.5B":"1.5B"):"提示词对比　/　模拟订单");
+  put("headline",fixed?"副本通过了这两条核对。":edit?content[4]:content[0]);
+  put("tip",fixed?"原始记录不变，其他样本仍需验证。":edit?content[5]:content[1]);
   $("editbox").hidden=!edit;
   if(edit){
     $("draft").value=String(row.expected[row.field]);
@@ -118,11 +112,61 @@ function submit(event){
   }else mode="edit";
   render();
 }
+function enableTrial(){
+  const fields=["truth","older","newer","context"].map($);
+  const result=$("trialResult");
+  function clearResult(){result.replaceChildren();result.hidden=true}
+  const samples={
+    number:["只填数字，不带单位。小数按数值核对。","13.18","13.18","13.81"],
+    text:["忽略首尾空白，其余文字须完全相同。","T4012","工单T4012","T4012"],
+    json:["只核对正确值里列出的字段。每栏填写一个 JSON 对象。",'{"score":1.5}','{"score":1.5}','{"score":4}']
+  };
+  function selectKind(){
+    const kind=$("kind").value;
+    const [help,...examples]=samples[kind];
+    put("method",help);
+    examples.forEach((sample,i)=>fields[i].placeholder=sample);
+    $("contextField").hidden=kind!=="json";
+    clearResult();
+  }
+  function line(tag,text){
+    const el=document.createElement(tag);
+    el.textContent=text;result.append(el);
+  }
+  $("trial").oninput=clearResult;
+  $("kind").onchange=selectKind;
+  $("erase").onclick=()=>{
+    fields.forEach(el=>el.value="");clearResult();fields[0].focus();
+  };
+  $("trial").onsubmit=event=>{
+    event.preventDefault();
+    clearResult();result.hidden=false;
+    try{
+      const kind=$("kind").value;
+      const [expected,a,b,source]=fields.map(el=>el.value);
+      const report=comparePasted(engine,kind,expected,a,b,kind==="json"?source:"");
+      line("h3",report.verdict);
+      report.results.forEach((r,i)=>{
+        const name=i?"新版":"旧版";
+        line("b",name+(r.ok?"通过":"未通过"));
+        for(const d of r.differences){
+          const display=(raw,t)=>t==="string"?JSON.stringify(raw):raw;
+          line("p",(kind==="json"?d.field+"　":"")+"应为 "+display(d.expected,d.expectedType)+"，实际为 "+display(d.observed,d.observedType)+"。");
+          if(d.hint.kind!=="unknown")line("p",d.hint.evidence+" "+d.hint.advice);
+        }
+        for(const note of r.notes)line("p",note);
+      });
+    }catch(e){line("p",e.message)}
+    result.scrollIntoView({block:"nearest"});
+  };
+  selectKind();
+}
 try{
   engine=createEngine(Uint8Array.from(atob(bundle.wasm),c=>c.charCodeAt(0)));
+  for(const el of document.querySelectorAll(".record"))el.append($("record").content.cloneNode(true));
   for(const key of ["a","b"]){
     $(key).append($("ticket").content.cloneNode(true));
-    for(let i=0;i<2;i++)$(key).append($("line").content.cloneNode(true));
+    for(let i=0;i<2;i++)$(key).querySelector(".score").before($("line").content.cloneNode(true));
   }
   for(const key of ["report","workbench","health"]){
     const href=URL.createObjectURL(new Blob([bundle[key]],{type:"text/html;charset=utf-8"}));
@@ -136,5 +180,5 @@ try{
     $("draft").removeAttribute("aria-invalid");
   };
   $("action").onsubmit=submit;
-  choose(0);
+  enableTrial();choose(0);
 }catch(e){$("failure").hidden=false;console.error(e)}

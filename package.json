@@ -31,6 +31,7 @@
     "examples/holdout/",
     "integrations/ratings-ledger/",
     "docs/health.html",
+    "docs/try.md",
     "docs/health.md",
     "docs/health.png",
     "docs/health-clue.png",

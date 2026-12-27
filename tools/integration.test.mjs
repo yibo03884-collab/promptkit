@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import {demoCases,demoHTML} from "../tools/demo.mjs";
-import {runDemo} from "../web/demo.mjs";
+import {runDemo,comparePasted} from "../web/demo.mjs";
 import assert from "node:assert/strict";
 import {spawnSync} from "node:child_process";
 import {mkdtempSync,writeFileSync,readFileSync,mkdirSync,rmSync} from "node:fs";
@@ -1433,4 +1433,38 @@ test("demo trial runs the real reference check without rounding or guessing",()=
     assert.deepEqual(current.regressions,[s.rows[0].id]);
     assert.ok(current.after.results[0].diagnostics.some(x=>x.code==="C017"));
   }
+});
+
+test("pasted decimals keep their exact spelling and reject non-numeric fragments",()=>{
+  const e=createEngine(bytes);
+  const row=comparePasted(e,"number","13.180","13.18","13.1800000000000001");
+  assert.deepEqual(row.results.map(r=>r.ok),[true,false]);
+  assert.equal(row.results[1].differences[0].observed,"13.1800000000000001");
+  for(const value of ["NaN","  ","13,000","13.18元","1,\\\"id\\\":2","01"])
+    assert.throws(()=>comparePasted(e,"number","1","1",value));
+});
+
+test("pasted IDs, field checks and evidence stay separate from the bundled case",()=>{
+  const e=createEngine(bytes),scenario=demoCases()[0];
+  const original=runDemo(e,scenario).original;
+  assert.deepEqual(comparePasted(e,"text"," 0123","123","0123 ").results.map(x=>x.ok),[false,true]);
+  const entry=comparePasted(e,"json",'{"score":1.5}','{"score":1.5,"extra":42}','{"score":4}',"商品 1.5 分，服务 4 分。");
+  assert.equal(entry.results[0].ok,true);
+  assert.equal(entry.results[1].differences[0].hint.kind,"other_field");
+  const mismatch=comparePasted(e,"json",'{"id":"X"}','{}','{"id":"X","id":"Y"}');
+  assert.ok(mismatch.results.every(r=>!r.ok&&r.notes.length&&!r.differences.length));
+  for(const invalid of ["{}", "null", ""]){
+    assert.throws(()=>comparePasted(e,"json",invalid,"{}","{}"));
+  }
+  assert.throws(()=>comparePasted(e,"text","x","x","x","x".repeat(12001)));
+  assert.throws(()=>comparePasted(e,"text","a","a","\ud800"));
+  assert.deepEqual(runDemo(e,scenario).original,original);
+});
+
+test("trial invitation is a fixed, opt-in link with no sample or result in the URL",()=>{
+  const html=demoHTML();
+  assert.match(html,/<a class="feedback" href="https:\/\/github\.com\/yibo03884-collab\/promptkit\/issues\/new\?template=trial\.yml" target="_blank" rel="noopener noreferrer">/);
+  const template=readFileSync(".github/ISSUE_TEMPLATE/trial.yml","utf8");
+  for(const id of ["stage","outcome","quotation"])assert.ok(template.includes("id: "+id));
+  assert.ok(!/<(?:script|img|link|iframe)\b[^>]*(?:src|href)=["']https?:\/\//i.test(readFileSync("web/demo.html","utf8")));
 });

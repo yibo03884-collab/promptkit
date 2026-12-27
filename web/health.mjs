@@ -92,59 +92,187 @@ function healthEscape(value){
 function healthRow(r,index){
   const e=healthEscape;
   const show=(v,t)=>e(t==="string"?JSON.stringify(v):v);
-  const fields=r.fields.map(f=>`<div class="value"><strong>`+e(f.field)+`</strong><span>应为 <b>`+show(f.expected,f.expectedType)+`</b></span>
-  <span>实际 <b class="red">`+show(f.observed,f.observedType)+`</b></span></div>
-  <p><b>`+e(healthKinds[f.hint.kind][0])+`</b>　`+e(f.hint.evidence)+`</p><p class="next">建议　`+e(f.hint.advice)+`</p>`).join("");
-  return `<details `+(r.regression&&index<3?"open":"")+`><summary><span>`+e(r.id)+`</span> · `+
-    (r.regression?"新增失败":r.changed?"持续失败，有新错误":"持续失败")+
-    (r.hidden?' <em>仅查规则会漏掉</em>':"")+`</summary>`+
+  const fields=r.fields.map(f=>
+    '<div class="value"><strong dir="auto">'+e(f.field)+'</strong>'+
+      '<span>实际 <b class="red">'+show(f.observed,f.observedType)+'</b></span>'+
+      '<span>应为 <b>'+show(f.expected,f.expectedType)+'</b></span></div>'+
+    '<p><b>'+e(healthKinds[f.hint.kind][0])+'</b>　'+e(f.hint.evidence)+'</p>'+
+    '<p class="next"><b>建议</b>　'+e(f.hint.advice)+'</p>').join("");
+  const status=r.regression?"新增失败":r.changed?"持续失败，有新错误":"持续失败";
+  return '<details'+(r.regression&&index<3?" open":"")+'><summary><span dir="auto">'+e(r.id)+'</span>'+
+    '<b'+(r.regression?' class="red"':'')+'>'+status+'</b>'+
+    (r.hidden?'<em>仅查规则会漏掉</em>':"")+'</summary><div class="proof">'+
     (r.source?'<blockquote dir="auto">'+e(r.source)+'</blockquote>':"")+fields+
-    r.errors.map(d=>'<p>'+e(d.code)+" · "+d.line+":"+d.column+"　"+e(d.message)+'</p>').join("")+'</details>';
+    r.errors.map(d=>'<p><b class="red">'+e(d.code)+'</b> · '+e(d.line)+':'+e(d.column)+'　'+e(d.message)+'</p>').join("")+
+    '</div></details>';
 }
 export function healthHTML(h,example={}){
   const e=healthEscape;
-  const pct=n=>Number((100*n/h.total).toFixed(1))+"%";
-  const badge=h.verdict==="block"?"暂停切换":h.verdict==="pass"?"本批通过":"待复核";
+  const pct=n=>Number((h.total?100*n/h.total:0).toFixed(1))+"%";
+  const verdict=h.verdict==="block"?"暂停切换":h.verdict==="pass"?"本批通过":"待复核";
   const delta=h.net>0?"多通过 "+h.net+" 条":h.net<0?"少通过 "+(-h.net)+" 条":"通过数持平";
-  const track=(label,r,cls)=>'<div class="track '+cls+'"><b>'+label+'</b><span class="bar"><i style="width:'+pct(r.passed)+'"></i></span><strong>'+
-    r.passed+' / '+h.total+'</strong><b>'+pct(r.passed)+'</b></div>';
+  const track=(label,r,cls)=>'<div class="track '+cls+'"><b>'+label+'</b>'+
+    '<span class="bar" aria-hidden="true"><i style="width:'+pct(r.passed)+'"></i></span>'+
+    '<strong>'+r.passed+' / '+h.total+'</strong><b>'+pct(r.passed)+'</b></div>';
   const metric=(title,value,cls="")=>'<div><span>'+title+'</span><strong class="'+cls+'">'+value+'</strong></div>';
   const scope=h.verified?"规则 + 参考字段":"只查规则";
-  const counts=metric("从错到对",h.improvements,"green")+metric("从对到错",h.regressions,h.regressions?"red":"")+
+  const counts=metric("从错到对",h.improvements)+metric("从对到错",h.regressions,h.regressions?"red mark":"")+
     metric("两次都错",h.persistent)+metric("两次都对",h.before.passed-h.regressions);
   const intro=h.verified?(h.copy?"副本":"新版")+"有 "+h.after.rulePassed+" 条通过规则检查，其中 "+h.after.hidden+" 条没通过参考核对。":
     "未提供参考答案，符合规则的内容仍可能出错。";
-  const breakdown=example.segments?.map(s=>'<tr><th scope="row">'+e(s.name)+'</th><td>'+s.before+' / '+s.total+'</td><td>'+s.after+' / '+s.total+
-    '</td><td class="'+(s.after<s.before?'red':s.after>s.before?'green':'')+'">'+(s.after>s.before?"+":"")+(s.after-s.before)+'</td></tr>').join("");
-  const clues=h.clues.map(g=>'<div class="clue"><div><b>'+e(g.label)+'</b>　'+g.count+' 条'+(g.regressions?' <em>新增 '+g.regressions+'</em>':'')+'</div><p>'+e(g.advice)+'</p></div>').join("");
-  const details=h.rows?.length?'<section><h2>逐条复查</h2><p>新增失败排在前面。点击编号查看依据。</p>'+h.rows.map(healthRow).join("")+'</section>':"";
+  const breakdown=example.segments?.map(s=>
+    '<tr'+(s.after<s.before?' class="red"':'')+'><th scope="row">'+e(s.name)+'</th>'+
+    '<td>'+e(s.before)+' / '+e(s.total)+'</td><td>'+e(s.after)+' / '+e(s.total)+'</td>'+
+    '<td>'+(s.after>s.before?"+":"")+(s.after-s.before)+'</td></tr>').join("");
+  const clues=h.clues.map(g=>'<div class="clue"><div><b>'+e(g.label)+'</b>　'+g.count+' 条'+
+    (g.regressions?' <em>新增 '+g.regressions+'</em>':'')+'</div><p>'+e(g.advice)+'</p></div>').join("");
+  const details=h.rows?.length?'<section><h2>逐条复查</h2><p>新增失败排在前面。点击编号查看依据。</p>'+
+    h.rows.map(healthRow).join("")+'</section>':"";
   return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>promptkit · AI 输出体检报告</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f1f5f2;color:#132f2c;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-main{width:min(880px,94%);margin:auto;padding:24px 0}header,.value,.title,.clue,.track{display:flex;align-items:center;gap:12px}
-header,.title,.clue{justify-content:space-between}header{margin:0 4px 20px;color:#52716a;font-size:13px}header b{font-size:20px;color:#0c554a;letter-spacing:-.5px}
-header b:before{content:"✓";display:inline-block;color:#b4f7da;background:#0c554a;border-radius:9px;line-height:31px;text-align:center;width:31px;margin-right:9px}
-section,article{background:white;margin:12px 0;border-radius:20px;padding:24px 28px;border:1px solid #dce6df}
-article{color:#fff;background:#0b473f;padding:27px 30px;border:0}article div{font-size:13px;color:#b3e5d5}article p{color:#ebfffa}
-h1,h2,p,blockquote{margin:0}h1{font-size:clamp(25px,5vw,38px);line-height:1.25;letter-spacing:-.5px;margin:11px 0 8px}h2{font-size:19px}
-p,footer{color:#4d6864}p{margin-top:7px}b,strong,summary,h2,h1{font-weight:680}em{font-size:12px;line-height:24px;background:#fff0e8;color:#973613;font-style:normal;padding:2px 8px;border-radius:7px}
-.pass,.review{color:#165742;background:#b9f4d5}.review{background:#ffe9af;color:#794516}.green,.next{color:#087359}.red{color:#b3401d}
-.track{margin:15px 0}.track strong{min-width:90px;text-align:right}.track b:last-child{width:62px;text-align:right}.bar{flex:1;background:#eaeff0;border-radius:8px;overflow:hidden}.bar i{display:block;background:#149372;height:12px}.track.a i{background:#829b98}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:20px}.grid div{background:#f3f7f5;border-radius:12px;padding:12px 15px}.grid span{color:#48635d;font-size:14px}.grid strong{display:block;font-size:27px;line-height:1.4}
-table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:10px 0;text-align:right;border-bottom:1px solid #e1eae6}th:first-child{text-align:left}th{font-size:14px;font-weight:600}
-.clue,details{border-top:1px solid #dfe7e3;margin-top:14px;padding-top:14px}.clue div,.clue p{flex:1}.clue p{margin:0}
-summary{cursor:pointer;line-height:2.2}summary span{font-family:ui-monospace,monospace}blockquote,.value{padding:10px 14px;background:#f3f7f5;border-radius:9px;margin:10px 0;white-space:pre-wrap}.value{flex-wrap:wrap;background:#fbfaf5;gap:10px 25px}
-.value strong{font-family:ui-monospace,monospace}footer{padding:8px;font-size:13px}footer p{margin-top:4px}
-@media(max-width:620px){body{font-size:14px}main{padding:15px 0}section,article{padding:16px;border-radius:15px}header{margin-bottom:12px;flex-wrap:wrap;gap:5px}header b{font-size:17px}header span{font-size:12px}.grid{grid-template-columns:1fr 1fr}.grid div{padding:9px 13px}.track{gap:6px}.track strong{min-width:67px}.track b:last-child{width:48px}.clue{display:block}.clue p{margin-top:5px}h2{font-size:17px}td,th{font-size:12px}.title{flex-wrap:wrap;gap:5px}}
-@media print{body{background:white;font-size:11pt}article,section{background:none;border:1px solid #aaa}article,article p,article div{color:#111}.grid div,article,details,tr,.clue{break-inside:avoid}details::details-content{content-visibility:visible}main{width:100%;padding:0}}
-</style></head><body><main><header><b>promptkit</b><span>AI 输出体检报告　/　`+e(scope)+`</span></header>
-<article><div class="title"><span>`+e(example.title||(h.copy?"试修副本与原版对比":"原版与新版对比"))+`</span><em class="`+h.verdict+`">`+badge+`</em></div>
-<h1>`+h.headline+`</h1><p>`+h.reason+`</p></article>
+:root{--paper:#f8f6ef;--ink:#22221e;--red:#b53422;--dim:#615d54;--line:#c8c3b7;
+  --serif:"Times New Roman","Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{width:min(864px,91%);margin:auto;padding:28px 0 48px}
+h1,h2,p,blockquote{margin:0}
+h1,h2,header b,header span,blockquote,.grid strong{font-family:var(--serif)}
+p,small,footer,.title,.grid span{color:var(--dim)}
+.red,em,.next b{color:var(--red)}
+em{font-style:normal;white-space:nowrap}
+header,.title,.track,.grid div,summary,.value{display:flex;align-items:center;gap:16px}
+header{border-bottom:3px double var(--ink);padding-bottom:10px}
+header b{font-size:31px;font-style:italic;line-height:1;letter-spacing:-1.3px}
+header span{font-weight:bold;letter-spacing:.08em;font-size:17px}
+header small{margin-left:auto;font-size:13px}
+article{padding:22px 0 26px}
+.title{justify-content:space-between;font-size:14px}
+.title em{font-weight:bold;letter-spacing:.12em}
+.title em:before{content:"";display:inline-block;width:2em;border-top:1px solid;margin:0 .7em .28em 0}
+h1{font-size:clamp(36px,6.5vw,54px);line-height:1.25;letter-spacing:.02em;width:fit-content;margin:15px 0}
+.hold{position:relative}
+.hold:after{content:"";position:absolute;left:38%;right:-2%;bottom:-.08em;height:.14em;
+  border-top:2px solid var(--red);border-radius:50%;transform:rotate(-2deg)}
+article p{color:var(--ink);font-size:clamp(16px,2vw,18px);text-wrap:balance}
+section{border-top:1px solid var(--ink);padding:22px 0 28px}
+h2{font-size:23px;line-height:1.4;color:var(--ink)}
+section>p{margin-top:8px;font-size:14px;text-wrap:balance}
+.track{margin-top:12px;line-height:1.3}
+.track strong,.track b:last-child{text-align:right}
+.track strong{width:7em;font-size:16px;font-weight:normal}
+.track b:last-child{width:4em;font-size:19px}
+.bar{flex:1;height:6px;background:#dfdbcf}
+.bar i{display:block;height:100%;background:var(--ink)}
+.a i{background:#928e84}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:22px 0 12px;padding:14px 0;border-block:1px solid var(--line)}
+.grid div{justify-content:center;gap:18px;padding:3px 0}
+.grid div+div{border-left:1px solid var(--line)}
+.grid strong{position:relative;font-size:32px;line-height:1;font-weight:normal}
+.mark:after{content:"";position:absolute;inset:-.08em -.38em -.13em;border:1.5px solid var(--red);
+  border-radius:60% 45% 54% 43%;transform:rotate(-11deg)}
+.scenes{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:38px;align-items:start;margin-top:10px}
+table{width:100%;border-collapse:collapse;text-align:right}
+th,td{padding:8px 0;border-bottom:1px solid var(--line)}
+th:first-child{text-align:left}
+th{font-size:14px;font-weight:normal}
+thead th{font-size:13px;color:var(--dim)}
+tr.red th,tr.red td:last-child{font-weight:bold}
+.scenes p{position:relative;font:17px/1.85 var(--serif);margin-top:6px;color:var(--ink);padding-left:1.35em}
+.scenes p:not(:empty):before{content:"※";position:absolute;left:0;color:var(--red)}
+.clue{display:grid;grid-template-columns:40% 1fr;gap:12px;border-top:1px solid var(--line);padding:13px 0}
+.clue:last-child{padding-bottom:0}
+.clue em,summary em{font-size:13px}
+.clue em{margin-left:.4em}
+p+.clue,p+details{margin-top:16px}
+details{border-top:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;padding:12px 0}
+summary::-webkit-details-marker{display:none}
+summary span,.value strong{font:600 15px/1.6 Consolas,monospace;min-width:4.5em}
+summary em{margin-left:auto}
+summary:after{content:"+";font-size:20px;line-height:1}
+summary b:last-child{margin-right:auto}
+details[open] summary:after{content:"−"}
+summary:hover span{text-decoration:underline;text-underline-offset:4px}
+summary:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+.proof{padding:2px 0 22px 84px}
+blockquote{font-size:18px;padding-left:14px;border-inline-start:2px solid var(--red);white-space:pre-wrap}
+.value{flex-wrap:wrap;gap:6px 22px;margin:12px 0}
+.value strong,.value b{white-space:pre-wrap;unicode-bidi:isolate}
+.value span{color:var(--dim);font-size:14px}
+.value b{color:var(--ink);font-size:18px;margin-left:4px}
+.value .red{text-decoration:line-through 1px var(--red)}
+.proof p{margin-top:6px}
+.proof p b{color:var(--ink)}
+.proof .next b{color:var(--red)}
+footer{border-top:3px double var(--ink);padding:16px 0;font-size:13px}
+footer p{margin-top:5px}
+@media(max-width:740px){
+  .grid div{flex-direction:column;gap:6px}
+  .scenes{grid-template-columns:1fr;gap:12px}
+  .scenes p{font-size:16px;text-wrap:pretty}
+  .clue{display:block}
+  .clue p{margin-top:4px}
+  .proof{padding-left:0}
+}
+@media(max-width:550px){
+  main{padding:18px 0 32px}
+  body{font-size:14px}
+  header{gap:8px}
+  header b{font-size:24px}
+  header span{font-size:14px;letter-spacing:0}
+  header small{font-size:11px}
+  article{padding:16px 0 18px}
+  article .title{font-size:12px;gap:8px}
+  .title em:before{display:none}
+  h1{margin:14px 0}
+  h2{font-size:20px}
+  section{padding:18px 0 22px}
+  .track{gap:9px}
+  .track strong{font-size:14px;width:5.7em}
+  .track b:last-child{font-size:16px;width:3.4em}
+  .grid{padding:9px 0;margin-top:16px}
+  .grid span{font-size:13px}
+  .grid strong{font-size:27px}
+  th,td{font-size:13px}
+  summary{gap:8px}
+  summary span{min-width:0;max-width:34%}
+  summary em{font-size:12px}
+  summary:after{font-size:18px}
+  blockquote{font-size:16px;padding-left:10px}
+  .proof p,blockquote{text-wrap:balance}
+  .value{gap:4px 14px}
+  .value strong{min-width:0}
+}
+@media(max-width:360px){
+  header{gap:6px}
+  header b{font-size:21px}
+  header span{font-size:13px}
+  article .title{flex-wrap:wrap;gap:3px;font-size:11px}
+  .title em{letter-spacing:.05em}
+  .track{gap:5px}
+  .grid span,thead th{font-size:12px}
+}
+@media print{
+  body{background:white;font-size:11pt}
+  main{width:100%;padding:0}
+  header,article,.grid,details,.clue,tr,.scenes{break-inside:avoid}
+  h2,section>p{break-after:avoid}
+  details::details-content{content-visibility:visible}
+  .bar{print-color-adjust:exact}
+  summary:after{display:none}
+}
+</style></head><body><main>
+<header><b>promptkit</b><span>AI 输出体检报告</span><small>`+e(scope)+`</small></header>
+<article><div class="title"><span>`+e(example.title||(h.copy?"试修副本与原版对比":"原版与新版对比"))+`</span><em>`+verdict+`</em></div>
+<h1`+(h.verdict==="block"?' class="hold"':'')+`>`+e(h.headline)+`</h1><p>`+e(h.reason)+`</p></article>
 <section><div class="title"><h2>`+h.total+` 组对照</h2><b>`+delta+`</b></div>`+
   track("原版",h.before,"a")+track(h.copy?"副本":"新版",h.after,"b")+
-  `<div class="grid">`+counts+`</div><p>`+intro+`</p></section>`+
-  (breakdown?'<section><h2>哪些场景变差了？</h2><table><thead><tr><th>输入场景</th><th>原版通过</th><th>新版通过</th><th>净变化</th></tr></thead><tbody>'+breakdown+'</tbody></table><p>'+e(example.note)+'</p></section>':"")+
+  '<div class="grid">'+counts+'</div><p>'+intro+'</p></section>'+
+  (breakdown?'<section><h2>哪些场景变差了？</h2><div class="scenes">'+
+    '<table><thead><tr><th>输入场景</th><th>原版通过</th><th>新版通过</th><th>净变化</th></tr></thead>'+
+    '<tbody>'+breakdown+'</tbody></table><p>'+e(example.note||"")+'</p></div></section>':"")+
   (clues?'<section><h2>错误线索与下一步</h2><p>每类按样本去重，同一条可能出现在多类。相同数值只能提供线索，无法证明模型为什么这样回答。</p>'+clues+'</section>':"")+
   details+'<footer>对比检查'+(h.ok?"通过":"未通过")+' · '+(h.strict?"严格模式":"普通模式")+' · 持续失败中有 '+h.changed+' 条出现新错误。'+
   '<p>建议只适用于这批样本和已核对的字段。'+(h.hasSources?"已提供原始材料。":"未提供原始材料。")+(h.rows?"含样本明细，请确认后再分享。":"仅含汇总，未附样本明细。")+'</p>'+

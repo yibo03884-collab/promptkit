@@ -4,9 +4,11 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
 
-**[Download the interactive demo in Chinese](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)** and extract the ZIP. Open `demo.html` in a browser. It includes the full workbench and the recorded run, all offline. Compare the two receipts, then edit a copy and check again. The order example is synthetic. The other two scenarios each show a deliberately selected regression and improvement from the recorded run. The 50% shown is for those pairs only.
+**[Download the interactive demo in Chinese](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)** and extract the ZIP. Open `demo.html` in a browser. It includes the full workbench and the recorded run, all offline. Compare the two versions, then edit a copy and check again. The order example is synthetic. The other two scenarios each show a deliberately selected regression and improvement from the recorded run. The 50% shown is for those pairs only.
 
 ![A new prompt fixes one price but breaks the other. An edit to a copy passes both checks.](docs/demo.gif)
+
+To [try your own data](docs/try.md#english), open **用自己的两版回答试试**. Paste the reference, old answer and new answer, then press **核对这条**. Inputs stay local. [Feedback](https://github.com/yibo03884-collab/promptkit/issues/new?template=trial.yml) is optional and public. Please leave out sample data.
 
 ## More passes, three new mistakes
 

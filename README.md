@@ -1,12 +1,14 @@
 # promptkit
 
-**两版 AI 都答对了 50%，为什么还要拦下新版？** promptkit 是用 MoonBit 写的模型输出测试库。它能按编号对比两版回复，检查格式和指定的参考值，找出原本答对、后来答错的样本。
+**两版都答对一半，该换新版吗？** promptkit 是用 MoonBit 写的模型输出测试库。它能按编号对比两版回复，检查格式和指定的参考值，找出原本答对、后来答错的样本。
 
-**[下载互动演示](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)**　·　[English](README.en.md)　·　[Mooncakes](https://mooncakes.io/docs/yibo03884-collab/promptkit)　·　[验证数据](docs/validation.md)　·　[项目说明](SUBMISSION.md)　·　[设计](DESIGN.md)
+**[下载互动演示](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)**　·　[用自己的数据试试](docs/try.md)　·　[试用反馈](https://github.com/yibo03884-collab/promptkit/issues/new?template=trial.yml)　·　[English](README.en.md)　·　[Mooncakes](https://mooncakes.io/docs/yibo03884-collab/promptkit)　·　[验证数据](docs/validation.md)　·　[项目说明](SUBMISSION.md)　·　[设计](DESIGN.md)
 
 ![两版各答对一笔。新版改对了水杯，却把耳机实付 13.18 元抄成 13.81 元。点击复查，试改副本两笔都通过。](docs/demo.gif)
 
 下载后解压，双击 `demo.html`，点 **逐笔核对**，再点 **复查副本**。也可以把金额改成 `13.19` 试试。单个文件包含工作台、两轮实验报告和评分应用的复核结果，断网可用，无需安装或填写密钥。
+
+想检查自己的回答，展开 **用自己的两版回答试试**。填入正确值、旧版和新版，点「核对这条」。可选数字、文字和 JSON 字段，输入只在当前页面处理。[反馈表](https://github.com/yibo03884-collab/promptkit/issues/new?template=trial.yml)是公开的，不会自动带入样本。
 
 订单金额是手写的模拟案例。切换到「商品评分」或「退货工单」可以查看模型实测原文。每个场景特选一组退步和一组改善，50% 只代表这两组。试改仅在副本中生效。
 

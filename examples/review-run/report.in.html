@@ -2,32 +2,41 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>promptkit · 两种提示词，40 条模型回复</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#152c46;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#f8f6ef;color:#24221e;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
 main{width:min(970px,92%);margin:26px auto 44px}header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-header strong{letter-spacing:-.8px;font-size:24px}header strong span{color:#205bd9}header small,footer,.hint{color:#53657a;font-size:14px}
+header strong{letter-spacing:-.8px;font-size:24px}header strong span{color:#b53422}header small,footer,.hint{color:#625d53;font-size:14px}
 h1{font-size:clamp(22px,3.3vw,31px);margin:24px 0 4px}h2{font-size:20px;margin:0}p{margin:6px 0 12px}
-section,.card,details.outer{background:#fff;border:1px solid #dde4ed;border-radius:16px;min-width:0;padding:20px}
+section,.card,details.outer{background:none;border-top:1px solid #24221e;min-width:0;padding:18px 0}
 section,details.outer{margin-top:16px}.tiles,.pair{display:grid;gap:14px;margin-top:16px}.tiles{grid-template-columns:repeat(3,1fr)}.pair{grid-template-columns:1fr 1fr}
 .card b{display:block;font-size:28px;line-height:1.5;font-variant-numeric:tabular-nums}.card{padding:14px 18px}
-.red{color:#ac3427}.green{color:#006746}.muted{color:#54677d}
-button,select{font:inherit;color:inherit;background:white;border:1px solid #c9d5e7;padding:9px 13px;cursor:pointer;border-radius:9px}
-button.primary{color:white;border-color:#1e56cd;background:#1e56cd;font-weight:600}button:hover,select:hover{border-color:#1e56cd}
-nav{justify-content:flex-start}button:not(.primary)[aria-pressed=true]{border-color:#2258cc;background:#edf3ff;color:#14449f}
-blockquote{padding:13px 16px;margin:14px 0;border-left:4px solid #5584e8;background:#f4f7fc}
-.box{border:1px solid #dfe5ef;border-radius:12px;padding:15px;min-width:0}
+.red{color:#ac3427}.green{color:#006746}.muted{color:#625d53}
+button,select{font:inherit;color:inherit;background:white;border:1px solid #c8c0b0;padding:9px 13px;cursor:pointer;border-radius:2px}
+button.primary{color:white;border-color:#b53422;background:#b53422;font-weight:600}button:hover,select:hover{border-color:#b53422}
+nav{justify-content:flex-start}button:not(.primary)[aria-pressed=true]{border-color:#b53422;background:#f8e8dd;color:#8d2e1b}
+blockquote{padding:13px 16px;margin:14px 0;border-left:4px solid #b53422;background:#efebe0}
+.box{border:1px solid #c8c0b0;border-radius:2px;padding:15px;min-width:0}
 .box p{margin:8px 0 2px}summary{cursor:pointer;font-weight:600}details{margin-top:12px}
-pre{font:14px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f3f6fa;padding:12px}
+pre{font:14px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#f8f6ef;padding:12px}
 footer{margin-top:16px}#all{display:flex;gap:8px;flex-wrap:wrap}#all button{padding:5px 10px}
-#focus{margin:12px 0;background:#fff9f2;border:1px solid #efcfac;border-radius:14px;padding:14px 18px}
+#focus{margin:12px 0;background:#fff9f2;border:1px solid #efcfac;border-radius:2px;padding:14px 18px}
 #focus strong{display:block;font-size:21px}#focus details{margin-top:4px}#focus pre{margin-bottom:0;background:white}
 #trial{border-top:1px solid #efcfac;margin-top:12px;padding-top:12px}
 #trial button{background:#184fc1;color:white;border:0;font-weight:600}
 #trialResult:not(:empty){margin-top:10px;color:#006746;font-weight:600}
 #trialResult.error{color:#ac3427}
 @media(max-width:620px){.tiles{gap:6px}.card{font-size:13px;padding:10px 8px}.card b{font-size:20px}.pair{grid-template-columns:1fr}section,details.outer{padding:14px}header{gap:0}main{margin-top:12px}nav button{flex:auto;padding:8px}button.primary{width:100%}}
+
+h1,h2,#input{font-family:"Songti SC",STZhongsong,"Noto Serif CJK SC",SimSun,serif;font-weight:500}
+header strong,header b{font:italic bold 29px/1 "Times New Roman",serif;letter-spacing:-1.6px;color:#24221e}
+header strong:after,header b:after{content:"✓";color:#b53422;vertical-align:top;font:20px/1 serif}
+button,select{background-color:#fffdf8}
+
+header{padding-bottom:15px;border-bottom:2px solid #24221e}
+.card b{font:32px/1.4 "Times New Roman",serif}
+@media(max-width:580px){.card b{font-size:21px}}
 </style></head>
 <body><main>
-<header><strong><span>{✓}</span> promptkit</strong><small>模型实测 · 20 条模拟评论 · 40 条模型回复</small></header>
+<header><strong>promptkit</strong><small>模型实测 · 20 条模拟评论 · 40 条模型回复</small></header>
 <h1>AI 把 3.5 分写成 3 分，怎么查出来？</h1>
 <div class="line"><p id="scope">现在只检查格式。点按钮，按原评论的评分重新核对 40 条回复。</p>
 <button id="refToggle" class="primary" aria-pressed="false">按原评分复查</button></div>

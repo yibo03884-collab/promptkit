@@ -5,37 +5,46 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>promptkit · 双模型实测</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#172d29;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{margin:0;background:#f8f6ef;color:#24221e;font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
 main{width:min(1020px,94%);margin:auto;padding-bottom:36px}
 header,.row,nav,.lead,.filters,.legend{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
-header{border-bottom:1px solid #cad5cb;padding:15px 0;color:#46645d;font-size:13px}
-header b{font-size:20px;letter-spacing:-.8px;color:#123930}header b:before{content:"";display:inline-block;width:14px;height:14px;border:4px solid #097864;border-radius:50% 50% 50% 0;margin-right:8px;vertical-align:-3px}
+header{border-bottom:1px solid #24221e;padding:15px 0;color:#625d53;font-size:13px}
+header b{font-size:20px;letter-spacing:-.8px;color:#123930}
 h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.04em;line-height:1.38;margin:0 0 6px}
-h2{font-size:17px;margin:0}p{margin:0}.lead{padding:24px 0}.lead p,footer,summary,.muted{color:#52675e}
-strong{color:#a5401b}button,select{font:inherit;color:inherit;border:1px solid #bacbc2;background:#fff;padding:7px 12px;border-radius:9px;cursor:pointer}
-button:hover,select:hover{border-color:#0b725f}button:disabled{opacity:.5;cursor:default}
-:focus-visible{outline:3px solid #3d79ea;outline-offset:2px}
-section{background:#fff;border:1px solid #d7dfd7;border-radius:17px;padding:20px 24px;margin-bottom:15px}
-.legend{font-size:13px;justify-content:flex-start;gap:14px}.legend span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:3px}
-.pass:before,.bar .pass{background:#157866}.wrong:before,.bar .wrong{background:#e57f48}.invalid:before,.bar .invalid{background:#aebdb8}
+h2{font-size:17px;margin:0}p{margin:0}.lead{padding:24px 0}.lead p,footer,summary,.muted{color:#625d53}
+strong{color:#b53422}button,select{font:inherit;color:inherit;border:1px solid #c8c0b0;background:#fff;padding:7px 12px;border-radius:2px;cursor:pointer}
+button:hover,select:hover{border-color:#b53422}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #b53422;outline-offset:2px}
+section{background:none;border-top:1px solid #24221e;padding:20px 0;margin-bottom:15px}
+.legend{font-size:13px;justify-content:flex-start;gap:14px}.legend span:before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:2px}
+.pass:before,.bar .pass{background:#34332e}.wrong:before,.bar .wrong{background:#b53422}.invalid:before,.bar .invalid{background:#bfb9ae}
 .chart{display:grid;grid-template-columns:92px 1fr 110px;align-items:center;gap:12px;margin-top:12px}
-.bar{display:flex;overflow:hidden;border-radius:5px;height:19px}.chart b{text-align:right}
-#stats{margin-top:14px;font-size:14px;color:#51615e}
+.bar{display:flex;overflow:hidden;border-radius:2px;height:19px}.chart b{text-align:right}
+#stats{margin-top:14px;font-size:14px;color:#615949}
 #tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:9px;margin-bottom:15px}
 #tabs button{padding:10px 14px;text-align:left;font-size:14px}
 #tabs button b{font-size:22px;float:right;line-height:1.1}
-#missed[aria-pressed=true],#tabs button[aria-pressed=true]{background:#123e36;color:white;border-color:#123e36}
+#missed[aria-pressed=true],#tabs button[aria-pressed=true]{background:#292720;color:white;border-color:#292720}
 nav{font-size:14px;gap:8px}nav button{padding:5px 10px}
-.question{background:#f1f6f1;padding:13px 16px;border-radius:10px;margin:15px 0}
+.question{background:#efebe0;padding:13px 16px;border-radius:2px;margin:15px 0}
 #input{font-size:18px;font-weight:650;margin-bottom:4px}
-#expected{color:#366359}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-pre{font:14px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #dae2dd;border-radius:9px;padding:12px;margin:8px 0 0;background:#fcfcfa}
-em{font-size:13px;font-style:normal;padding:3px 9px;border-radius:6px;background:#e6efec;color:#1f5e52}
-em.wrong{background:#fff0e5;color:#a23d0e}em.invalid{background:#eceff0;color:#495854}
+#expected{color:#514c42}.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+pre{font:14px/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid #c8c0b0;border-radius:2px;padding:12px;margin:8px 0 0;background:#fffdf8}
+em{font-size:13px;font-style:normal;padding:3px 9px;border-radius:2px;background:#e6efec;color:#1f5e52}
+em.wrong{background:#fff0e5;color:#b53422}em.invalid{background:#eceff0;color:#495854}
 summary{cursor:pointer;font-size:14px}details{margin-top:14px}footer{font-size:13px;padding:4px}
 #empty{margin-top:12px}.filters{font-size:14px}
-@media(max-width:850px){#tabs button b{display:block;float:none;margin-top:6px}.lead{padding:16px 0}.filters{width:100%}.filters select{flex:1;min-width:0}section{padding:15px}}
+@media(max-width:850px){#tabs button b{display:block;float:none;margin-top:6px}.lead{padding:16px 0}.filters{width:100%}.filters select{flex:1;min-width:0}section{padding:15px 0}}
 @media(max-width:580px){.pair{grid-template-columns:1fr}#tabs{gap:4px}#tabs button{font-size:12px;padding:9px 2px;text-align:center}#tabs button b{font-size:19px}.chart{grid-template-columns:69px 1fr 80px;font-size:13px;gap:6px}.bar{height:15px}.legend{gap:9px;font-size:12px}.question{padding:10px}#input{font-size:16px}header{font-size:12px}header b{font-size:17px}.filters{gap:6px}.filters select{padding:7px 4px}nav{width:100%}}
+
+h1,h2,#input{font-family:"Songti SC",STZhongsong,"Noto Serif CJK SC",SimSun,serif;font-weight:500}
+header strong,header b{font:italic bold 29px/1 "Times New Roman",serif;letter-spacing:-1.6px;color:#24221e}
+header strong:after,header b:after{content:"✓";color:#b53422;vertical-align:top;font:20px/1 serif}
+button,select{background-color:#fffdf8}
+
+#tabs button{border:none;border-block:1px solid #928b7e;background:none;border-radius:0}
+#tabs button[aria-pressed=true]{background:none;color:#b53422;border-color:currentColor;box-shadow:inset 0 -2px}
+.question{border-left:3px solid #b53422}
 </style>
 <main>
 <header><b>promptkit</b><span>双模型实测　/　离线回放</span></header>

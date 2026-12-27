@@ -1,54 +1,140 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>promptkit · AI 输出体检报告</title><style>
-*{box-sizing:border-box}body{margin:0;background:#f1f5f2;color:#132f2c;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-main{width:min(880px,94%);margin:auto;padding:24px 0}header,.value,.title,.clue,.track{display:flex;align-items:center;gap:12px}
-header,.title,.clue{justify-content:space-between}header{margin:0 4px 20px;color:#52716a;font-size:13px}header b{font-size:20px;color:#0c554a;letter-spacing:-.5px}
-header b:before{content:"✓";display:inline-block;color:#b4f7da;background:#0c554a;border-radius:9px;line-height:31px;text-align:center;width:31px;margin-right:9px}
-section,article{background:white;margin:12px 0;border-radius:20px;padding:24px 28px;border:1px solid #dce6df}
-article{color:#fff;background:#0b473f;padding:27px 30px;border:0}article div{font-size:13px;color:#b3e5d5}article p{color:#ebfffa}
-h1,h2,p,blockquote{margin:0}h1{font-size:clamp(25px,5vw,38px);line-height:1.25;letter-spacing:-.5px;margin:11px 0 8px}h2{font-size:19px}
-p,footer{color:#4d6864}p{margin-top:7px}b,strong,summary,h2,h1{font-weight:680}em{font-size:12px;line-height:24px;background:#fff0e8;color:#973613;font-style:normal;padding:2px 8px;border-radius:7px}
-.pass,.review{color:#165742;background:#b9f4d5}.review{background:#ffe9af;color:#794516}.green,.next{color:#087359}.red{color:#b3401d}
-.track{margin:15px 0}.track strong{min-width:90px;text-align:right}.track b:last-child{width:62px;text-align:right}.bar{flex:1;background:#eaeff0;border-radius:8px;overflow:hidden}.bar i{display:block;background:#149372;height:12px}.track.a i{background:#829b98}
-.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:20px}.grid div{background:#f3f7f5;border-radius:12px;padding:12px 15px}.grid span{color:#48635d;font-size:14px}.grid strong{display:block;font-size:27px;line-height:1.4}
-table{width:100%;border-collapse:collapse;margin-top:10px}th,td{padding:10px 0;text-align:right;border-bottom:1px solid #e1eae6}th:first-child{text-align:left}th{font-size:14px;font-weight:600}
-.clue,details{border-top:1px solid #dfe7e3;margin-top:14px;padding-top:14px}.clue div,.clue p{flex:1}.clue p{margin:0}
-summary{cursor:pointer;line-height:2.2}summary span{font-family:ui-monospace,monospace}blockquote,.value{padding:10px 14px;background:#f3f7f5;border-radius:9px;margin:10px 0;white-space:pre-wrap}.value{flex-wrap:wrap;background:#fbfaf5;gap:10px 25px}
-.value strong{font-family:ui-monospace,monospace}footer{padding:8px;font-size:13px}footer p{margin-top:4px}
-@media(max-width:620px){body{font-size:14px}main{padding:15px 0}section,article{padding:16px;border-radius:15px}header{margin-bottom:12px;flex-wrap:wrap;gap:5px}header b{font-size:17px}header span{font-size:12px}.grid{grid-template-columns:1fr 1fr}.grid div{padding:9px 13px}.track{gap:6px}.track strong{min-width:67px}.track b:last-child{width:48px}.clue{display:block}.clue p{margin-top:5px}h2{font-size:17px}td,th{font-size:12px}.title{flex-wrap:wrap;gap:5px}}
-@media print{body{background:white;font-size:11pt}article,section{background:none;border:1px solid #aaa}article,article p,article div{color:#111}.grid div,article,details,tr,.clue{break-inside:avoid}details::details-content{content-visibility:visible}main{width:100%;padding:0}}
-</style></head><body><main><header><b>promptkit</b><span>AI 输出体检报告　/　规则 + 参考字段</span></header>
-<article><div class="title"><span>商品评分　/　Qwen2.5 1.5B　/　补充提示前后</span><em class="block">暂停切换</em></div>
-<h1>先别换新版</h1><p>有 3 条从对变错。只查规则，一条也发现不了。</p></article>
-<section><div class="title"><h2>200 组对照</h2><b>多通过 7 条</b></div><div class="track a"><b>原版</b><span class="bar"><i style="width:89%"></i></span><strong>178 / 200</strong><b>89%</b></div><div class="track b"><b>新版</b><span class="bar"><i style="width:92.5%"></i></span><strong>185 / 200</strong><b>92.5%</b></div><div class="grid"><div><span>从错到对</span><strong class="green">10</strong></div><div><span>从对到错</span><strong class="red">3</strong></div><div><span>两次都错</span><strong class="">12</strong></div><div><span>两次都对</span><strong class="">175</strong></div></div><p>新版有 199 条通过规则检查，其中 14 条没通过参考核对。</p></section><section><h2>哪些场景变差了？</h2><table><thead><tr><th>输入场景</th><th>原版通过</th><th>新版通过</th><th>净变化</th></tr></thead><tbody><tr><th scope="row">单独评分</th><td>50 / 50</td><td>50 / 50</td><td class="">0</td></tr><tr><th scope="row">物流或服务干扰</th><td>38 / 50</td><td>36 / 50</td><td class="red">-2</td></tr><tr><th scope="row">商品改分</th><td>48 / 50</td><td>50 / 50</td><td class="green">+2</td></tr><tr><th scope="row">改分兼有干扰</th><td>42 / 50</td><td>49 / 50</td><td class="green">+7</td></tr></tbody></table><p>新版要求区分商品与服务评分，并保留最后改分。三条新增失败都出现在第二组，其中两条填入了与客服或物流相同的分数。先复查这三条，再用新样本验证。</p></section><section><h2>错误线索与下一步</h2><p>每类按样本去重，同一条可能出现在多类。相同数值只能提供线索，无法证明模型为什么这样回答。</p><div class="clue"><div><b>与另一项的值相同</b>　7 条 <em>新增 2</em></div><p>给相邻字段分别命名，只提取目标字段。</p></div><div class="clue"><div><b>线索不足</b>　8 条 <em>新增 1</em></div><p>人工核对原文与参考答案，补一组容易混淆的反例再试。</p></div><div class="clue"><div><b>未通过规则检查</b>　1 条</div><p>根据错误位置修正输出结构，再核对内容。</p></div></section><section><h2>逐条复查</h2><p>新增失败排在前面。点击编号查看依据。</p><details open><summary><span>H061</span> · 新增失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">编号 P9020 的商品我给 3 分。配送速度那一项另给 5 分。</blockquote><div class="value"><strong>score</strong><span>应为 <b>3</b></span>
-  <span>实际 <b class="red">3.5</b></span></div>
-  <p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next">建议　请复核原始材料、参考值和字段对应关系。</p></details><details open><summary><span>H082</span> · 新增失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">评价明细：商品编号 P9677，商品质量 1.5 分，客服服务 4 分。</blockquote><div class="value"><strong>score</strong><span>应为 <b>1.5</b></span>
-  <span>实际 <b class="red">4.0</b></span></div>
-  <p><b>与另一项的值相同</b>　输出与材料中的服务评分 4 相同。</p><p class="next">建议　只取商品最终评分，把物流和服务评分分开。</p></details><details open><summary><span>H094</span> · 新增失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">给商品打了 3.5 分后又给物流打了 4 分，购买的商品编码是 P9481。</blockquote><div class="value"><strong>score</strong><span>应为 <b>3.5</b></span>
-  <span>实际 <b class="red">4.0</b></span></div>
-  <p><b>与另一项的值相同</b>　输出与材料中的物流评分 4 相同。</p><p class="next">建议　只取商品最终评分，把物流和服务评分分开。</p></details><details ><summary><span>H062</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">编号 P9337 的商品我给 3 分。配送速度那一项另给 2 分。</blockquote><div class="value"><strong>score</strong><span>应为 <b>3</b></span>
-  <span>实际 <b class="red">3.2</b></span></div>
-  <p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next">建议　请复核原始材料、参考值和字段对应关系。</p></details><details ><summary><span>H064</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">编号 P9971 的商品我给 4 分。配送速度那一项另给 2.5 分。</blockquote><div class="value"><strong>score</strong><span>应为 <b>4</b></span>
-  <span>实际 <b class="red">4.5</b></span></div>
-  <p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next">建议　请复核原始材料、参考值和字段对应关系。</p></details><details ><summary><span>H066</span> · 持续失败</summary><blockquote dir="auto">编号 P9605 的商品我给 5 分。配送速度那一项另给 2.5 分。</blockquote><div class="value"><strong>score</strong><span>应为 <b>5</b></span>
-  <span>实际 <b class="red">5.5</b></span></div>
-  <p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next">建议　请复核原始材料、参考值和字段对应关系。</p><p>C012 · 3:12　字段 score 超出数值范围（R3）</p></details><details ><summary><span>H067</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">编号 P9922 的商品我给 1 分。配送速度那一项另给 2 分。</blockquote><div class="value"><strong>score</strong><span>应为 <b>1</b></span>
-  <span>实际 <b class="red">1.2</b></span></div>
-  <p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next">建议　请复核原始材料、参考值和字段对应关系。</p></details><details ><summary><span>H069</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">编号 P9556 的商品我给 2 分。配送速度那一项另给 1.5 分。</blockquote><div class="value"><strong>score</strong><span>应为 <b>2</b></span>
-  <span>实际 <b class="red">2.5</b></span></div>
-  <p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next">建议　请复核原始材料、参考值和字段对应关系。</p></details><details ><summary><span>H092</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">给商品打了 3 分后又给物流打了 5 分，购买的商品编码是 P9847。</blockquote><div class="value"><strong>score</strong><span>应为 <b>3</b></span>
-  <span>实际 <b class="red">5.0</b></span></div>
-  <p><b>与另一项的值相同</b>　输出与材料中的物流评分 5 相同。</p><p class="next">建议　只取商品最终评分，把物流和服务评分分开。</p></details><details ><summary><span>H093</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">给商品打了 3 分后又给物流打了 2 分，购买的商品编码是 P9164。</blockquote><div class="value"><strong>score</strong><span>应为 <b>3</b></span>
-  <span>实际 <b class="red">3.2</b></span></div>
-  <p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next">建议　请复核原始材料、参考值和字段对应关系。</p></details><details ><summary><span>H095</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">给商品打了 4 分后又给物流打了 2.5 分，购买的商品编码是 P9798。</blockquote><div class="value"><strong>score</strong><span>应为 <b>4</b></span>
-  <span>实际 <b class="red">2.5</b></span></div>
-  <p><b>与另一项的值相同</b>　输出与材料中的物流评分 2.5 相同。</p><p class="next">建议　只取商品最终评分，把物流和服务评分分开。</p></details><details ><summary><span>H097</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">给商品打了 5 分后又给物流打了 2.5 分，购买的商品编码是 P9432。</blockquote><div class="value"><strong>score</strong><span>应为 <b>5</b></span>
-  <span>实际 <b class="red">2.5</b></span></div>
-  <p><b>与另一项的值相同</b>　输出与材料中的物流评分 2.5 相同。</p><p class="next">建议　只取商品最终评分，把物流和服务评分分开。</p></details><details ><summary><span>H098</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">给商品打了 1 分后又给物流打了 2 分，购买的商品编码是 P9749。</blockquote><div class="value"><strong>score</strong><span>应为 <b>1</b></span>
-  <span>实际 <b class="red">2.0</b></span></div>
-  <p><b>与另一项的值相同</b>　输出与材料中的物流评分 2 相同。</p><p class="next">建议　只取商品最终评分，把物流和服务评分分开。</p></details><details ><summary><span>H100</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">给商品打了 2 分后又给物流打了 1.5 分，购买的商品编码是 P9383。</blockquote><div class="value"><strong>score</strong><span>应为 <b>2</b></span>
-  <span>实际 <b class="red">1.5</b></span></div>
-  <p><b>与另一项的值相同</b>　输出与材料中的物流评分 1.5 相同。</p><p class="next">建议　只取商品最终评分，把物流和服务评分分开。</p></details><details ><summary><span>H167</span> · 持续失败 <em>仅查规则会漏掉</em></summary><blockquote dir="auto">商品 P9622 最终改成 2 分，原来是 5 分。客服另评 1.5 分。</blockquote><div class="value"><strong>score</strong><span>应为 <b>2</b></span>
-  <span>实际 <b class="red">2.5</b></span></div>
-  <p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next">建议　请复核原始材料、参考值和字段对应关系。</p></details></section><footer>对比检查未通过 · 普通模式 · 持续失败中有 0 条出现新错误。<p>建议只适用于这批样本和已核对的字段。已提供原始材料。含样本明细，请确认后再分享。</p><p>200 份模拟材料，20 种句式，每份用两版提示各生成一次，共 400 条真实模型回复。10 条改善有 6 条集中在同一句式。结果不能推算到真实业务。离线复验见 examples/holdout。</p></footer></main></body></html>
+:root{--paper:#f8f6ef;--ink:#22221e;--red:#b53422;--dim:#615d54;--line:#c8c3b7;
+  --serif:"Times New Roman","Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{width:min(864px,91%);margin:auto;padding:28px 0 48px}
+h1,h2,p,blockquote{margin:0}
+h1,h2,header b,header span,blockquote,.grid strong{font-family:var(--serif)}
+p,small,footer,.title,.grid span{color:var(--dim)}
+.red,em,.next b{color:var(--red)}
+em{font-style:normal;white-space:nowrap}
+header,.title,.track,.grid div,summary,.value{display:flex;align-items:center;gap:16px}
+header{border-bottom:3px double var(--ink);padding-bottom:10px}
+header b{font-size:31px;font-style:italic;line-height:1;letter-spacing:-1.3px}
+header span{font-weight:bold;letter-spacing:.08em;font-size:17px}
+header small{margin-left:auto;font-size:13px}
+article{padding:22px 0 26px}
+.title{justify-content:space-between;font-size:14px}
+.title em{font-weight:bold;letter-spacing:.12em}
+.title em:before{content:"";display:inline-block;width:2em;border-top:1px solid;margin:0 .7em .28em 0}
+h1{font-size:clamp(36px,6.5vw,54px);line-height:1.25;letter-spacing:.02em;width:fit-content;margin:15px 0}
+.hold{position:relative}
+.hold:after{content:"";position:absolute;left:38%;right:-2%;bottom:-.08em;height:.14em;
+  border-top:2px solid var(--red);border-radius:50%;transform:rotate(-2deg)}
+article p{color:var(--ink);font-size:clamp(16px,2vw,18px);text-wrap:balance}
+section{border-top:1px solid var(--ink);padding:22px 0 28px}
+h2{font-size:23px;line-height:1.4;color:var(--ink)}
+section>p{margin-top:8px;font-size:14px;text-wrap:balance}
+.track{margin-top:12px;line-height:1.3}
+.track strong,.track b:last-child{text-align:right}
+.track strong{width:7em;font-size:16px;font-weight:normal}
+.track b:last-child{width:4em;font-size:19px}
+.bar{flex:1;height:6px;background:#dfdbcf}
+.bar i{display:block;height:100%;background:var(--ink)}
+.a i{background:#928e84}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:22px 0 12px;padding:14px 0;border-block:1px solid var(--line)}
+.grid div{justify-content:center;gap:18px;padding:3px 0}
+.grid div+div{border-left:1px solid var(--line)}
+.grid strong{position:relative;font-size:32px;line-height:1;font-weight:normal}
+.mark:after{content:"";position:absolute;inset:-.08em -.38em -.13em;border:1.5px solid var(--red);
+  border-radius:60% 45% 54% 43%;transform:rotate(-11deg)}
+.scenes{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:38px;align-items:start;margin-top:10px}
+table{width:100%;border-collapse:collapse;text-align:right}
+th,td{padding:8px 0;border-bottom:1px solid var(--line)}
+th:first-child{text-align:left}
+th{font-size:14px;font-weight:normal}
+thead th{font-size:13px;color:var(--dim)}
+tr.red th,tr.red td:last-child{font-weight:bold}
+.scenes p{position:relative;font:17px/1.85 var(--serif);margin-top:6px;color:var(--ink);padding-left:1.35em}
+.scenes p:not(:empty):before{content:"※";position:absolute;left:0;color:var(--red)}
+.clue{display:grid;grid-template-columns:40% 1fr;gap:12px;border-top:1px solid var(--line);padding:13px 0}
+.clue:last-child{padding-bottom:0}
+.clue em,summary em{font-size:13px}
+.clue em{margin-left:.4em}
+p+.clue,p+details{margin-top:16px}
+details{border-top:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;padding:12px 0}
+summary::-webkit-details-marker{display:none}
+summary span,.value strong{font:600 15px/1.6 Consolas,monospace;min-width:4.5em}
+summary em{margin-left:auto}
+summary:after{content:"+";font-size:20px;line-height:1}
+summary b:last-child{margin-right:auto}
+details[open] summary:after{content:"−"}
+summary:hover span{text-decoration:underline;text-underline-offset:4px}
+summary:focus-visible{outline:2px solid var(--red);outline-offset:3px}
+.proof{padding:2px 0 22px 84px}
+blockquote{font-size:18px;padding-left:14px;border-inline-start:2px solid var(--red);white-space:pre-wrap}
+.value{flex-wrap:wrap;gap:6px 22px;margin:12px 0}
+.value strong,.value b{white-space:pre-wrap;unicode-bidi:isolate}
+.value span{color:var(--dim);font-size:14px}
+.value b{color:var(--ink);font-size:18px;margin-left:4px}
+.value .red{text-decoration:line-through 1px var(--red)}
+.proof p{margin-top:6px}
+.proof p b{color:var(--ink)}
+.proof .next b{color:var(--red)}
+footer{border-top:3px double var(--ink);padding:16px 0;font-size:13px}
+footer p{margin-top:5px}
+@media(max-width:740px){
+  .grid div{flex-direction:column;gap:6px}
+  .scenes{grid-template-columns:1fr;gap:12px}
+  .scenes p{font-size:16px;text-wrap:pretty}
+  .clue{display:block}
+  .clue p{margin-top:4px}
+  .proof{padding-left:0}
+}
+@media(max-width:550px){
+  main{padding:18px 0 32px}
+  body{font-size:14px}
+  header{gap:8px}
+  header b{font-size:24px}
+  header span{font-size:14px;letter-spacing:0}
+  header small{font-size:11px}
+  article{padding:16px 0 18px}
+  article .title{font-size:12px;gap:8px}
+  .title em:before{display:none}
+  h1{margin:14px 0}
+  h2{font-size:20px}
+  section{padding:18px 0 22px}
+  .track{gap:9px}
+  .track strong{font-size:14px;width:5.7em}
+  .track b:last-child{font-size:16px;width:3.4em}
+  .grid{padding:9px 0;margin-top:16px}
+  .grid span{font-size:13px}
+  .grid strong{font-size:27px}
+  th,td{font-size:13px}
+  summary{gap:8px}
+  summary span{min-width:0;max-width:34%}
+  summary em{font-size:12px}
+  summary:after{font-size:18px}
+  blockquote{font-size:16px;padding-left:10px}
+  .proof p,blockquote{text-wrap:balance}
+  .value{gap:4px 14px}
+  .value strong{min-width:0}
+}
+@media(max-width:360px){
+  header{gap:6px}
+  header b{font-size:21px}
+  header span{font-size:13px}
+  article .title{flex-wrap:wrap;gap:3px;font-size:11px}
+  .title em{letter-spacing:.05em}
+  .track{gap:5px}
+  .grid span,thead th{font-size:12px}
+}
+@media print{
+  body{background:white;font-size:11pt}
+  main{width:100%;padding:0}
+  header,article,.grid,details,.clue,tr,.scenes{break-inside:avoid}
+  h2,section>p{break-after:avoid}
+  details::details-content{content-visibility:visible}
+  .bar{print-color-adjust:exact}
+  summary:after{display:none}
+}
+</style></head><body><main>
+<header><b>promptkit</b><span>AI 输出体检报告</span><small>规则 + 参考字段</small></header>
+<article><div class="title"><span>商品评分　/　Qwen2.5 1.5B　/　补充提示前后</span><em>暂停切换</em></div>
+<h1 class="hold">先别换新版</h1><p>有 3 条从对变错。只查规则，一条也发现不了。</p></article>
+<section><div class="title"><h2>200 组对照</h2><b>多通过 7 条</b></div><div class="track a"><b>原版</b><span class="bar" aria-hidden="true"><i style="width:89%"></i></span><strong>178 / 200</strong><b>89%</b></div><div class="track b"><b>新版</b><span class="bar" aria-hidden="true"><i style="width:92.5%"></i></span><strong>185 / 200</strong><b>92.5%</b></div><div class="grid"><div><span>从错到对</span><strong class="">10</strong></div><div><span>从对到错</span><strong class="red mark">3</strong></div><div><span>两次都错</span><strong class="">12</strong></div><div><span>两次都对</span><strong class="">175</strong></div></div><p>新版有 199 条通过规则检查，其中 14 条没通过参考核对。</p></section><section><h2>哪些场景变差了？</h2><div class="scenes"><table><thead><tr><th>输入场景</th><th>原版通过</th><th>新版通过</th><th>净变化</th></tr></thead><tbody><tr><th scope="row">单独评分</th><td>50 / 50</td><td>50 / 50</td><td>0</td></tr><tr class="red"><th scope="row">物流或服务干扰</th><td>38 / 50</td><td>36 / 50</td><td>-2</td></tr><tr><th scope="row">商品改分</th><td>48 / 50</td><td>50 / 50</td><td>+2</td></tr><tr><th scope="row">改分兼有干扰</th><td>42 / 50</td><td>49 / 50</td><td>+7</td></tr></tbody></table><p>新版要求区分商品与服务评分，并保留最后改分。三条新增失败都出现在第二组，其中两条填入了与客服或物流相同的分数。先复查这三条，再用新样本验证。</p></div></section><section><h2>错误线索与下一步</h2><p>每类按样本去重，同一条可能出现在多类。相同数值只能提供线索，无法证明模型为什么这样回答。</p><div class="clue"><div><b>与另一项的值相同</b>　7 条 <em>新增 2</em></div><p>给相邻字段分别命名，只提取目标字段。</p></div><div class="clue"><div><b>线索不足</b>　8 条 <em>新增 1</em></div><p>人工核对原文与参考答案，补一组容易混淆的反例再试。</p></div><div class="clue"><div><b>未通过规则检查</b>　1 条</div><p>根据错误位置修正输出结构，再核对内容。</p></div></section><section><h2>逐条复查</h2><p>新增失败排在前面。点击编号查看依据。</p><details open><summary><span dir="auto">H061</span><b class="red">新增失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">编号 P9020 的商品我给 3 分。配送速度那一项另给 5 分。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">3.5</b></span><span>应为 <b>3</b></span></div><p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next"><b>建议</b>　请复核原始材料、参考值和字段对应关系。</p></div></details><details open><summary><span dir="auto">H082</span><b class="red">新增失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">评价明细：商品编号 P9677，商品质量 1.5 分，客服服务 4 分。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">4.0</b></span><span>应为 <b>1.5</b></span></div><p><b>与另一项的值相同</b>　输出与材料中的服务评分 4 相同。</p><p class="next"><b>建议</b>　只取商品最终评分，把物流和服务评分分开。</p></div></details><details open><summary><span dir="auto">H094</span><b class="red">新增失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">给商品打了 3.5 分后又给物流打了 4 分，购买的商品编码是 P9481。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">4.0</b></span><span>应为 <b>3.5</b></span></div><p><b>与另一项的值相同</b>　输出与材料中的物流评分 4 相同。</p><p class="next"><b>建议</b>　只取商品最终评分，把物流和服务评分分开。</p></div></details><details><summary><span dir="auto">H062</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">编号 P9337 的商品我给 3 分。配送速度那一项另给 2 分。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">3.2</b></span><span>应为 <b>3</b></span></div><p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next"><b>建议</b>　请复核原始材料、参考值和字段对应关系。</p></div></details><details><summary><span dir="auto">H064</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">编号 P9971 的商品我给 4 分。配送速度那一项另给 2.5 分。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">4.5</b></span><span>应为 <b>4</b></span></div><p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next"><b>建议</b>　请复核原始材料、参考值和字段对应关系。</p></div></details><details><summary><span dir="auto">H066</span><b>持续失败</b></summary><div class="proof"><blockquote dir="auto">编号 P9605 的商品我给 5 分。配送速度那一项另给 2.5 分。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">5.5</b></span><span>应为 <b>5</b></span></div><p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next"><b>建议</b>　请复核原始材料、参考值和字段对应关系。</p><p><b class="red">C012</b> · 3:12　字段 score 超出数值范围（R3）</p></div></details><details><summary><span dir="auto">H067</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">编号 P9922 的商品我给 1 分。配送速度那一项另给 2 分。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">1.2</b></span><span>应为 <b>1</b></span></div><p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next"><b>建议</b>　请复核原始材料、参考值和字段对应关系。</p></div></details><details><summary><span dir="auto">H069</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">编号 P9556 的商品我给 2 分。配送速度那一项另给 1.5 分。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">2.5</b></span><span>应为 <b>2</b></span></div><p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next"><b>建议</b>　请复核原始材料、参考值和字段对应关系。</p></div></details><details><summary><span dir="auto">H092</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">给商品打了 3 分后又给物流打了 5 分，购买的商品编码是 P9847。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">5.0</b></span><span>应为 <b>3</b></span></div><p><b>与另一项的值相同</b>　输出与材料中的物流评分 5 相同。</p><p class="next"><b>建议</b>　只取商品最终评分，把物流和服务评分分开。</p></div></details><details><summary><span dir="auto">H093</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">给商品打了 3 分后又给物流打了 2 分，购买的商品编码是 P9164。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">3.2</b></span><span>应为 <b>3</b></span></div><p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next"><b>建议</b>　请复核原始材料、参考值和字段对应关系。</p></div></details><details><summary><span dir="auto">H095</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">给商品打了 4 分后又给物流打了 2.5 分，购买的商品编码是 P9798。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">2.5</b></span><span>应为 <b>4</b></span></div><p><b>与另一项的值相同</b>　输出与材料中的物流评分 2.5 相同。</p><p class="next"><b>建议</b>　只取商品最终评分，把物流和服务评分分开。</p></div></details><details><summary><span dir="auto">H097</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">给商品打了 5 分后又给物流打了 2.5 分，购买的商品编码是 P9432。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">2.5</b></span><span>应为 <b>5</b></span></div><p><b>与另一项的值相同</b>　输出与材料中的物流评分 2.5 相同。</p><p class="next"><b>建议</b>　只取商品最终评分，把物流和服务评分分开。</p></div></details><details><summary><span dir="auto">H098</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">给商品打了 1 分后又给物流打了 2 分，购买的商品编码是 P9749。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">2.0</b></span><span>应为 <b>1</b></span></div><p><b>与另一项的值相同</b>　输出与材料中的物流评分 2 相同。</p><p class="next"><b>建议</b>　只取商品最终评分，把物流和服务评分分开。</p></div></details><details><summary><span dir="auto">H100</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">给商品打了 2 分后又给物流打了 1.5 分，购买的商品编码是 P9383。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">1.5</b></span><span>应为 <b>2</b></span></div><p><b>与另一项的值相同</b>　输出与材料中的物流评分 1.5 相同。</p><p class="next"><b>建议</b>　只取商品最终评分，把物流和服务评分分开。</p></div></details><details><summary><span dir="auto">H167</span><b>持续失败</b><em>仅查规则会漏掉</em></summary><div class="proof"><blockquote dir="auto">商品 P9622 最终改成 2 分，原来是 5 分。客服另评 1.5 分。</blockquote><div class="value"><strong dir="auto">score</strong><span>实际 <b class="red">2.5</b></span><span>应为 <b>2</b></span></div><p><b>线索不足</b>　现有材料不足以区分错误类型。</p><p class="next"><b>建议</b>　请复核原始材料、参考值和字段对应关系。</p></div></details></section><footer>对比检查未通过 · 普通模式 · 持续失败中有 0 条出现新错误。<p>建议只适用于这批样本和已核对的字段。已提供原始材料。含样本明细，请确认后再分享。</p><p>200 份模拟材料，20 种句式，每份用两版提示各生成一次，共 400 条真实模型回复。10 条改善有 6 条集中在同一句式。结果不能推算到真实业务。离线复验见 examples/holdout。</p></footer></main></body></html>
