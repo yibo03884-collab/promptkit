@@ -1,0 +1,7 @@
+import {
+  "yibo03884-collab/promptkit/src/contract",
+  "yibo03884-collab/promptkit/src/check",
+  "moonbitlang/core/json",
+}
+
+pkgtype(kind: "foreign_library")

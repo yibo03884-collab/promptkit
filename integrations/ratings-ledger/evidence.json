@@ -1,0 +1,146 @@
+{
+  "scenario": "Simulated product reviews, saved 1.5B B responses. No tickets sent.",
+  "replies": "examples/paired-run/data/ratings-large-b.jsonl",
+  "originals": "examples/paired-run/data/ratings-reference.jsonl",
+  "unchecked": {
+    "products": 93,
+    "average": 2.94,
+    "lowScores": 34
+  },
+  "source": {
+    "products": 100,
+    "average": 2.935,
+    "lowScores": 34
+  },
+  "misrouted": [
+    {
+      "id": "017",
+      "predicted": "P0002",
+      "expected": "P2187",
+      "score": 1
+    },
+    {
+      "id": "047",
+      "predicted": "P0002",
+      "expected": "P4377",
+      "score": 1
+    },
+    {
+      "id": "077",
+      "predicted": "P0002",
+      "expected": "P6567",
+      "score": 1
+    }
+  ],
+  "productErrors": 8,
+  "scoreErrors": 5,
+  "quarantineCount": 13,
+  "import": {
+    "status": "hold",
+    "reviews": 100,
+    "formatPassed": 100,
+    "verified": 87,
+    "verifiedLowScores": 31,
+    "quarantine": [
+      {
+        "id": "015",
+        "reason": "mismatch",
+        "fields": [
+          "score"
+        ]
+      },
+      {
+        "id": "016",
+        "reason": "mismatch",
+        "fields": [
+          "score"
+        ]
+      },
+      {
+        "id": "017",
+        "reason": "mismatch",
+        "fields": [
+          "id"
+        ]
+      },
+      {
+        "id": "027",
+        "reason": "mismatch",
+        "fields": [
+          "id"
+        ]
+      },
+      {
+        "id": "045",
+        "reason": "mismatch",
+        "fields": [
+          "score"
+        ]
+      },
+      {
+        "id": "046",
+        "reason": "mismatch",
+        "fields": [
+          "score"
+        ]
+      },
+      {
+        "id": "047",
+        "reason": "mismatch",
+        "fields": [
+          "id"
+        ]
+      },
+      {
+        "id": "057",
+        "reason": "mismatch",
+        "fields": [
+          "id"
+        ]
+      },
+      {
+        "id": "067",
+        "reason": "mismatch",
+        "fields": [
+          "id"
+        ]
+      },
+      {
+        "id": "076",
+        "reason": "mismatch",
+        "fields": [
+          "score"
+        ]
+      },
+      {
+        "id": "077",
+        "reason": "mismatch",
+        "fields": [
+          "id"
+        ]
+      },
+      {
+        "id": "087",
+        "reason": "mismatch",
+        "fields": [
+          "id"
+        ]
+      },
+      {
+        "id": "097",
+        "reason": "mismatch",
+        "fields": [
+          "id"
+        ]
+      }
+    ],
+    "report": null
+  },
+  "simulatedReview": {
+    "status": "ready",
+    "replaced": 13,
+    "products": 100,
+    "average": 2.935,
+    "lowScores": 34
+  }
+}
