@@ -4,6 +4,10 @@
 
 例如 [H082 的原文](sources.jsonl#L82)是「评价明细：商品编号 P9677，商品质量 1.5 分，客服服务 4 分。」[原版](a.jsonl#L82)给出 1.5，[候选版](b.jsonl#L82)给出 4。两个分数都在 1 到 5 之间，只有对照[参考答案](reference.jsonl#L82)才能发现商品分填错了。
 
+## 用表格复核评分
+
+[四列 CSV](scores.csv) 从原始回复和参考答案按 H 编号提取。用 `node tools/sheet-example.mjs --check` 核验来源，用 `node tools/promptkit.mjs --sheet number examples/holdout/scores.csv --summary` 核对评分。只查评分的结果与下面完整检查恰好逐行一致。本批商品编号都正确，超范围评分也都和参考值不符。其他数据可能不同，不能用评分表代替全部检查。演示的按钮「试算 200 组」使用这批数据，不新增模型调用。
+
 ## 在仓库根目录重算
 
 只需 Node.js 和仓库自带的 MoonBit WebAssembly。无需联网、显卡或模型权重。

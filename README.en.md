@@ -8,6 +8,8 @@ Compare saved model outputs locally. A better aggregate pass rate can hide a new
 
 ![A new prompt fixes one price but breaks the other. An edit to a copy passes both checks.](docs/demo.gif)
 
+**Check one spreadsheet.** Click **试算 200 组** to replay the [200 scores](examples/holdout/scores.csv), then **H082** for the source review. For your own data, open **用一张表，批量核对两版回答**, paste four columns with the header `id,expected,before,after` and click **核对整张表**. You can also run `node tools/promptkit.mjs --sheet number examples/holdout/scores.csv --summary`. The sample returns 1 for three regressions. [Guide and input limits](docs/try.md#english)
+
 To [try your own data](docs/try.md#english), open **用自己的两版回答试试**. Paste the reference, old answer and new answer, then press **核对这条**. Inputs stay local. [Feedback](https://github.com/yibo03884-collab/promptkit/issues/new?template=trial.yml) is optional and public. Please leave out sample data.
 
 ## More passes, three new mistakes

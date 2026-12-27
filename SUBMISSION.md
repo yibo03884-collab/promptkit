@@ -10,6 +10,10 @@
 
 [Mooncakes 安装与文档](https://mooncakes.io/docs/yibo03884-collab/promptkit) · `moon add yibo03884-collab/promptkit@0.2.24`
 
+## 用一张表重算实验
+
+[下载离线演示](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)，解压打开 demo.html，点「试算 200 组」和 H082，查看商品评分与客服评分。也可粘贴自己的四列表格。MoonBit 负责读取带引号的 CSV 或 TSV、识别错行、逐项核对正确值。手写样例、实测记录和用户粘贴的内容分开处理。表格试算复用既有的 400 条回复，仅核对评分。可用[相同的表格](examples/holdout/scores.csv)在命令行[复验](docs/try.md#表格核对)。
+
 ## 互动演示
 
 [下载互动演示](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)，解压后双击 `demo.html`，点「逐笔核对」。两版各答对一笔订单。新版改对了水杯，却把耳机的 13.18 元抄成 13.81 元。点「复查副本」验证试改，原始回复始终保留。另有来自实测的评分和退货案例，可展开输入与原始输出。
