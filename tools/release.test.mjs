@@ -242,3 +242,45 @@ test("frozen receipts reproduce both policy decisions in CLI and WASM",async()=>
     assert.equal(r.after.results.filter(x=>x.formatOk).length,view.all.formatB);
   }
 });
+
+test("R067: a format pass, a regression and a reviewed copy have different release decisions",t=>{
+  const dir=temp(t), prefix="examples/receipts/";
+  const candidate=join(dir,"candidate.jsonl"), reference=join(dir,"reference.jsonl");
+  const cmd=["--compare",prefix+"a.jsonl",candidate,prefix+"receipts.pcontract"];
+  const refs=parseJsonl(read(prefix+"reference.jsonl"));
+  // Processing order may change between runs. Pair only by sample ID.
+  const replies=new Map([...parseJsonl(read(prefix+"b.jsonl"))].reverse());
+  writeFileSync(candidate,samplesJsonl(replies));
+  writeFileSync(reference,samplesJsonl(refs));
+  const checked=[...cmd,"--reference",reference];
+  const shape=cli(0,"--summary",...cmd);
+  assert.deepEqual([shape.before.passed,shape.after.passed,shape.regressions],[200,200,0]);
+  const original=cli(1,...checked);
+  assert.deepEqual(original.regressions,["R067"]);
+  const row=original.after.results.find(r=>r.id==="R067");
+  assert.equal(row.formatOk,true);
+  assert.equal(row.referenceOk,false);
+  assert.equal(row.repair.ok,false);
+  assert.equal(row.repair.output,replies.get("R067"));
+  const error=row.diagnostics.find(d=>d.code==="C017");
+  assert.deepEqual([error.line,error.column],[4,10]);
+
+  // Simulate one human edit, leaving the Markdown wrapper and all other rows intact.
+  replies.set("R067",replies.get("R067").replace('"qty": 80','"qty": 84'));
+  writeFileSync(candidate,samplesJsonl(replies));
+  const reviewed=cli(0,"--summary",...checked);
+  assert.deepEqual([reviewed.before.passed,reviewed.after.passed,reviewed.regressions,
+    reviewed.improvements,reviewed.persistent],[142,157,0,15,43]);
+  // No new failures does not mean every order is ready to import.
+  const batch=cli(1,"--summary","--suite",candidate,prefix+"receipts.pcontract","--reference",reference);
+  assert.deepEqual([batch.total,batch.passed],[200,157]);
+  const direct=cli(1,"--reject-wrappers",...checked);
+  assert.ok(direct.regressions.includes("R067"));
+  const wrapped=direct.after.results.find(r=>r.id==="R067");
+  assert.equal(wrapped.referenceOk,true);
+  assert.deepEqual(wrapped.diagnostics.filter(d=>d.severity==="error").map(d=>d.code),["C002"]);
+
+  refs.delete("R067");
+  writeFileSync(reference,samplesJsonl(refs));
+  assert.equal(cli(2,"--summary",...checked).mode,"error");
+});

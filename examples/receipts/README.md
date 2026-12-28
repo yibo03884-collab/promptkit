@@ -30,7 +30,7 @@
 
 ## 复现
 
-在仓库根目录运行。第一条只用 Node 和随包引擎，最后一条同时核对两种工具的逐条结果。Python 建议使用干净虚拟环境。
+在仓库根目录运行。第一条只用 Node 和随包引擎。最后一条分别在有、无参考答案时运行 CLI，每种情况再分别接受或拒绝包装，对 A、B 共执行 8 次批量检查。脚本逐条核对 Python jsonschema 与 promptkit 的判定，同时检查单独查格式的结果是否与带参考答案报告中的 `formatOk` 一致。Python 建议使用干净虚拟环境。
 
 ```sh
 node examples/receipts/replay.mjs --check
@@ -44,6 +44,25 @@ python examples/receipts/compare.py --check
 node tools/promptkit.mjs --compare --reject-wrappers examples/receipts/a.jsonl examples/receipts/b.jsonl examples/receipts/receipts.pcontract --reference examples/receipts/reference.jsonl
 node tools/promptkit.mjs --compare examples/receipts/a.jsonl examples/receipts/b.jsonl examples/receipts/receipts.pcontract --reference examples/receipts/reference.jsonl
 ```
+
+## 接到 CI 时，怎样确认拦对了
+
+如果下游允许去掉代码围栏，可用以下两条命令做一次对照。第一条只检查格式，两版都通过 200 单，退出 0。第二条加上参考答案，虽然通过数增加了 14，仍因 R067 退步退出 1。需要核对字段值的流水线应使用第二条。要求原文直接入库时再加 `--reject-wrappers`。
+
+```sh
+node tools/promptkit.mjs --summary --compare examples/receipts/a.jsonl examples/receipts/b.jsonl examples/receipts/receipts.pcontract
+node tools/promptkit.mjs --summary --compare examples/receipts/a.jsonl examples/receipts/b.jsonl examples/receipts/receipts.pcontract --reference examples/receipts/reference.jsonl
+```
+
+`--summary` 只打印汇总。遇到退出 1，在本机去掉 `--summary` 查看原文和位置。退出 2 表示输入或运行异常，应先排查文件、规则和编号。默认 `--compare` 退出 0 只保证没有从对变错的样本。要求候选版本所有样本都正确，另跑 `--suite`。
+
+在完整源码中运行以下测试，验证这几种结果能否区分。测试把新版记录倒序写入临时文件，再按编号配对。它模拟人工把 R067 的 80 改为 84，保留代码围栏。此时宽松口径从 142 到 157，退步为零，但仍有 43 单两次都错。直接入库仍因 C002 拒收 R067。再从临时参考表删去 R067，命令应退出 2。**157 是人工改过副本的测试值**，原始实验仍为 156，所有原始记录保持不变。
+
+```sh
+node --test --test-name-pattern=R067 tools/release.test.mjs
+```
+
+## 实验边界
 
 - [预先固定的计划](plan.json)、[构造脚本](study.mjs)、[清单](freeze.sha256)在本地提交 32d722e 中先于本轮推理。时间来自本机，无第三方时间认证。每组 5 个模板各 10 条，共 4 组。模型生成时不提供参考值，开发者知道模板与规则。这是一轮预先固定的留出测试，没有独立人员双盲。未用结果重新调提示词或重跑挑选批次。
 - 按编号先跑 A 再跑 B，每条每版一次。全部 400 条正常结束。Windows x64，Node 26.14.0，node-llama-cpp 3.22.4，Vulkan，25 个并行序列，温度 0，种子 42，上限 64 token。加载器将编号 128247 视作控制标记。参照[上轮模型安装说明](../holdout/README.md)准备相同权重和依赖，在本目录外的副本运行 `node generate.mjs 模型路径 新目录`。不同环境下重新推理可能有差异。只复验记录不需要模型。

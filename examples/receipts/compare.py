@@ -48,15 +48,22 @@ def correct(value, ref):
             and type(value.get("qty")) in (int, Decimal) and value["qty"] == ref["qty"])
 
 
-def cli(side, *flags):
-    proc = subprocess.run(["node", ROOT / "tools/promptkit.mjs", "--json", *flags, "--suite",
-                           HERE / (side + ".jsonl"), HERE / "receipts.pcontract",
-                           "--reference", HERE / "reference.jsonl"],
-                          cwd=ROOT, capture_output=True, check=False, timeout=60)
+def cli(side, *, strict, reference):
+    args = ["node", ROOT / "tools/promptkit.mjs", "--json", "--suite",
+            HERE / (side + ".jsonl"), HERE / "receipts.pcontract"]
+    if strict:
+        args.append("--reject-wrappers")
+    if reference:
+        args.extend(["--reference", HERE / "reference.jsonl"])
+    proc = subprocess.run(args, cwd=ROOT, capture_output=True, check=False, timeout=60)
     check(proc.returncode in (0, 1), "promptkit execution failed")
     report = json.loads(proc.stdout)
     check(report["mode"] == "suite" and proc.returncode == int(not report["ok"]), "exit")
-    return unique([(r["id"], r) for r in report["results"]])
+    rows = unique([(r["id"], r) for r in report["results"]])
+    passed = sum(row["ok"] for row in rows.values())
+    check(report["total"] == len(rows) and report["passed"] == passed
+          and report["ok"] == (passed == len(rows)), "inconsistent suite totals")
+    return rows
 
 
 def evaluate():
@@ -69,9 +76,15 @@ def evaluate():
     shape = Draft202012Validator(schema)
     evidence = {}
     for side in ("a", "b"):
-        raw, reports = entries(side), cli(side)
-        gated = cli(side, "--reject-wrappers")
-        check(raw.keys() == refs.keys() == reports.keys() == gated.keys(), "sample keys")
+        raw = entries(side)
+        # Run the actual no-reference commands too. A formatOk flag obtained
+        # with an answer key cannot show what a caller without one receives.
+        formats = cli(side, strict=False, reference=False)
+        strict_formats = cli(side, strict=True, reference=False)
+        reports = cli(side, strict=False, reference=True)
+        gated = cli(side, strict=True, reference=True)
+        for rows in (raw, formats, strict_formats, reports, gated):
+            check(rows.keys() == refs.keys(), f"{side}: sample keys")
         for k, text in raw.items():
             ref = decode(refs[k])
             check(shape.is_valid(ref), k)
@@ -87,6 +100,8 @@ def evaluate():
             fence = re.fullmatch(r"```json\n(.*?)\n```", text, re.S)
             clean = decode(fence[1]) if fence else value
             row = reports[k]
+            check(formats[k]["ok"] == row["formatOk"], f"{side}/{k}: format")
+            check(strict_formats[k]["ok"] == gated[k]["formatOk"], f"{side}/{k}: strict format")
             warning = any(d["code"] == "C002" for d in row["diagnostics"])
             check(gated[k]["ok"] == (row["ok"] and not warning), k)
             check(gated[k]["formatOk"] == (row["formatOk"] and not warning), k)
@@ -94,9 +109,9 @@ def evaluate():
                 "oracle": correct(value, ref),
                 "schema_format": shape.is_valid(value),
                 "schema_reference": expected.is_valid(value),
-                "promptkit_format": row["formatOk"],
+                "promptkit_format": formats[k]["ok"],
                 "promptkit_reference": row["ok"],
-                "promptkit_strict_format": gated[k]["formatOk"],
+                "promptkit_strict_format": strict_formats[k]["ok"],
                 "promptkit_strict_reference": gated[k]["ok"],
                 "schema_fence_format": shape.is_valid(clean),
                 "schema_fence_reference": expected.is_valid(clean),
