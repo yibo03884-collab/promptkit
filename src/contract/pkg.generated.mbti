@@ -11,6 +11,8 @@ pub fn compile_contract(String) -> Result[Contract, Array[@diag.Diag]]
 
 pub fn compile_with_patterns(String, (String) -> String?) -> Result[Contract, Array[@diag.Diag]]
 
+pub fn is_json_number(String) -> Bool
+
 pub fn valid_field_path(String) -> Bool
 
 pub fn wildcard_name() -> String
@@ -19,11 +21,20 @@ pub fn wildcard_name() -> String
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub(all) struct Condition {
+  all : Bool
+  predicates : Array[(String, String, FieldType)]
+  require : Bool
+  targets : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct Contract {
   version : String
   fields : Array[Field]
   snapshot : String?
   semantic : Array[SemanticStub]
+  conditions : Array[Condition]
 }
 
 #derive(Eq, @debug.Debug)

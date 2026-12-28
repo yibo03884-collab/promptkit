@@ -8,7 +8,7 @@ import { deepStrictEqual } from 'node:assert'
 const here = fileURLToPath(new URL('.', import.meta.url))
 const root = join(here, '../..')
 const library = 'yibo03884-collab/promptkit'
-const version = '0.2.25'
+const version = '0.3.0'
 const utf8 = new TextDecoder('utf-8', { fatal: true })
 const read = path => utf8.decode(readFileSync(path))
 

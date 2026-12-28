@@ -113,6 +113,18 @@ pub(all) struct Contract {
   fields : Array[Field]
   snapshot : String?
   semantic : Array[SemanticStub]
+  conditions : Array[Condition]
+}
+
+///|
+/// All predicates use declared scalar fields. Conditions constrain presence
+/// and never synthesize or remove a business value.
+#derive(Debug, Eq)
+pub(all) struct Condition {
+  all : Bool
+  predicates : Array[(String, String, FieldType)]
+  require : Bool
+  targets : Array[String]
 }
 
 ///|

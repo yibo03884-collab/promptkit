@@ -527,53 +527,7 @@ fn Parser::parse_hex4_raw(self : Parser) -> Int32? {
 
 ///|
 pub fn is_json_number(s : String) -> Bool {
-  let cs = s.to_array()
-  let n = cs.length()
-  if n == 0 {
-    return false
-  }
-  let mut i = 0
-  if cs[0] == '-' {
-    i = 1
-    if n == 1 {
-      return false
-    }
-  }
-  let begin = i
-  let mut digits = 0
-  while i < n && cs[i].to_int() >= 48 && cs[i].to_int() <= 57 {
-    digits = digits + 1
-    i = i + 1
-  }
-  if digits == 0 || (digits > 1 && cs[begin] == '0') {
-    return false
-  }
-  if i < n && cs[i] == '.' {
-    i = i + 1
-    let mut frac = 0
-    while i < n && cs[i].to_int() >= 48 && cs[i].to_int() <= 57 {
-      frac = frac + 1
-      i = i + 1
-    }
-    if frac == 0 {
-      return false
-    }
-  }
-  if i < n && (cs[i] == 'e' || cs[i] == 'E') {
-    i = i + 1
-    if i < n && (cs[i] == '+' || cs[i] == '-') {
-      i = i + 1
-    }
-    let mut exp = 0
-    while i < n && cs[i].to_int() >= 48 && cs[i].to_int() <= 57 {
-      exp = exp + 1
-      i = i + 1
-    }
-    if exp == 0 {
-      return false
-    }
-  }
-  i == n
+  @contract.is_json_number(s)
 }
 
 ///|
@@ -695,17 +649,14 @@ fn scalar_start(ch : Char) -> Bool {
 /// scalar tokens, so that "3, 4 items checked" still counts as prose.
 fn scalar_tail(p : Parser, stop : Int32) -> Bool {
   while p.i < stop {
-    let end = p.i
     while p.i < stop && fragment_separator(p.cs[p.i]) {
       p.i += 1
     }
     if p.i == stop || p.cs[p.i] == '\n' || p.cs[p.i] == '\r' {
       return true
     }
-    if p.i == end ||
-      !scalar_start(p.cs[p.i]) ||
-      p.parse_value() is None ||
-      p.i > stop {
+    // Complete strings and literals may be concatenated without a separator.
+    if !scalar_start(p.cs[p.i]) || p.parse_value() is None || p.i > stop {
       return false
     }
   }
@@ -735,7 +686,7 @@ fn detached_key(
     '"' | '\'' => close
     '”' => '“'
     _ => {
-      // For unquoted labels, require a repeated key and a value. Ordinary
+      // Unquoted labels need a known key or a clear field delimiter. Ordinary
       // headings such as "结果：" before the object are still prose.
       let mut value = colon + 1
       while value < stop && fragment_space(cs[value]) {
@@ -752,7 +703,15 @@ fn detached_key(
             cs[head - 1] != '：' {
         head -= 1
       }
-      return if keys.contains(String::from_array(cs[head:end + 1])) {
+      let mut before = head
+      while before > start && fragment_space(cs[before - 1]) {
+        before -= 1
+      }
+      let comma_field = before > start &&
+        (cs[before - 1] == ',' || cs[before - 1] == '，') &&
+        scalar_start(cs[value])
+      return if comma_field ||
+        keys.contains(String::from_array(cs[head:end + 1])) {
         Some(head)
       } else {
         None
@@ -858,6 +817,7 @@ fn extra_fragment(
 fn parse_prefix(
   text : String,
   start : Int32,
+  fields : Array[@contract.Field],
 ) -> Result[Node, Array[@diag.Diag]] {
   let p = Parser::new(text)
   p.i = start
@@ -878,6 +838,22 @@ fn parse_prefix(
       if v.value is VObj(members) {
         for m in members {
           keys[m.key] = true
+        }
+      }
+      // Even an absent optional field can carry a conflicting assignment
+      // outside the object. Keep its declared top-level key for this check.
+      for f in fields {
+        if f.name.has_prefix("/") {
+          for raw in f.name[1:].split("/") {
+            let key = raw
+              .to_owned()
+              .replace_all(old="~1", new="/")
+              .replace_all(old="~0", new="~")
+            keys[key] = true
+            break
+          }
+        } else {
+          keys[f.name] = true
         }
       }
       if extra_fragment(p, 0, start, keys) is Some(d) {
@@ -933,6 +909,14 @@ fn find_first_bracket(cs : Array[Char]) -> Int32? {
 pub fn parse_json_document(
   text : String,
 ) -> Result[ParsedDoc, Array[@diag.Diag]] {
+  parse_for_fields(text, [])
+}
+
+///|
+fn parse_for_fields(
+  text : String,
+  fields : Array[@contract.Field],
+) -> Result[ParsedDoc, Array[@diag.Diag]] {
   let first_err = match parse_whole(text) {
     Ok(node) => return Ok({ node, wrap: None, })
     Err(e) => e
@@ -940,7 +924,7 @@ pub fn parse_json_document(
   let cs = text.to_array()
   match find_fence_start(cs) {
     Some(start) =>
-      match parse_prefix(text, start) {
+      match parse_prefix(text, start, fields) {
         Ok(node) => return Ok({ node, wrap: Some(Wrap::Fenced), })
         Err(ds) => if ds[0].code == "C014" { return Err(ds) }
       }
@@ -948,7 +932,7 @@ pub fn parse_json_document(
   }
   match find_first_bracket(cs) {
     Some(start) =>
-      match parse_prefix(text, start) {
+      match parse_prefix(text, start, fields) {
         Ok(node) => return Ok({ node, wrap: Some(Wrap::Extracted), })
         Err(ds) => if ds[0].code == "C014" { return Err(ds) }
       }

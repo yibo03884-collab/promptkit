@@ -52,7 +52,12 @@ $("recoverReview").onclick=()=>{
   const item=recent[$("recentSelect").selectedIndex];
   if(item)restoreProgress(null,item);
 };
+let searching;
 function clear() {
+  searching?.abort();searching=null;
+  $("shortest").disabled=true;
+  $("shortResult").hidden=true;
+  $("shortResult").replaceChildren();
   stopHealth();$("healthBar").hidden=true;
   $("sourceStatus").textContent="";
   $("centPanel").hidden=true;
@@ -184,7 +189,7 @@ const failureLabels={
   C001:"JSON 无效",C003:"缺必填字段",C004:"类型不符",C005:"选项不符",
   C006:"长度不符",C007:"格式不符",C008:"含禁用词",C009:"快照变化",
   C010:"顶层类型不符",C011:"规则无效",C012:"数值越界",C013:"重复字段",
-  C014:"多份结果或多余片段",C016:"缺参考字段",C017:"与参考值不符"
+  C014:"多份结果或多余片段",C016:"缺参考字段",C017:"与参考值不符",C018:"条件要求补字段",C019:"条件禁止字段"
 };
 let queue=null, editing=null;
 let observationTask;
@@ -894,13 +899,13 @@ async function run(recheckEdits=false){
         rule:data.rule,edits:response.restored?.edits??new Map(),autoIds:response.restored?.autoIds??new Set()};
       displayComparison(review?.copy??false);
     }
-    else{show(result,"当前输出");$("fix").disabled=!result.repair.applied.length}
+    else{show(result,"当前输出");$("shortest").disabled=result.ok;$("fix").disabled=!result.repair.applied.length}
   }catch(e){if(token===revision)$("status").textContent=e.message}
   finally{if(token===revision){running=null;$("run").disabled=false}}
 }
 function reset(){
   clearDemoKind();
-  resetUndo();$("strict").checked=false;$("privacy").value="brief";
+  resetUndo();$("shortStrings").checked=false;$("strict").checked=false;$("privacy").value="brief";
   clearSources();
   $("before").value=$("after").value=$("refFiles").value=$("expected").value="";
   $("contract").value=$("batchrule").value=rule;
@@ -928,6 +933,16 @@ function loadSnapshotDemo(){
   return run();
 }
 $("snapshotDemo").onclick=loadSnapshotDemo;
+const policyExamples={"refund": ["version 1\nfield order string required\nfield action string required enum sale,refund,cancel\nfield paid bool required\nfield amount number required min 0\nfield reason string optional minlen 1\nfield /review/code string optional\nwhen all action=refund paid=true require reason /review/code\nwhen any action=sale action=cancel forbid reason", "{\"order\":\"A02\",\"action\":\"refund\",\"paid\":true,\"amount\":8,\"reason\":\"尺码不合\"}"], "narrow": ["version 1\nfield x number required", "{\"context\":42,\"x\":\"abc\",\"extra\":false}"]};
+function openPolicyExample(key){
+  resetUndo();
+  $("expected").value="";
+  [$("contract").value,$("output").value]=policyExamples[key];
+  $("shortStrings").checked=key==="narrow";
+  return run();
+}
+$("policyDemo").onclick=()=>openPolicyExample("refund");
+$("narrowDemo").onclick=()=>openPolicyExample("narrow");
 function renderSnapshotDemo(r,mismatch){
   // The shortcut applies only to this exact fixture, never to user data.
   const value=$("output").value;
@@ -948,10 +963,35 @@ function renderSnapshotDemo(r,mismatch){
   };
 }
 const ratingRule="version 1\nfield rating number required";
-for(const id of ["good","repair","sample"])$(id).onclick=()=>{resetUndo();$("expected").value="";if([ratingRule,snapshotRule].includes($("contract").value))$("contract").value=rule;$("output").value=examples[id]||examples.messy;run()};
+for(const id of ["good","repair","sample"])$(id).onclick=()=>{resetUndo();$("expected").value="";if([ratingRule,snapshotRule,policyExamples.refund[0],policyExamples.narrow[0]].includes($("contract").value))$("contract").value=rule;$("output").value=examples[id]||examples.messy;run()};
 $("ratingDemo").onclick=()=>{
   resetUndo();$("contract").value=ratingRule;
   $("expected").value='{"rating":3.5}';$("output").value='{"rating":3}';run();
+};
+$("shortStrings").onchange=()=>{
+  searching?.abort();searching=null;
+  $("shortResult").hidden=true;
+  $("shortest").disabled=batch||!result||result.ok;
+};
+$("shortest").onclick=async()=>{
+  const controller=searching=new AbortController(), token=revision, box=$("shortResult");
+  const text=$("output").value,strings=$("shortStrings").checked;
+  $("shortest").disabled=true;
+  box.hidden=false;box.textContent="正在验证候选样本…";
+  try{
+    const data=await checkInWorker({bytes,shortest:true,text,strings,reference:$("expected").value.trim()?$("expected").value:undefined,rule:$("contract").value},controller.signal);
+    if(controller.signal.aborted||token!==revision)return;
+    if(data.error)throw Error(data.error);
+    const r=data.replay;
+    box.replaceChildren();
+    add(box,"strong",r.complete?"已验证所选范围内最短":"达到预算，未证实最短");
+    add(box,"p","压缩空白后，可删除对象字段和数组末项"+(strings?"，也可删字符串值里的字符":"")+"。保留相同错误。"+($("expected").value.trim()?"与参考不符的值（C017）整体保留。":"")+"共 "+r.checked+" 个候选，"+Array.from(text).length+" → "+Array.from(r.text).length+" 字符。");
+    add(box,"pre",r.text);
+  }catch(e){
+    if(!controller.signal.aborted&&token===revision)box.textContent=e.message;
+  }finally{
+    if(searching===controller){searching=null;$("shortest").disabled=false}
+  }
 };
 $("fix").onclick=()=>{if(result){undo=$("output").value;$("undo").disabled=false;$("output").value=result.repair.output;run()}};
 $("undo").onclick=()=>{if(undo!==null){$("output").value=undo;resetUndo();run()}};
@@ -1308,6 +1348,8 @@ if(Object.hasOwn(examples,sample)){
     mode(true);await loadOrderDemo("conflict");
   }else if(params.get("mode")==="code" || document.body.dataset.example==="code"){
     mode(true);await loadOrderDemo("code");
+  }else if(params.get("mode")==="policy" || document.body.dataset.example==="policy"){
+    mode(false);await openPolicyExample("refund");
   }else if(params.get("mode")==="precision" || document.body.dataset.example==="precision"){
     precisionDemo=true;mode(true);run();
   }else if(params.get("mode")==="compare" || document.body.dataset.example==="compare"){mode(true);reset()}

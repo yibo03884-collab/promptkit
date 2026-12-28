@@ -1,5 +1,7 @@
 # promptkit
 
+[Five refund cases](examples/policy/) demonstrate conditional fields, batch cleanup (`--clean`), exhaustive deletion search within a budget (`--shortest`), and editor diagnostics (`promptkit-lsp --stdio`).
+
 Compare saved model outputs locally. A better aggregate pass rate can hide a new failure. The included example improves from two to three passing orders out of four, yet order 04 changes from a number to a string. The comparison returns exit code 1 for that regression.
 
 [中文](README.md) · [Test methodology](docs/validation.md) · [Paired fixtures](examples/compare/)
@@ -18,13 +20,13 @@ A prompt change raised the pass count from 178 to 185 on [200 new synthetic prod
 
 Open the demo and select **体检报告** for the offline report. In the workbench, select **版本对比 → 试用 200 组实测** to replay the 400 replies. For your own files, see the [report guide](docs/health.md). The CLI defaults to aggregate counts. Use `--details` only if the report may include private source text and field values.
 
-The [ratings ledger](integrations/ratings-ledger/) is a separate MoonBit application built by this project's maintainers. It imports the released 0.2.25 package and replays 100 earlier replies. Both lists contained 34 low scores, but three one-star reviews would have gone to the wrong product. This simulated workflow sends no tickets.
+The [ratings ledger](integrations/ratings-ledger/) is a separate MoonBit application built by this project's maintainers. It replays 100 earlier replies using the local workspace by default. Pass `--registry` to test the 0.3.0 package from Mooncakes. Both lists contained 34 low scores, but three one-star reviews would have gone to the wrong product. This simulated workflow sends no tickets.
 
 ## Install and try it
 
 Install the [MoonBit toolchain](https://www.moonbitlang.com/download/) and check `moon version --all`. This release was verified with `moonc v1.0.0-rc3`. Extract the [source archive](https://github.com/yibo03884-collab/promptkit/archive/refs/heads/main.zip) and run `moon run examples/quickstart` in the directory containing `moon.mod`. The expected C017 diagnostic identifies an incorrect rating.
 
-To install from Mooncakes in your own project, run `moon add yibo03884-collab/promptkit@0.2.25` and follow the library example below.
+To install from Mooncakes in your own project, run `moon add yibo03884-collab/promptkit@0.3.0` and follow the library example below.
 
 [Mooncakes](https://mooncakes.io/docs/yibo03884-collab/promptkit) · [Library example](README.mbt.md) · [Independent client](examples/quickstart/) · [CI](https://github.com/yibo03884-collab/promptkit/actions/workflows/stable_check.yml)
 
@@ -192,6 +194,8 @@ field status string required enum paid,pending
 
 Plain field names are literal. Leading slashes select JSON Pointer paths, including array indices. Escape `~` as `~0` and `/` as `~1`. For example, `/a~1b/~01` selects the number in `{"a/b":{"~1":2}}`. Invalid escapes are configuration errors in both contracts and references. Numbers use double precision and inclusive limits. The engine checks structure, types, enums, length, regular expressions, forbidden words and snapshots. It does not judge semantics. Recognized wrappers are warnings. Inspect suggested edits before using them. Reduction first tries removing lines and then tries up to 96 structural edits on object members and trailing array elements. It preserves the diagnostic multiset. Reduced text is not anonymized.
 
+In 0.3.0, add `conditions: []` to hand-built `Contract` records. Standalone sequences of concatenated literals such as `truefalse` now raise C014. Prose such as `truefalse examples` remains a warning. Bare assignments to declared or repeated top-level keys are treated as ambiguous. Detection uses colons. An equals sign or an unknown bare key without a comma can still be interpreted as commentary.
+
 In 0.2.25, string constraints (`enum`, `minlen`, `maxlen`, `pattern` and field-level `banned`) require `string` or `any` and only apply to strings. In a field list, quote individual items if needed. Empty comma-separated entries are ignored. Patterns support `\uXXXX` and valid surrogate pairs. Use `@check.compile_checked` for contract diagnostics including pattern positions. A detached quoted key, even in commentary, can raise C014. The checker cannot interpret contradictions expressed in prose.
 
 After restoring a comparison with references, select the source files again to inspect the evidence. This preserves accepted edits and undo history. The progress file omits the source files.
@@ -206,7 +210,7 @@ moon build --target js --release
 moon build cmd/browser --target wasm --release
 node tools/sync-dist.mjs --check
 node tools/offline.mjs --check
-node --test tools/integration.test.mjs tools/health.test.mjs
+node --test tools/integration.test.mjs tools/health.test.mjs tools/release.test.mjs
 node tools/consumer.mjs
 ```
 

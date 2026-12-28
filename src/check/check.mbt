@@ -325,7 +325,7 @@ pub fn check(contract : @contract.Contract, output : String) -> Report {
   if diags.length() > 0 {
     return { ok: false, passed: 0, failed: 1, diags, }
   }
-  let parsed = parse_json_document(output)
+  let parsed = parse_for_fields(output, contract.fields)
   let doc = match parsed {
     Err(errs) => {
       for e in errs {
@@ -474,6 +474,9 @@ pub fn check(contract : @contract.Contract, output : String) -> Report {
           }
         }
     }
+  }
+  if !check_conditions(contract.conditions, members, doc.node.pos, diags) {
+    r2 = false
   }
   if global_banned.length() > 0 &&
     !scan_banned(doc.node, "", global_banned, diags) {

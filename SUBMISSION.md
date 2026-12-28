@@ -4,11 +4,11 @@
 
 **项目仓库**　https://github.com/yibo03884-collab/promptkit
 
-**0.2.25 代码与演示**　[项目主页](https://github.com/yibo03884-collab/promptkit) · [离线网页](dist/promptkit.html)
+**0.3.0 代码与演示**　[项目主页](https://github.com/yibo03884-collab/promptkit) · [离线网页](dist/promptkit.html)
 
-**版本与许可**　0.2.25 · Apache-2.0
+**版本与许可**　0.3.0 · Apache-2.0
 
-[Mooncakes 安装与文档](https://mooncakes.io/docs/yibo03884-collab/promptkit) · `moon add yibo03884-collab/promptkit@0.2.25`
+[Mooncakes 安装与文档](https://mooncakes.io/docs/yibo03884-collab/promptkit) · `moon add yibo03884-collab/promptkit@0.3.0`
 
 ## 用一张表重算实验
 
@@ -46,6 +46,7 @@
 
 在源码根目录执行 `moon run examples/quickstart`，可用纯 MoonBit 复现第 09 条评分错误。程序检查数字类型、对照原评分，再缩减出 `{"rating":3}`。独立模块测试从本地工作区导入库，复查实测回复和修正副本。
 
+- 0.3.0 用[五笔模拟订单](examples/policy/)展示条件组合、历史回复清洗、独立待核对清单和编辑器诊断。可选最短搜索会注明是否穷尽允许的删除组合。
 - 0.2.25 修复多余答案被剥掉、字符串规则静默失效、数组缩减时换错元素、恢复进度后补材料丢失修改等问题。双后端重放 20 条样本，7 个失败均能缩短并复现原诊断。
 - 0.2.24 新增旧进度的逐条复查与选择性恢复。三笔模拟修改中有一笔不再通过时，用户可保留另外两笔。跳过的修改不会写回新进度。
 - 0.2.23 修复字符类内取反转义的漏报，新增订单号对比示例。两版通过率同为 50%，仍能找出从 123 变成 12X 的订单。新增 2,112 组正则对照。

@@ -58,7 +58,7 @@ node integrations/ratings-ledger/run.mjs examples/paired-run/data/ratings-large-
 
 [ledger.mbt](ledger.mbt) 实现配对、契约校验、原单核对、分组汇总和出表条件。[run.mjs](run.mjs) 负责读文件、在临时目录建立模块、编译和打印 JSON。默认用 `moon.work` 接入仓库的 `moon.mod` 和 `src`，CI 走这条离线路径。
 
-要验证发布版，在仓库根目录执行下列命令。它在独立临时模块中运行 `moon add yibo03884-collab/promptkit@0.2.25`，检查安装版本，使用相同输入和断言。首次下载需要网络，后续可能使用 Mooncakes 本地缓存。
+要验证发布版，在仓库根目录执行下列命令。它在独立临时模块中运行 `moon add yibo03884-collab/promptkit@0.3.0`，检查安装版本，使用相同输入和断言。首次下载需要网络，后续可能使用 Mooncakes 本地缓存。
 
 ```sh
 node integrations/ratings-ledger/run.mjs --registry --check

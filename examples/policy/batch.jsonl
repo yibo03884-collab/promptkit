@@ -1,0 +1,5 @@
+{"id": "A01", "text": "{\"order\":\"A01\",\"action\":\"sale\",\"paid\":true,\"amount\":\"89\"}"}
+{"id": "A02", "text": "{\"order\":\"A02\",\"action\":\"refund\",\"paid\":true,\"amount\":8,\"reason\":\"尺码不合\"}"}
+{"id": "A03", "text": "{\"order\":\"A03\",\"action\":\"cancel\",\"paid\":false,\"amount\":0,\"reason\":\"需核对\"}"}
+{"id": "A04", "text": "{\"order\":\"A04\",\"action\":\"refund\",\"paid\":true,\"amount\":30,\"reason\":\"重复支付\",\"review\":{\"code\":\"R1\"}}"}
+{"id": "A05", "text": "{\"order\":\"A05\",\"action\":\"sale\",\"paid\":true,\"amount\":10}，\"amount\":99"}

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {cleanBatch} from "./clean.mjs";
 import {compareSheet,sheetHTML} from "../web/sheet.mjs";
 import {buildHealth,checkSources,healthHTML,healthText} from "../web/health.mjs";
 import {writeFileSync,readFileSync, readdirSync, statSync} from "node:fs";
@@ -27,6 +28,8 @@ const help = [
   "  --report implies --health. --details includes private sample data and cannot use --summary.",
   "promptkit [--json | --summary] --sheet <number|text> <file.csv|file.tsv> [--report <new.html>] [--details]",
   "  UTF-8 columns: id,expected,before,after. Without --details only aggregates are included.",
+  "promptkit [--json] --clean <directory|file.jsonl> <contract> <new-directory> [--reference <directory|file.jsonl>]",
+  "promptkit [--json] --shortest <contract> <output> [--strings] [--limit <1..65536>] [--reference <file>]",
   "promptkit --demo",
 ].join("\n");
 // A plain output file loses one UTF-8 signature here. Contracts, references,
@@ -81,6 +84,39 @@ function main(){
     if(!referencePath || referencePath.startsWith("--"))throw Error(help);
     argv.splice(index,2);
     if(!argv.length || argv.includes("--reference") || ["--demo","--reconcile"].includes(argv[0]))throw Error(help);
+  }
+  if(argv[0]==="--clean" || argv[0]==="--shortest"){
+    const clean=argv[0]==="--clean";
+    if(strict||health||brief||sourcesPath)throw Error(help);
+    let strings=false,limit=4096;
+    if(!clean){
+      const index=argv.indexOf("--strings");
+      if(index>=0){strings=true;argv.splice(index,1)}
+      const n=option("--limit");
+      if(n!==undefined){
+        if(!/^[1-9][0-9]{0,4}$/.test(n)||Number(n)>65536)throw Error(help);
+        limit=Number(n);
+      }
+    }
+    if(argv.length!==(clean?4:3)||argv.slice(1).some(a=>!a||a.startsWith("--")))throw Error(help);
+    const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
+    const rule=engine.compile(file(argv[clean?2:1]));
+    if(!rule.ok){
+      if(json)console.log(JSON.stringify({mode:"contract",ok:false,diagnostics:rule.diagnostics}));
+      else console.error(diagnostics(rule.diagnostics));
+      return 2;
+    }
+    if(clean){
+      const r=cleanBatch(engine,batchInput(argv[1]),referencePath?batchInput(referencePath,file):undefined,argv[3]);
+      console.log(json?JSON.stringify(r):"共 "+r.total+" 条，通过 "+r.before+" → "+r.after+"，已改 "+r.changed+" 条，待人工核对 "+r.pending+" 条。详见新目录的 groups.json。");
+      return r.ok?0:1;
+    }
+    const text=outputFile(argv[2]);
+    const replay=engine.shortest(text,strings,limit,referencePath?file(referencePath):undefined);
+    const r={mode:"shortest",ok:replay.complete,scope:strings?"structure-and-strings":"structure",
+      preserveC017Values:Boolean(referencePath),originalLength:Array.from(text).length,length:Array.from(replay.text).length,...replay};
+    console.log(json?JSON.stringify(r):(r.complete?"已验证所选范围内最短":"已达到预算，仅为已找到的较短样本")+" · "+r.scope+(r.preserveC017Values?" · 整体保留与参考不符的值（C017）":"")+" · "+r.checked+" 个候选 · "+r.originalLength+" → "+r.length+" 字符\n"+r.text);
+    return r.complete?0:1;
   }
   if(argv[0]==="--sheet"){
     const [,kind,path]=argv;

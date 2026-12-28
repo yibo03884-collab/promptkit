@@ -8,7 +8,7 @@ export function formatInputDiagnostic(d) {
 export function createEngine(bytes) {
   const module = new WebAssembly.Module(bytes);
   const wasm = new WebAssembly.Instance(module).exports;
-  function call(name,text,expected) {
+  function call(name,text,expected,args=[]) {
     // Validate both inputs before touching the shared scalar buffer. A lone
     // surrogate has no MoonBit Char and would otherwise be silently dropped.
     if(/[\uD800-\uDFFF]/u.test(text) || (expected!==undefined && /[\uD800-\uDFFF]/u.test(expected)))
@@ -18,7 +18,7 @@ export function createEngine(bytes) {
       for(const ch of expected){wasm.push(ch.codePointAt(0));split++}
     }
     for (const ch of text) wasm.push(ch.codePointAt(0));
-    const length = expected===undefined ? wasm[name]() : wasm[name](split);
+    const length = expected===undefined ? wasm[name](...args) : wasm[name](split,...args);
     let json = "";
     for (let i = 0; i < length; i++) json += String.fromCodePoint(wasm.at(i));
     return JSON.parse(json);
@@ -68,7 +68,15 @@ export function createEngine(bytes) {
     if(data.error)throw Error(data.error);
     return data.rows;
   }
-  return {compile: source => call("compile", source), evaluate, reference, reconcile, diagnose, readSheet};
+  function shortest(text,strings=false,limit=4096,expected){
+    if(!Number.isSafeInteger(limit)||limit<1||limit>65536)throw Error("搜索预算须为 1 到 65536");
+    const args=[strings?1:0,limit];
+    if(expected===undefined)args.unshift(-1);
+    const result=call("shortest",text,expected,args);
+    if(result.error)throw Error(result.error);
+    return result;
+  }
+  return {compile: source => call("compile", source), inspect: text=>call("inspect_output",text), shortest, evaluate, reference, reconcile, diagnose, readSheet};
 }
 
 export function suite(engine, samples, references) {

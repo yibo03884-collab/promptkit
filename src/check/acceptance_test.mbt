@@ -147,7 +147,8 @@ test "scalar sequences are ambiguous on either side of an extracted object" {
   let a = "{\"x\":3}"
   for
     extras in [
-      "4 5", "3,4", "true,false", "\"a\\\"b\" null", "1e-3,\ttrue, -2,",
+      "4 5", "3,4", "\"a\"\"b\"", "truefalse", "null0", "4\"yes\"", "true,false",
+      "\"a\\\"b\" null", "1e-3,\ttrue, -2,",
     ] {
     for
       raw in [
@@ -198,7 +199,7 @@ test "prose containing numbers and quoted names remains a warning" {
   for
     note in [
       "3, 4 items checked", "true false examples", "use \"x\" for totals", "2026-12-23",
-      "truefalse", "don't change 'x'",
+      "truefalse examples", "don't change 'x'",
     ] {
     let r = validate("field x number required", note + "\n" + a + " " + note)
     assert_true(r.ok)
@@ -274,4 +275,12 @@ test "quoted list entries work for banned words and enum, including mixed lists"
     ] {
     assert_true(@contract.compile_contract("version 1\n" + rule) is Err(_))
   }
+}
+
+///|
+test "a line consisting exclusively of concatenated JSON literals is ambiguous even on both sides" {
+  let raw = "truefalse\n{\"x\":3} truefalse"
+  let r = validate("field x number required", raw)
+  assert_false(r.ok)
+  assert_eq(r.diags[0].code, "C014")
 }

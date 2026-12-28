@@ -1,7 +1,8 @@
 ///|
 /// Normalize the original JSON token. Converting via Double alone can hide a
 /// changed digit in identifiers, small values and long decimal amounts.
-fn decimal_key(raw : String) -> String? {
+fn decimal_key(raw : String, for_condition~ : Bool = false) -> String? {
+  let max_exponent = if for_condition { 100000000 } else { 1000000 }
   let digits : Array[Char] = []
   let mut fraction = false
   let mut scale = 0
@@ -14,11 +15,15 @@ fn decimal_key(raw : String) -> String? {
         negative_exp = true
       } else if ch != '+' {
         exponent = exponent * 10 + ch.to_int() - 48
-        if exponent > 1000000 {
+        if exponent > max_exponent {
           return None
         }
       }
     } else if ch == 'e' || ch == 'E' {
+      // Zero is independent of exponent size, including signed zero.
+      if for_condition && digits.is_empty() {
+        return Some("0")
+      }
       in_exp = true
     } else if ch == '.' {
       fraction = true

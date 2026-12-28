@@ -196,3 +196,62 @@ pub fn reconcile() -> Int32 {
     Err(reason) => emit({ "error": @json.to_json(reason) })
   }
 }
+
+///|
+#export_name("shortest")
+pub fn shortest(split : Int32, strings : Int32, limit : Int32) -> Int32 {
+  if split < -1 || split > input.length() {
+    input.clear()
+    return emit({ "error": "参考答案长度无效" })
+  }
+  let reference = if split >= 0 {
+    let expected = String::from_array(input[:split])
+    match @check.Reference::parse(expected) {
+      Err(_) => {
+        input.clear()
+        return emit({ "error": "参考答案无效" })
+      }
+      Ok(value) => Some(value)
+    }
+  } else {
+    None
+  }
+  let raw = if split < 0 {
+    take()
+  } else {
+    let body = String::from_array(input[split:])
+    input.clear()
+    body
+  }
+  if active.is_empty() {
+    return emit({ "error": "请先编译契约" })
+  }
+  match
+    @suite.shortest_replay(
+      active[0],
+      @contract.Sample::new("", raw),
+      reference~,
+      strings=strings == 1,
+      limit~,
+    ) {
+    Err(msg) => emit({ "error": @json.to_json(msg) })
+    Ok(r) =>
+      emit({
+        "text": @json.to_json(r.text),
+        "complete": @json.to_json(r.complete),
+        "checked": @json.to_json(r.checked),
+      })
+  }
+}
+
+///|
+/// Lightweight diagnostics for editor clients, without repair or reduction.
+#export_name("inspect_output")
+pub fn inspect_output() -> Int32 {
+  let text = take()
+  if active.is_empty() {
+    return emit({ "error": "missing contract" })
+  }
+  let report = @check.check(active[0], text)
+  emit({ "ok": @json.to_json(report.ok), "diagnostics": issues(report.diags) })
+}

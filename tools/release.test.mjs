@@ -1,0 +1,197 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {join} from "node:path";
+import {tmpdir} from "node:os";
+import {spawn,spawnSync} from "node:child_process";
+import {mkdtempSync,rmSync,readFileSync,writeFileSync,existsSync} from "node:fs";
+import {createEngine} from "../web/engine.mjs";
+import {parseJsonl,samplesJsonl} from "../web/samples.mjs";
+
+const read=p=>readFileSync(p,"utf8");
+const root="examples/policy/",rule=root+"refund.pcontract",batch=root+"batch.jsonl";
+const engine=()=>createEngine(readFileSync("dist/promptkit.wasm"));
+function temp(t){
+  const dir=mkdtempSync(join(tmpdir(),"pk-policy-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  return dir;
+}
+function cli(status,...args){
+  const p=spawnSync(process.execPath,["tools/promptkit.mjs","--json",...args],{encoding:"utf8"});
+  assert.equal(p.status,status,p.stderr+p.stdout.slice(0,300));
+  return JSON.parse(p.stdout);
+}
+
+test("conditional refund policy works on both engines and in the original suite order",()=>{
+  const e=engine();
+  const source=read(rule);
+  assert.ok(e.compile(source).ok);
+  const input=parseJsonl(read(batch));
+  const report=cli(1,"--suite",rule,batch);
+  assert.equal(report.passed,1);
+  for(const row of report.results){
+    const raw=input.get(row.id);
+    const r=spawnSync(process.execPath,["dist/cli.js"],{encoding:"utf8",
+      env:{...process.env,PK_CONTRACT:source,PK_OUTPUT:raw,PK_SUITE:undefined}});
+    assert.equal(r.status,row.ok?0:1,r.stdout);
+    assert.deepEqual(e.inspect(raw).diagnostics,row.diagnostics);
+    for(const d of row.diagnostics)assert.ok(r.stdout.includes(d.code),row.id);
+  }
+});
+
+test("clean saves only verified changes and groups unresolved originals once",t=>{
+  const dir=temp(t),dest=join(dir,"新副本");
+  const original=read(batch);
+  const report=cli(1,"--clean",batch,rule,dest);
+  assert.deepEqual(report,{mode:"clean",ok:false,total:5,before:1,after:2,changed:1,pending:3,counts:{C018:1,C019:1,C014:1}});
+  const revised=join(dest,"cleaned.jsonl"),replay=cli(1,"--suite",revised,rule);
+  assert.equal(replay.passed,2);
+  const manual=parseJsonl(read(join(dest,"review.jsonl")));
+  assert.deepEqual([...manual.keys()],["A02","A03","A05"]);
+  for(const [id,text] of manual)assert.equal(text,parseJsonl(original).get(id));
+  const groups=JSON.parse(read(join(dest,"groups.json")));
+  assert.deepEqual(groups.changedIds,["A01"]);
+  assert.deepEqual(groups.groups,{C018:["A02"],C019:["A03"],C014:["A05"]});
+  assert.equal(read(batch),original);
+  const saved=read(revised);
+  cli(2,"--clean",batch,rule,dest);
+  assert.equal(read(revised),saved);
+});
+
+test("clean honors references, invalid input leaves no output, directory inputs work",t=>{
+  const dir=temp(t),path=name=>join(dir,name);
+  const source=path("batch.jsonl"),refs=path("ref.jsonl");
+  writeFileSync(source,samplesJsonl(new Map([["../x",'{"x":"4"}']])));
+  const policy=root+"narrow.pcontract";
+  for(const [id,expected,status] of [["other",4,2],["../x",3,1],["../x",4,0]]){
+    writeFileSync(refs,samplesJsonl(new Map([[id,JSON.stringify({x:expected})]])));
+    const dest=path(String(status));
+    cli(status,"--clean",source,policy,dest,"--reference",refs);
+    if(status===2){assert.ok(!existsSync(dest));continue}
+    const revised=parseJsonl(read(join(dest,"cleaned.jsonl")));
+    assert.equal(revised.get("../x"),status?'{"x":"4"}':'{"x":4}');
+    assert.equal(read(join(dest,"review.jsonl")).length===0,status===0);
+    assert.ok(!existsSync(path("x")));
+  }
+  const historical=cli(1,"--clean","examples/regression","examples/contract/review.pcontract",path("history"));
+  assert.deepEqual([historical.total,historical.before,historical.after,historical.pending],[20,13,14,6]);
+  writeFileSync(source,"not json");
+  cli(2,"--clean",source,policy,path("bad"));
+  assert.ok(!existsSync(path("bad")));
+});
+
+test("clean deduplicates rows with multiple errors and unwraps only clean replies",t=>{
+  const dir=temp(t),src=join(dir,"in.jsonl");
+  const good=parseJsonl(read(batch)).get("A04");
+  writeFileSync(src,samplesJsonl(new Map([["one","{}"],["two","```json\n"+good+"\n```"]])));
+  const out=join(dir,"out"),r=cli(1,"--clean",src,rule,out);
+  assert.equal(r.counts.C003,1);
+  assert.equal(parseJsonl(read(join(out,"review.jsonl"))).size,1);
+  assert.equal(parseJsonl(read(join(out,"cleaned.jsonl"))).get("two"),good);
+});
+
+test("shortest distinguishes exhaustive and limited results including references",t=>{
+  const dir=temp(t),args=["--shortest",root+"narrow.pcontract",root+"narrow.reply.json"];
+  const r=cli(0,...args,"--strings");
+  assert.equal(r.text,'{"x":""}');
+  assert.equal(r.complete,true);
+  assert.equal(r.checked,36);
+  assert.equal(cli(0,...args).text,'{"x":"abc"}');
+  assert.equal(cli(1,...args,"--limit","1").complete,false);
+  cli(2,...args,"--limit","0");
+  const ref=join(dir,"ref.json");
+  writeFileSync(ref,'{"x":3}');
+  assert.equal(cli(0,...args,"--strings","--reference",ref).preserveC017Values,true);
+  assert.equal(cli(0,...args,"--strings","--reference",ref).text,'{"x":"abc"}');
+  writeFileSync(ref,"bad");
+  cli(2,...args,"--reference",ref);
+});
+
+test("independent exhaustive oracle on short string and object projections",()=>{
+  const e=engine();
+  assert.ok(e.compile("version 1\nfield x string required banned a").ok);
+  for(const x of ["a","ab","🙂a","aaa","b🙂ab","z a","a\\x","a\nx"]){
+    const chars=Array.from(x);
+    const candidates=new Set();
+    for(let mask=0;mask<2**chars.length;mask++){
+      const token=chars.filter((_,i)=>mask&(1<<i)).join("");
+      for(const obj of [{x:token},{x:token,z:0},{z:0},{}])candidates.add(JSON.stringify(obj));
+    }
+    const original=JSON.stringify({x,z:0});
+    const r=e.shortest(original,true);
+    assert.ok(r.complete);
+    assert.equal(r.checked,candidates.size);
+    const sizes=[...candidates].filter(s=>JSON.parse(s).x?.includes("a")).map(s=>Array.from(s).length);
+    assert.equal(Array.from(r.text).length,Math.min(...sizes));
+    assert.equal(e.inspect(r.text).diagnostics[0].code,"C008");
+  }
+});
+
+const frame=msg=>{
+  const body=JSON.stringify({jsonrpc:"2.0",...msg});
+  return "Content-Length: "+Buffer.byteLength(body)+"\r\n\r\n"+body;
+};
+function exchange(messages){
+  const input=messages.map(frame).join("");
+  const p=spawnSync(process.execPath,["tools/promptkit-lsp.mjs","--stdio"],{input,timeout:6000});
+  assert.equal(p.status,0,p.stderr.toString());
+  const replies=[];
+  let b=p.stdout;
+  while(b.length){
+    const header=b.indexOf("\r\n\r\n");
+    assert.ok(header>0);
+    const size=Number(b.subarray(0,header).toString().split(":")[1]);
+    replies.push(JSON.parse(b.subarray(header+4,header+4+size)));
+    b=b.subarray(header+4+size);
+  }
+  return replies;
+}
+const init={id:1,method:"initialize",params:{capabilities:{}}};
+const stop=[{id:9,method:"shutdown"},{method:"exit"}];
+const open=(uri,text)=>({method:"textDocument/didOpen",params:{textDocument:{uri,version:1,text}}});
+const change=(uri,version,text)=>({method:"textDocument/didChange",params:{textDocument:{uri,version},contentChanges:[{text}]}});
+const close=uri=>({method:"textDocument/didClose",params:{textDocument:{uri}}});
+test("LSP rechecks unsaved sibling files, rejects stale versions and clears closed diagnostics",()=>{
+  const r="file:///tmp/退货.pcontract",s="file:///tmp/退货.reply.json";
+  const messages=exchange([init,open(s,read(root+"refund.reply.json")),open(r,read(rule)),
+    change(s,2,parseJsonl(read(batch)).get("A04")),change(s,1,"broken"),
+    change(s,3,'{}'),change(r,2,"version 1\nfield x string required pattern ["),
+    {method:"textDocument/completion",id:4,params:{textDocument:{uri:r}}},
+    close(r),close(s),...stop]);
+  assert.equal(messages[0].result.capabilities.textDocumentSync.change,1);
+  assert.equal(messages.at(-1).result,null);
+  assert.ok(messages.find(m=>m.id===4).result.some(row=>row.label==="when"));
+  const notices=messages.filter(m=>m.params?.uri===s).map(m=>m.params);
+  assert.deepEqual(notices.map(m=>m.diagnostics[0]?.code),[undefined,"C018",undefined,"C003",undefined,undefined,undefined]);
+  assert.equal(notices[2].version,2);
+  assert.ok(messages.some(m=>m.params?.uri===r&&m.params.diagnostics[0]?.code==="C011"));
+});
+
+test("LSP converts MoonBit scalar positions to UTF-16, including BOM and CRLF",()=>{
+  const r="file:///p.pcontract",s="file:///p.reply.json";
+  const prefix='{"🙂":"𠀀","x":';
+  const msgs=exchange([init,open(r,"version 1\r\nfield x number required"),open(s,"\ufeff"+prefix+'"x"}'),change(s,2,"{\r\n"),...stop]);
+  const issues=msgs.filter(m=>m.params?.uri===s).map(m=>m.params.diagnostics[0]);
+  assert.deepEqual(issues[0].range.start,{line:0,character:prefix.length+1});
+  assert.deepEqual(issues[1].range.start,{line:1,character:0});
+});
+
+test("LSP exits after shutdown while the client still holds stdin open",async t=>{
+  const child=spawn(process.execPath,["tools/promptkit-lsp.mjs","--stdio"],{timeout:6000});
+  t.after(()=>{if(child.exitCode===null)child.kill()});
+  let body="",sent=false;
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data",chunk=>{
+    body+=chunk;
+    if(!sent&&body.includes('"id":9')&&body.includes('"result":null')){
+      sent=true;
+      child.stdin.write(frame(stop[1]));
+    }
+  });
+  const ended=new Promise((resolve,reject)=>{
+    child.once("error",reject);
+    child.once("close",resolve);
+  });
+  child.stdin.write(frame(init)+frame(stop[0]));
+  assert.equal(await ended,0);
+  assert.ok(sent);
+});

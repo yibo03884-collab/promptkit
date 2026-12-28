@@ -88,6 +88,28 @@ fn unquote(text : String) -> String {
 }
 
 ///|
+fn valid_quotes(item : String) -> Bool {
+  let quoted = item.has_prefix("\"")
+  if quoted != item.has_suffix("\"") || item == "\"" {
+    return false
+  }
+  if quoted {
+    let chars = item.to_array()
+    let mut i = 1
+    while i < chars.length() - 1 {
+      if chars[i] == '"' {
+        return false
+      }
+      i += if chars[i] == '\\' { 2 } else { 1 }
+    }
+    if i != chars.length() - 1 {
+      return false
+    }
+  }
+  true
+}
+
+///|
 /// Commas delimit entries. Optional quotes wrap each entry separately.
 /// Reject partial quotes instead of silently matching a literal quote.
 fn rule_list(text : String, decode_unquoted~ : Bool = false) -> Array[String]? {
@@ -95,21 +117,8 @@ fn rule_list(text : String, decode_unquoted~ : Bool = false) -> Array[String]? {
   for part in text.split(",") {
     let item = part.to_owned().trim().to_owned()
     let quoted = item.has_prefix("\"")
-    if quoted != item.has_suffix("\"") || item == "\"" {
+    if !valid_quotes(item) {
       return None
-    }
-    if quoted {
-      let chars = item.to_array()
-      let mut i = 1
-      while i < chars.length() - 1 {
-        if chars[i] == '"' {
-          return None
-        }
-        i += if chars[i] == '\\' { 2 } else { 1 }
-      }
-      if i != chars.length() - 1 {
-        return None
-      }
     }
     // Keep backslashes in existing unquoted field lists literal.
     let value = if quoted || decode_unquoted { unquote(item) } else { item }
@@ -437,6 +446,13 @@ fn parse_field(
           st.err("P018", "default 后面缺少取值", sm.pos_at(tok_off))
           break
         }
+        if !valid_quotes(toks[idx].0) {
+          st.err(
+            "P018",
+            "default 双引号必须成对并包住单个取值",
+            sm.pos_at(toks[idx].1),
+          )
+        }
         let value = unquote(toks[idx].0)
         if ty is TNull && value != "null" {
           st.err(
@@ -670,6 +686,7 @@ pub fn compile_with_patterns(
   let cs = body.to_array()
   let sm = @diag.SourceMap::new(body)
   let st = State::new()
+  let clauses = []
   let n = cs.length()
   let mut i = 0
   while i < n {
@@ -694,12 +711,13 @@ pub fn compile_with_patterns(
         "pattern" => parse_global_pattern(st, toks, sm, cs, validate)
         "snapshot" => parse_snapshot(st, toks, sm, cs)
         "semantic" => parse_semantic(st, toks, sm)
+        "when" => clauses.push(toks)
         _ =>
           st.err(
             "P001",
             "未知指令 \"" +
             @diag.clip(kw, 24) +
-            "\"；支持 version/field/banned/pattern/snapshot/semantic",
+            "\"；支持 version/field/banned/pattern/snapshot/semantic/when",
             sm.pos_at(kw_off),
           )
       }
@@ -726,6 +744,12 @@ pub fn compile_with_patterns(
   }
   if st.fields.length() == 0 {
     st.err("P010", "契约里没有任何 field", @diag.Pos::first())
+  }
+  let conditions = []
+  for tokens in clauses {
+    if parse_condition(st, tokens, sm) is Some(rule) {
+      conditions.push(rule)
+    }
   }
   if st.errors.length() > 0 {
     return Err(st.errors)
@@ -759,5 +783,6 @@ pub fn compile_with_patterns(
     fields,
     snapshot: st.snapshot,
     semantic: st.semantic,
+    conditions,
   })
 }

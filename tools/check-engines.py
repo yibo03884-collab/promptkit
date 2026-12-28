@@ -23,7 +23,7 @@ def execute(args, expected=0):
     proc = run(args, cwd=root, env=env, capture_output=True, timeout=90)
     if proc.returncode != expected:
         raise ValueError(f"{args} returned {proc.returncode}: {proc.stderr[:400]!r}")
-    return proc.stdout.decode("utf-8").replace("\r\n", "\n")
+    return proc.stdout.decode("utf-8")
 
 
 def binary(target, name):

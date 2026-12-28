@@ -8,6 +8,8 @@
 
 下载后解压，双击 `demo.html`，点 **逐笔核对**，再点 **复查副本**。也可以把金额改成 `13.19` 试试。单个文件包含工作台、两轮实验报告和评分应用的复核结果，断网可用，无需安装或填写密钥。
 
+**退款单缺凭证，能提前发现吗？** [用五笔订单试试](examples/policy/)。写下「已付款且退款时必须有凭证」，在编辑器里就能看到漏项。批量处理会另存修好的副本和待核对清单，单条检查还能搜索最短复现。
+
 **有一张表就能试。** 点「试算 200 组」，再点 **H082**。商品得了 1.5 分，新版填了 4 分，刚好是客服的分数。要核对自己的记录，点「返回输入 → 清空」，从 Excel 复制「编号、正确值、旧版、新版」四列和表头，点「核对整张表」。[表格示例](examples/holdout/scores.csv) · [表格用法](docs/try.md#表格核对)
 
 想检查自己的回答，展开 **用自己的两版回答试试**。填入正确值、旧版和新版，点「核对这条」。可选数字、文字和 JSON 字段，输入只在当前页面处理。[反馈表](https://github.com/yibo03884-collab/promptkit/issues/new?template=trial.yml)是公开的，不会自动带入样本。
@@ -46,7 +48,7 @@ node tools/promptkit.mjs --sheet number examples/holdout/scores.csv --summary
 
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，用 `moon version --all` 查看编译器。本项目用 `moonc v1.0.0-rc3` 验证。下载[源码压缩包](https://github.com/yibo03884-collab/promptkit/archive/refs/heads/main.zip)，解压并进入含 `moon.mod` 的目录。运行 `moon run examples/quickstart`，看到 `C017` 就复现了评分抄错的例子。
 
-在自己的 MoonBit 项目中运行 `moon add yibo03884-collab/promptkit@0.2.25` 安装指定版本，再按[库示例](README.mbt.md)导入契约与检查包。
+在自己的 MoonBit 项目中运行 `moon add yibo03884-collab/promptkit@0.3.0` 安装指定版本，再按[库示例](README.mbt.md)导入契约与检查包。
 
 [Mooncakes 包页](https://mooncakes.io/docs/yibo03884-collab/promptkit) · [库的用法](README.mbt.md) · [独立项目接入](examples/quickstart/) · [自动检查](https://github.com/yibo03884-collab/promptkit/actions/workflows/stable_check.yml)
 
@@ -284,7 +286,7 @@ node tools/offline.mjs promptkit.html
 
 ## 命令行
 
-以下命令在仓库根目录运行。默认使用本地文件。也可以先 `npm pack --offline`，再用 `npx --offline --yes --package=./promptkit-cli-0.2.25.tgz promptkit --demo` 运行自己打的包。
+以下命令在仓库根目录运行。默认使用本地文件。也可以先 `npm pack --offline`，再用 `npx --offline --yes --package=./promptkit-cli-0.3.0.tgz promptkit --demo` 运行自己打的包。
 
 ```sh
 node tools/promptkit.mjs --demo
@@ -361,6 +363,8 @@ banned 机密,内部专用
 | R7 禁用词 | 字段 banned 检查指定字符串。全局 banned 递归检查所有字符串值，包括未声明字段和数组成员 |
 | R8 快照 | snapshot "文本" 只声明一次。比较整段输出，CRLF 视作 LF，忽略末尾换行。C009 标出首处差异，行列从 1 开始，按 Unicode 码点计数。支持 \n 转义 |
 
+**0.3.0 的兼容性变化**　契约文件继续兼容。手写 `Contract` 记录需增加 `conditions: []`。单独一行由多个连续的 JSON 值构成时（例如 `truefalse` 或 `"a""b"`），按多份答案处理并保留原文，带说明的 `truefalse examples` 仍按普通文字处理。
+
 **0.2.25 的兼容性变化**　`enum`、`minlen`、`maxlen`、`pattern` 和字段级 `banned` 只接受 `string` 或 `any`。对 `any` 只检查字符串值。其他声明会报 P006，避免悄悄跳过规则。字段列表用英文逗号分隔，各项内不含空白或逗号。可对单项加英文双引号，例如 `banned "secret",内部`。连续逗号和尾部逗号产生的空项会被忽略，整张列表不能为空。`null` 类型的默认值只能是 `null`。
 
 `pattern` 支持 `\uXXXX` 和成对的 UTF-16 代理项，例如 `^[\u4e00-\u9fa5]`。不支持的字母转义和损坏的代理项会报 C011。CLI 与网页在契约中标出模式的起始位置。库调用方可用 `@check.compile_checked` 一并验证语法和正则。
@@ -373,19 +377,19 @@ banned 机密,内部专用
 
 - 本工具不请求模型，不评估事实准确性或语义。semantic 仅保留记录。对比前应固定样本 ID、输入任务和模型条件。
 - 自动修复尝试移除包装、统一结构引号、转换数字字符串、补上明确给定的顶层 default。default 使用单个无空白参数，嵌套路径不支持补值。补入默认值或转换数字会先复查，不接受引入新错误的建议。数值绝对值超过 2^53−1、双精度读写前后十进制值不一致或指数超出支持范围时，跳过数字字符串转换和 number 默认值填充。已是数字的字段及 min/max 仍按双精度校验。复查通过只代表契约满足，仍需核对业务含义。
-- 提取包裹中的 JSON 时，程序会拦截额外结构、独立成行的数值串、引号字段和重复顶层键的裸写赋值。中文逗号、不可见分隔符等也会参与边界判断。说明中的 `"字段":` 也可能报 C014，请保留原文核对。普通叙述中的数字仍视作说明，无法判断自然语言是否与 JSON 矛盾。
+- 提取包裹中的 JSON 时，程序会拦截额外结构、独立成行的数值串、引号字段、逗号后形如 `y:2` 的字段和已声明或已出现的顶层键的冒号赋值。用等号代替冒号、缺少分隔符且从未声明或出现过的裸键仍可能被视作说明。含逗号和冒号的说明也可能被保守地留给人工核对。中文逗号、不可见分隔符等也会参与边界判断。说明中的 `"字段":` 也可能报 C014，请保留原文核对。普通叙述中的数字仍视作说明，无法判断自然语言是否与 JSON 矛盾。
 - 警告不令样本失败。报告的 passed 是通过的规则组数，未启用的组按通过计，格式解析失败则提前结束。整组样本的 passed 是通过的样本数。
-- 无参考时，首个非空白字符就不合语法的纯散文可缩到报错字符为止，要求位置与诊断完全相同。结构化回复先尝试逐行删除，保留数组元素的起始行，再按原始位置删除 JSON 成员或数组末项，第二步最多试 96 次。有参考时只做结构删除，每种结果各试至多 96 次。保留诊断级别、错误码、消息及重复次数，不承诺全局最短。网页和文件模式对超过 100 行或 16,384 个 UTF-16 单元的输入跳过缩减。网页任务 10 秒超时。
+- 默认快速缩减与[可选的最短搜索](examples/policy/)分开。无参考时，首个非空白字符就不合语法的纯散文可缩到报错字符为止，要求位置与诊断完全相同。结构化回复先尝试逐行删除，保留数组元素的起始行，再按原始位置删除 JSON 成员或数组末项，第二步最多试 96 次。有参考时只做结构删除，每种结果各试至多 96 次。保留诊断级别、错误码、消息及重复次数，不承诺全局最短。网页和文件模式对超过 100 行或 16,384 个 UTF-16 单元的输入跳过缩减。网页任务 10 秒超时。
 - CLI 文件模式和网页运行同一份 WebAssembly。--demo 使用编译后的 JS。两个引擎都由 MoonBit 源码构建。
 
 ## 从源码验证
 
 完整构建和测试请在源码仓库运行。`python tools/check-engines.py` 在两个后端跑相同的 20 条构造样本，核对整份报告，随后复查 7 条缩短后的失败样本。加 `--timing` 可在本机复测耗时。
 
-| 0.2.25 发布构建 | 命令行产物（字节） | 每轮 20 条耗时（毫秒） |
+| 0.3.0 发布构建 | 命令行产物（字节） | 每轮 20 条耗时（毫秒） |
 | --- | ---: | ---: |
-| JavaScript | 495,751 | 1.704 |
-| WebAssembly | 146,345 | 1.992 |
+| JavaScript | 536,254 | 1.893 |
+| WebAssembly | 154,120 | 2.239 |
 
 以上是一次 Windows 本机测量。各后端先预热，每组跑 100 轮，取 5 组平均耗时的中位数。只计批量检查与失败缩减，排除进程启动、文件读取和契约编译。体积为 `_build` 中未经压缩的 CLI，浏览器模块另计。工具版本和复测方法见[验证记录](docs/validation.md)。
 
@@ -400,7 +404,7 @@ moon build --target js --release
 moon build cmd/browser --target wasm --release
 node tools/sync-dist.mjs --check
 node tools/offline.mjs --check
-node --test tools/integration.test.mjs tools/health.test.mjs
+node --test tools/integration.test.mjs tools/health.test.mjs tools/release.test.mjs
 node tools/consumer.mjs
 node integrations/ratings-ledger/run.mjs --check
 node examples/holdout/verify.mjs --check

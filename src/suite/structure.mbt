@@ -6,6 +6,7 @@ fn collect_ranges(
   cs : Array[Char],
   ranges : Array[(Int32, Int32)],
   locked : Map[Int32, Bool],
+  strings~ : Bool = false,
 ) -> Int32 {
   let start = node.pos.offset
   // A mismatching container must keep its entire original value.
@@ -15,7 +16,7 @@ fn collect_ranges(
       let mut end = start + 1
       for i, m in ms {
         let prior = end
-        end = collect_ranges(m.value, cs, out, locked)
+        end = collect_ranges(m.value, cs, out, locked, strings~)
         if i + 1 < ms.length() {
           out.push((m.key_pos.offset, ms[i + 1].key_pos.offset))
         } else if i > 0 {
@@ -33,7 +34,7 @@ fn collect_ranges(
       let mut end = start + 1
       for i, x in xs {
         let prior = end
-        end = collect_ranges(x, cs, out, locked)
+        end = collect_ranges(x, cs, out, locked, strings~)
         // Removing only the final element preserves indices of retained items.
         if i + 1 == xs.length() {
           out.push((prior, end))
@@ -48,12 +49,35 @@ fn collect_ranges(
       let mut i = start + 1
       while i < cs.length() {
         if cs[i] == '"' {
+          if strings && i > start + 2 {
+            out.push((start + 1, i))
+          }
           return i + 1
         }
+        let begin = i
         if cs[i] == '\\' {
+          if cs[i + 1] == 'u' {
+            // A valid UTF-16 surrogate pair is one character.
+            let high = (cs[i + 2] == 'D' || cs[i + 2] == 'd') &&
+              "89aAbB".contains(cs[i + 3].to_string())
+            i += 6
+            if high &&
+              i + 5 < cs.length() &&
+              cs[i] == '\\' &&
+              cs[i + 1] == 'u' &&
+              (cs[i + 2] == 'd' || cs[i + 2] == 'D') &&
+              "cCdDeEfF".contains(cs[i + 3].to_string()) {
+              i += 6
+            }
+          } else {
+            i += 2
+          }
+        } else {
           i += 1
         }
-        i += 1
+        if strings {
+          out.push((begin, i))
+        }
       }
       i
     }

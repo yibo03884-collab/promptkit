@@ -56,7 +56,7 @@ jobs:
 
       - name: Test distributed CLI, comparison and browser module
         run: |
-          node --test tools/integration.test.mjs tools/health.test.mjs
+          node --test tools/integration.test.mjs tools/health.test.mjs tools/release.test.mjs
           node tools/consumer.mjs
           node tools/offline.mjs --check
 
@@ -84,7 +84,7 @@ jobs:
       - name: Verify rebuilt CLI and WebAssembly against the same fixtures
         run: |
           node tools/sync-dist.mjs
-          node --test tools/integration.test.mjs tools/health.test.mjs
+          node --test tools/integration.test.mjs tools/health.test.mjs tools/release.test.mjs
 
       - name: Compare JS and Wasm verdicts and replay shorter failures
         run: python tools/check-engines.py

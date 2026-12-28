@@ -414,10 +414,11 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 </div>
 <div class="panel card pad"><label for="expected"><b>参考答案（可选）</b>　只写要核对的字段，例如 {"rating":3.5}。留空只检查契约。</label>
 <textarea id="expected" rows="2" style="min-height:58px;padding:8px 4px" spellcheck="false" placeholder='{"rating":3.5}'></textarea></div>
-<div class="row card"><div class="actions"><button id="good">合规样本</button><button id="sample">多处错误</button><button id="repair">可修复样本</button><button id="ratingDemo">评分抄错示例</button><button id="snapshotDemo">金额差一位</button></div>
-<div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
+<div class="row card"><div class="actions"><button id="good">合规样本</button><button id="sample">多处错误</button><button id="repair">可修复样本</button><button id="ratingDemo">评分抄错示例</button><button id="snapshotDemo">金额差一位</button><button id="policyDemo">退款缺凭证</button><button id="narrowDemo">缩短报错样本</button></div>
+<div class="actions"><button id="shortest" disabled>找最短复现</button><label><input type="checkbox" id="shortStrings">允许删减字符串值</label><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div>
+</div><div id="shortResult" class="pad" role="status" hidden></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.25 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.3.0 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

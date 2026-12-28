@@ -382,3 +382,13 @@ test "null defaults cannot claim to insert another value" {
   )
   ignore(ok_contract("version 1\nfield n null required default null"))
 }
+
+///|
+test "unclosed default values cannot become invented repairs" {
+  let prefix = "version 1\nfield x string required default "
+  for value in ["\"oops", "oops\"", "\"a\"b\"", "\"", "\"oops\\\""] {
+    assert_true(err_codes(prefix + value).contains("P018"))
+  }
+  ignore(ok_contract(prefix + "\"\""))
+  ignore(ok_contract(prefix + "\"a\\\"b\""))
+}

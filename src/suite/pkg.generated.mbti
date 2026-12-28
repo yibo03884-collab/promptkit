@@ -18,6 +18,8 @@ pub fn reconcile_orders(Array[(String, String)], Array[(String, String)]) -> Res
 
 pub fn run_suite(@contract.Contract, Array[@contract.Sample]) -> SuiteReport
 
+pub fn shortest_replay(@contract.Contract, @contract.Sample, strings? : Bool, limit? : Int32, reference? : @check.Reference?) -> Result[ReplaySearch, String]
+
 // Errors
 
 // Types and methods
@@ -60,6 +62,13 @@ pub(all) struct OrderTotals {
   over : String
   under : String
   net : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ReplaySearch {
+  text : String
+  complete : Bool
+  checked : Int32
 }
 
 #derive(Eq, @debug.Debug)

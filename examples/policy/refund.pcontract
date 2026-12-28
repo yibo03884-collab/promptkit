@@ -1,0 +1,9 @@
+version 1
+field order string required
+field action string required enum sale,refund,cancel
+field paid bool required
+field amount number required min 0
+field reason string optional minlen 1
+field /review/code string optional
+when all action=refund paid=true require reason /review/code
+when any action=sale action=cancel forbid reason

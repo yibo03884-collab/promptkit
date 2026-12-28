@@ -61,4 +61,19 @@ with TemporaryDirectory(prefix="pk-npm-") as temp:
     if b"C017" not in check_output(["moon", "run", "examples/quickstart"], cwd=package):
         raise ValueError("Missing C017 from the packed quickstart")
     run(["node", "tools/consumer.mjs"], cwd=package, check=True)
+    cli = ["node", manifest["bin"]["promptkit"], "--json"]
+    short = check_output([*cli, "--shortest", "examples/policy/narrow.pcontract",
+                          "examples/policy/narrow.reply.json", "--strings"], cwd=package)
+    if json.loads(short)["text"] != '{"x":""}':
+        raise ValueError("Packaged shortest replay differs")
+    output = work / "clean"
+    cleaned = run([*cli, "--clean", "examples/policy/batch.jsonl",
+                   "examples/policy/refund.pcontract", str(output)], cwd=package, capture_output=True)
+    if cleaned.returncode != 1 or json.loads((output / "groups.json").read_text(encoding="utf-8"))["pending"] != 3:
+        raise ValueError("Packaged cleanup differs")
+    init = b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
+    frame = b"Content-Length: %d\r\n\r\n" % len(init) + init
+    if b'"textDocumentSync"' not in check_output(
+            ["node", manifest["bin"]["promptkit-lsp"]], cwd=package, input=frame, timeout=10):
+        raise ValueError("Packaged LSP did not initialize")
     print(f"Verified {archive.name} CLI, quickstart and independent client")
