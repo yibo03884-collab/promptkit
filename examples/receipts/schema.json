@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "id",
+    "qty"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^W[0-9]{4}$"
+    },
+    "qty": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 999
+    }
+  }
+}
