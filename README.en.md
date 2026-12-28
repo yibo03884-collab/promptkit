@@ -1,5 +1,7 @@
 # promptkit
 
+[200 warehouse receipts](examples/receipts/) show why the input policy matters. With raw JSON required, 135 earlier replies pass versus 82 later ones. Allowing fences changes that to 142 and 156. The same 400 recorded responses produced identical decisions with Python jsonschema under matching policies and reference data. Use `--reject-wrappers` on checks, suites or comparisons to turn C002 into an error. See the [pytest fixture](integrations/pytest/) and [Neovim integration test](integrations/neovim/).
+
 [Five refund cases](examples/policy/) demonstrate conditional fields, batch cleanup (`--clean`), exhaustive deletion search within a budget (`--shortest`), and editor diagnostics (`promptkit-lsp --stdio`).
 
 Compare saved model outputs locally. A better aggregate pass rate can hide a new failure. The included example improves from two to three passing orders out of four, yet order 04 changes from a number to a string. The comparison returns exit code 1 for that regression.

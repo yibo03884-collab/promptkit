@@ -182,4 +182,5 @@ try{
   $("action").onsubmit=submit;
   enableTrial();choose(0);
   enableSheet(engine,bundle.scores,bundle.materials);
+  enableReceipts(bundle.receipts,()=>createEngine(Uint8Array.from(atob(bundle.wasm),c=>c.charCodeAt(0))));
 }catch(e){$("failure").hidden=false;console.error(e)}

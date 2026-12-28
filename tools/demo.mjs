@@ -1,6 +1,8 @@
 import {readFileSync,writeFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {cases,tasks,prompt,system,rule} from "../examples/paired-run/cases.mjs";
+import {frozenReceipts} from "../examples/receipts/replay.mjs";
+import {plan as receiptPlan} from "../examples/receipts/study.mjs";
 import {scoreSheet} from "./sheet-example.mjs";
 import {parseJsonl} from "../web/samples.mjs";
 import {createEngine} from "../web/engine.mjs";
@@ -64,13 +66,14 @@ export function demoHTML(){
     }
   }
   const materials=Object.fromEntries(parseJsonl(read("examples/holdout/sources.jsonl")));
-  const bundle=JSON.stringify({scenarios,scores:scoreSheet(),materials,health:read("docs/health.html"),workbench:read("dist/promptkit.html"),report:read("docs/paired-run.html"),wasm:bytes.toString("base64")}).replaceAll("<","\\u003c");
+  const receipts={...frozenReceipts(),prompts:[receiptPlan.a,receiptPlan.b]};
+  const bundle=JSON.stringify({receipts,scenarios,scores:scoreSheet(),materials,health:read("docs/health.html"),workbench:read("dist/promptkit.html"),report:read("docs/paired-run.html"),wasm:bytes.toString("base64")}).replaceAll("<","\\u003c");
   const scripts=["web/engine.mjs","web/samples.mjs","web/health.mjs","web/sheet.mjs",
-    "web/demo.mjs","web/sheet-ui.mjs","web/demo-ui.mjs"].map(f=>
+    "web/demo.mjs","web/sheet-ui.mjs","web/receipts.mjs","web/receipt-ui.mjs","web/demo-ui.mjs"].map(f=>
     read(f).replace(/^import .*\n/gm,"").replaceAll("export function ","function ")).join("\n");
   const notices=["NOTICE","LICENSE","third_party/moonbit-core/LICENSE"].map(read).join("\n\n")
     .replaceAll("&","&amp;").replaceAll("<","&lt;");
-  return read("web/demo.html").replace("<!--ART-->",()=>read("web/demo-art.svg")).replace("<!--CSS-->",()=>read("web/demo.css")).replace("<!--LEDGER-->",ledgerExample).replace("<!--LICENSE-->",()=>notices)
+  return read("web/demo.html").replace("<!--ART-->",()=>read("web/demo-art.svg")).replace("<!--CSS-->",()=>read("web/demo.css")+"\n"+read("web/receipt.css")).replace("<!--LEDGER-->",ledgerExample).replace("<!--LICENSE-->",()=>notices)
     .replace("/*DEMO*/",()=>"const bundle="+bundle+";\n"+scripts);
 }
 if(process.argv[1]===fileURLToPath(import.meta.url)){

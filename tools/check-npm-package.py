@@ -71,6 +71,9 @@ with TemporaryDirectory(prefix="pk-npm-") as temp:
                    "examples/policy/refund.pcontract", str(output)], cwd=package, capture_output=True)
     if cleaned.returncode != 1 or json.loads((output / "groups.json").read_text(encoding="utf-8"))["pending"] != 3:
         raise ValueError("Packaged cleanup differs")
+    replay = json.loads(check_output(["node", "examples/receipts/replay.mjs", "--check"], cwd=package))
+    if replay["default"]["regressions"] != ["R067"] or replay["strict"]["all"]["lost"] != 66:
+        raise ValueError("Packaged warehouse replay differs")
     init = b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
     frame = b"Content-Length: %d\r\n\r\n" % len(init) + init
     if b'"textDocumentSync"' not in check_output(

@@ -12,6 +12,7 @@
 <!--ART-->
 <header class="wrap">
 <a class="brand" href="#" aria-label="promptkit 首页">promptkit<svg viewBox="0 0 42 34" aria-hidden="true"><use href="#check"/></svg></a>
+<a class="backProof" href="#demo" hidden>← 返回互动演示</a>
 <nav aria-label="更多工具">
 <button id="sheetShortcut" aria-controls="sheet">试算 200 组</button>
 <a data-page="health" target="_blank" rel="noopener">体检报告</a>
@@ -20,6 +21,56 @@
 <a class="repo" href="https://github.com/yibo03884-collab/promptkit" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
 </nav>
 </header>
+<main class="wrap proof" id="warehouse" hidden>
+<div class="proofTop">
+  <span>收货单复核　/　Qwen2.5 1.5B</span>
+  <span>200 张模拟原单 · 400 条模型回复</span>
+</div>
+<div class="proofGrid">
+  <section class="proofStats" aria-label="比较收货方式">
+    <h1 tabindex="-1" id="receiptTitle">新版能直接入库吗？</h1>
+    <p class="intro">同一批收货单，换个提示词。试试两种收货规则。</p>
+    <div class="switchPolicy" role="group" aria-label="接收规则">
+      <button id="bareOnly" aria-pressed="true">只收纯 JSON</button>
+      <button id="allowFence" aria-pressed="false">允许去掉代码围栏</button>
+    </div>
+    <p id="policyNote"></p>
+    <div class="proofCount" aria-live="polite" aria-atomic="true">
+      <span>旧版通过<b id="receiptA"></b></span>
+      <span class="toNext" aria-hidden="true">⟶</span>
+      <span>新版通过<b id="receiptB"></b></span>
+      <strong id="receiptDelta"></strong>
+    </div>
+    <p id="policyReason"></p>
+  </section>
+  <section class="proofSlip" aria-label="收货凭单">
+    <div class="slipTop"><strong id="slipId"></strong><span id="slipGroup"></span><b id="slipStatus"></b></div>
+    <p id="slipText"></p>
+    <div class="slipValues">
+      <div><small>原单合格数</small><strong id="slipTruth"></strong></div>
+      <div><small>旧版 A</small><strong id="slipA"></strong></div>
+      <div><small>新版 B</small><strong id="slipB"></strong></div>
+    </div>
+    <p id="slipReason" aria-live="polite"></p>
+    <details id="slipRaw"><summary>对照两版原始回复</summary>
+      <div class="rawPair"><pre id="rawOld" aria-label="旧版原文"></pre><pre id="rawNew" aria-label="新版原文"></pre></div>
+    </details>
+    <div class="slipTools"><button id="slipPrev" aria-label="上一张同类收货单">←</button><span id="slipIndex"></span><button id="slipNext">下一张 →</button></div>
+  </section>
+</div>
+<section class="proofExplore">
+ <div class="proofIndex"><h2>逐单查看</h2><div id="receiptFilters" role="group" aria-label="按结果筛选"></div></div>
+ <div id="receiptList" aria-label="点击编号查看原单"></div>
+</section>
+<details class="data"><summary class="data-title">两版提示词改了什么？为什么暂时保留旧版？</summary>
+  <div class="proofDetails"><p id="promptA"></p><p id="promptB"></p>
+    <p>事先约定只要有一单从对变错，就暂不换版。两种接收方式下都发现了退步。主口径要求原文能直接解析；去掉围栏只作补充观察。原单由 20 个模板生成，结果只代表这次模型和任务。</p>
+    <p>同样提供格式和参考值时，Python jsonschema 与 promptkit 的 400 条判定一致。允许去掉完整代码围栏时，两边也逐条一致。此处由本地 MoonBit 引擎直接核对模型原文。</p>
+    <a href="https://github.com/yibo03884-collab/promptkit/tree/main/examples/receipts" target="_blank" rel="noopener noreferrer">在 GitHub 上查看实验计划和对照脚本 ↗</a>
+  </div>
+</details>
+<footer><span>promptkit · 所有核对在本机完成</span><a href="#demo">返回互动演示 ↑</a></footer>
+</main>
 <main class="wrap" id="demo">
 <div class="tools">
 <div class="tabs" role="group" aria-label="切换案例">
@@ -55,6 +106,7 @@
   <p id="message" role="alert" hidden></p>
 </form>
 </section>
+<a class="proofLink" href="#receipts"><span>新实验</span><b>同样 200 张收货单，为什么新版有时多过 14 单，有时少过 53 单？</b><em>翻开原单 ↗</em></a>
 <details class="data" id="sheet">
 <summary class="data-title">用一张表，批量核对两版回答</summary>
 <div class="sheetEntry" id="sheetEntry">

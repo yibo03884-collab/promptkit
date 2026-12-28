@@ -1,0 +1,95 @@
+/* A numbered receiving ledger with the current slip laid over the page. */
+.proofLink{display:flex;align-items:center;gap:18px;border-bottom:1px solid var(--line);padding:17px 0;line-height:1.5}
+.proofLink span,.proofLink em,.backProof{color:var(--pencil);white-space:nowrap;font-size:14px;font-style:normal}
+.proofLink span{font:600 14px/1.5 var(--song);letter-spacing:.12em;border:1px solid;padding:2px 7px;transform:rotate(-3deg)}
+.proofLink em{margin-left:auto}.proofLink b{font-weight:500}
+.proof{--blue:#205762;--rule:#a6aba2;--red:#aa3020}
+.proofTop,.slipTop,.slipTools,.proofIndex,.proofCount,.slipValues,.switchPolicy{display:flex;align-items:center}
+.proofTop,.slipTools,.proofIndex{justify-content:space-between}
+.proofTop{margin:24px 0 30px;font:14px/1.6 var(--mono);color:var(--muted)}
+.proofTop span:first-child{color:var(--red)}
+.proofGrid{display:grid;grid-template-columns:1fr 1fr;gap:7%;align-items:start;padding:4px 7px 36px 0}
+.proofStats{padding-top:8px}
+.proof h1{font-size:clamp(34px,4.35vw,55px);white-space:normal;width:auto;outline:none}
+.proof .intro{margin:14px 0 23px;font-size:16px}
+.switchPolicy{gap:24px;border-bottom:1px solid var(--line)}
+.switchPolicy button{min-height:43px;padding:1px 2px 6px;color:var(--muted);position:relative}
+.switchPolicy button[aria-pressed=true]{color:var(--red);font-weight:bold}
+.switchPolicy button[aria-pressed=true]::after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:currentColor;transform:rotate(-1deg)}
+#policyNote{font-size:14px;color:var(--muted);margin:12px 0 21px}
+.proofCount{gap:7%;line-height:1.12;color:var(--muted);font-size:14px}
+.proofCount b{display:block;color:var(--ink);font:normal clamp(50px,5vw,68px)/1.12 var(--western);font-variant-numeric:lining-nums tabular-nums}
+.toNext{font:32px var(--western)}
+#receiptDelta{font:600 21px var(--song);color:var(--red);white-space:nowrap;transform:rotate(-4deg);border-bottom:2px solid;margin-left:2%}
+#receiptDelta[data-gain=true]{color:var(--blue)}
+#policyReason{margin-top:14px;max-width:29em;line-height:1.8}
+.proofSlip{position:relative;background:#fffef9;padding:24px 32px 15px;border-top:4px double var(--blue);box-shadow:0 9px 24px -16px #382e1c66,0 2px 4px #3923000d;min-width:0;scroll-margin-top:20px}
+.proofSlip::after{content:"";position:absolute;bottom:-6px;left:0;right:0;height:7px;background:linear-gradient(135deg,#fffef9 50%,transparent 51%) 0 0/12px 100%,linear-gradient(225deg,#fffef9 50%,transparent 51%) 0 0/12px 100%}
+.slipTop{gap:15px;border-bottom:1px solid var(--rule);padding-bottom:11px;font:14px var(--mono);color:var(--blue)}
+#slipId{font:500 22px var(--mono);letter-spacing:.06em}
+#slipStatus{margin-left:auto;transform:rotate(-5deg);border:3px double;padding:4px 10px;letter-spacing:.12em;font:600 16px var(--song)}
+#slipStatus[data-state=lost],#slipStatus[data-state=failed],.slipValues [data-pass=false]{color:var(--red)}
+#slipText{font:600 clamp(19px,1.7vw,23px)/1.6 var(--song);margin:16px 0 20px;min-height:3.2em}
+.slipValues{border-block:1px solid var(--rule);padding:11px 0;color:var(--blue)}
+.slipValues div{width:33.33%;text-align:center}
+.slipValues div+div{border-left:1px solid var(--line)}
+.slipValues strong{font:500 20px/1.5 var(--mono);display:block}
+#slipReason{padding:12px 0 0;font-size:15px;line-height:1.7}
+#slipRaw summary{font-size:14px;color:var(--blue);padding:9px 0}
+.rawPair{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:4px 0 14px}
+.rawPair pre{white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;font:13px/1.5 var(--mono)}
+.slipTools{border-top:1px dashed var(--rule);padding-top:8px;font:14px var(--mono);color:var(--muted)}
+.slipTools button{min-width:36px;min-height:36px;color:var(--blue)}
+.slipTools button:disabled{opacity:.5;cursor:default}
+.proofExplore{padding:19px 0 23px;border-block:1px solid var(--ink)}
+.proofIndex h2{font:600 22px var(--song)}
+#receiptFilters{display:flex;gap:21px}
+#receiptFilters button{padding:7px 0;font-size:14px;color:var(--muted)}
+#receiptFilters [aria-pressed=true]{color:var(--red);text-decoration:underline;text-underline-offset:6px;font-weight:bold}
+#receiptList{display:grid;grid-template-columns:repeat(auto-fill,minmax(65px,1fr));margin-top:14px;border-top:1px solid var(--line);border-left:1px solid var(--line)}
+#receiptList button{min-height:39px;font:15px var(--mono);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+#receiptList button:hover{background:#eae3d2}
+#receiptList [aria-pressed=true],#receiptList [aria-pressed=true]:hover{background:var(--blue);color:white}
+#receiptList button:focus-visible{outline-offset:-3px}
+.proofDetails{font-size:15px;max-width:810px;padding-bottom:24px}
+.proofDetails p{margin-bottom:12px}
+.proofDetails a{color:var(--blue);text-decoration:underline}
+@media(max-width:920px){
+  .proofGrid{gap:4%}.proofSlip{padding:17px 19px 10px}
+  .proofCount{gap:5%}.slipTop{gap:10px}
+  .proof .intro,#policyReason{font-size:15px}
+}
+@media(max-width:780px){
+  .proofGrid{grid-template-columns:1fr;gap:24px;padding-right:0}
+  .proofStats{padding:0}.proofTop{margin:16px 0 18px;font-size:12px;flex-wrap:wrap;gap:4px}
+  .proofCount{gap:8%}#policyReason{max-width:none;margin-top:8px}
+  #slipText{min-height:0}
+  .proofIndex{display:block}#receiptFilters{gap:8px 17px;flex-wrap:wrap;margin-top:9px}
+  .proofLink{gap:12px;font-size:14px}.proofLink em{font-size:0}.proofLink em::after{content:"↗";font-size:20px}
+  .proof .intro{margin:9px 0 12px}
+  #policyNote{margin:8px 0 14px}
+}
+@media(max-width:490px){
+  .proofTop{display:grid;gap:0}
+  .proof h1{font-size:clamp(26px,7.8vw,36px)}
+  .proofGrid{gap:17px;padding-bottom:26px}
+  .proofCount b{font-size:44px}.proofCount{gap:6%}.toNext{font-size:22px}
+  #receiptDelta{font-size:17px}.switchPolicy{gap:14px;font-size:14px}
+  #policyReason,.proof .intro,#policyNote{font-size:14px}
+  .slipTop{gap:7px;font-size:13px}#slipStatus{font-size:14px;padding:3px 6px}
+  .rawPair pre{font-size:12px}.slipValues strong{font-size:17px}
+  #slipText{font-size:18px;margin:14px 0}.proofSlip{padding:16px 14px 9px}
+  #receiptFilters{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+  #receiptFilters button{text-align:left}
+  .proofLink span{font-size:12px;padding:2px 4px}
+  .proof footer{flex-wrap:wrap;gap:8px}
+}
+
+.rawPair mark{color:var(--red);background:#fbe4ce}
+.proof .intro,#slipText{text-wrap:pretty}
+.proofStats{min-width:0}
+@media(max-width:360px){
+  .proofGrid{grid-template-columns:minmax(0,1fr)}
+  .proofCount{gap:3%;font-size:13px}.proofCount b{font-size:37px}
+  #receiptDelta{margin-left:0;font-size:16px}
+}

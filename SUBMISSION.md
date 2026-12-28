@@ -10,6 +10,10 @@
 
 [Mooncakes 安装与文档](https://mooncakes.io/docs/yibo03884-collab/promptkit) · `moon add yibo03884-collab/promptkit@0.3.0`
 
+## 收货单盲测和工具对照
+
+下载下方离线演示，点「翻开原单」，从严格接收切到允许去掉围栏。查 R067，数量从正确的 84 件变成 80 件。两版在 200 组中分别出现 8 和 93 条带围栏的回复。主指标按原文能直接入库计算，退步 66 单。宽松口径仍退步 1 单。规则在本地生成回复前固定，未重试挑选批次。[原始回复与同条件 JSON Schema 对照](examples/receipts/) · [pytest 示例](integrations/pytest/) · [Neovim 实测](integrations/neovim/)
+
 ## 用一张表重算实验
 
 [下载离线演示](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)，解压打开 demo.html，点「试算 200 组」和 H082，查看商品评分与客服评分。也可粘贴自己的四列表格。MoonBit 负责读取带引号的 CSV 或 TSV、识别错行、逐项核对正确值。手写样例、实测记录和用户粘贴的内容分开处理。表格试算复用既有的 400 条回复，仅核对评分。可用[相同的表格](examples/holdout/scores.csv)在命令行[复验](docs/try.md#表格核对)。
