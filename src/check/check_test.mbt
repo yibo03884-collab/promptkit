@@ -251,7 +251,7 @@ fn contract_strict() -> @contract.Contract {
     "field title string required pattern ^[一-龥]\n" +
     "field kind string required enum news,blog,docs\n" +
     "field summary string optional banned 内部资料,草稿\n" +
-    "field views number optional pattern ^\\d+$\n" +
+    "field views number optional\n" +
     "banned 竞品A\n"
   match @contract.compile_contract(src) {
     Ok(c) => c
@@ -307,11 +307,15 @@ test "R6 反例：契约里的正则本身写坏了 → C011，算契约的问�
 
 ///|
 test "R6 正例：非字符串字段不受 pattern 影响" {
-  let r = @check.check(
-    contract_strict(),
-    strict_output("月报", "内部数据"),
-  )
-  assert_eq(r.diags.length(), 0)
+  guard @contract.compile_contract(
+      "version 1\nfield views any required pattern ^[a-z]+$",
+    )
+    is Ok(c) else {
+    abort("合法契约解析失败")
+  }
+  assert_true(@check.check(c, "{\"views\":12}").ok)
+  assert_true(@check.check(c, "{\"views\":\"abc\"}").ok)
+  assert_true(codes_of(@check.check(c, "{\"views\":\"12\"}")).contains("C007"))
 }
 
 ///|
@@ -475,4 +479,26 @@ test "snapshot identifies an invisible BOM inside the model reply" {
   assert_false(report.ok)
   assert_eq(report.diags[0].code, "C009")
   assert_true(report.diags[0].msg.contains("U+FEFF"))
+}
+
+///|
+test "checked compiler positions each bad pattern in contract text" {
+  let rule = "\u{feff}version 1\r\n  field 评🙂 string optional pattern   [\r\n\tpattern  \\b"
+  guard @check.compile_checked(rule) is Err(ds) else {
+    abort("bad patterns accepted")
+  }
+  assert_eq(ds.length(), 2)
+  for i, d in ds {
+    assert_eq(d.code, "C011")
+    guard d.pos is Some(pos) else { abort("missing source position") }
+    assert_eq(pos.line, i + 2)
+    assert_eq(
+      pos.column,
+      if i == 0 {
+        "  field 评🙂 string optional pattern   ".char_length() + 1
+      } else {
+        11
+      },
+    )
+  }
 }

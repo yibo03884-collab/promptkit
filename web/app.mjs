@@ -54,6 +54,7 @@ $("recoverReview").onclick=()=>{
 };
 function clear() {
   stopHealth();$("healthBar").hidden=true;
+  $("sourceStatus").textContent="";
   $("centPanel").hidden=true;
   const history=rememberReview(recent,comparisonSession,lastBefore,lastReferences);
   if(history!==recent){recent=history;renderRecent()}
@@ -511,7 +512,7 @@ async function restoreProgress(file,item=null,demo=false){
       mode(true);
     }else clear();
     clearDemoKind();
-    $("sourceFiles").value="";
+    clearSources();
     $("before").files=lists[0];$("after").files=lists[1];
     if(data.references)$("refFiles").files=lists[2];else $("refFiles").value="";
     $("batchrule").value=data.rule;
@@ -780,6 +781,61 @@ async function files(id) {
   if(list.length!==map.size)throw Error("同一版本不能出现重复文件名");
   return selectedSamples(map);
 }
+// Materials explain a verdict but never participate in grading. Keep the
+// validated selection with its dataset and out of saved progress.
+let boundSources;
+function sourcesForSelection(){
+  return ["before","after","refFiles","sourceFiles"].every(id=>$(id).files.length)
+    ?$("sourceFiles").files:undefined;
+}
+function clearSources(){
+  boundSources=undefined;
+  $("sourceFiles").value="";
+  $("sourceStatus").textContent="";
+}
+$("sourceFiles").oninput=async()=>{
+  const session=comparisonSession, input=$("sourceFiles"), status=$("sourceStatus");
+  if(session && !lastReferences && ($("before").files.length || session.edits.size || session.autoIds.size)){
+    input.value="";
+    status.className="bad";
+    status.textContent="本次对比没有参考答案，无法分析原始材料。当前进度不变。";
+    return;
+  }
+  if(!session || !lastReferences){
+    boundSources=sourcesForSelection();
+    status.textContent="";
+    clearDemoKind();clear();
+    return;
+  }
+  const token=++revision;
+  // Stage the new files separately, so a failed read or a switch to another
+  // view cannot leave an unverified selection attached to this comparison.
+  const selected=new DataTransfer();
+  for(const file of input.files)selected.items.add(file);
+  const pending=files("sourceFiles");
+  if(boundSources)input.files=boundSources;else input.value="";
+  $("run").disabled=true;
+  status.className="muted";status.textContent="正在核对原始材料…";
+  try{
+    const sources=await pending;
+    if(token!==revision)return;
+    const materials=sources.size?sources:undefined;
+    checkSources(session.raw,lastReferences,materials);
+    input.files=selected.files;
+    boundSources=materials?selected.files:undefined;
+    session.materials=materials;
+    session.sourcesChanged=true;
+    clearDemoKind();
+    stopHealth();
+    status.textContent=materials?"已匹配 "+sources.size+" 条原始材料，可直接逐条核对。":"已移除原始材料。";
+  }catch(e){
+    if(token!==revision)return;
+    status.className="bad";
+    status.textContent="未更换原始材料，当前进度不变。"+e.message;
+  }finally{
+    if(token===revision)$("run").disabled=false;
+  }
+};
 async function checkInWorker(data,signal){
   const worker=new Worker(workerURL,{type:embedded?"classic":"module"});
   let timer;
@@ -797,13 +853,22 @@ async function checkInWorker(data,signal){
     worker.terminate();
   }
 }
-async function run(){
+async function run(recheckEdits=false){
+  // A user may click Run immediately after attaching evidence. Recheck the
+  // same reviewed copy through the progress validator, including undo order.
+  const session=comparisonSession;
+  const review=recheckEdits && session?.sourcesChanged && (session.edits.size || session.autoIds.size)
+    ?parseReviewProgress(reviewProgress(session,lastBefore,lastReferences,!!activeTrial,null)):null;
   clear();const token=revision;
   $("status").textContent="正在检查…";$("run").disabled=true;
   const data={bytes,batch,strict:$("strict").checked,rule:$(batch?"batchrule":"contract").value,text:$("output").value};
   let materials;
   try{
-    if(batch) {
+    if(review){
+      Object.assign(data,review,{restore:true});
+      lastBefore=review.before;lastAfter=review.after;lastReferences=review.references;
+      materials=session.materials;
+    }else if(batch) {
       const load=(id,label)=>files(id).catch(e=>{throw Error(label+" · "+e.message)});
       const [a,b,refs,sources]=await Promise.all([load("before","原版本"),load("after","新版本"),load("refFiles","参考答案"),load("sourceFiles","原始材料")]);
       materials=sources.size?sources:undefined;
@@ -812,6 +877,7 @@ async function run(){
       if(refs.size && demo)throw Error("请同时选择原版本和新版本的输出。");
       data.references=lastReferences=refs.size?refs:undefined;
       checkSources(b,data.references,materials);
+      boundSources=materials?$("sourceFiles").files:undefined;
       const precision=demo && precisionDemo && data.rule===rule;
       data.before=lastBefore=demo?samples(precision?[89.9,89.9]:[89,"36",-20,5]):a;
       data.after=lastAfter=demo?samples(precision?precisionValues:[89,36,20,"5"]):b;
@@ -825,8 +891,8 @@ async function run(){
     $("status").textContent="";$("download").disabled=false;
     if(batch){
       comparisonSession={original:{result,brief},raw:lastAfter,trial:response.trial,materials,
-        rule:data.rule,edits:new Map(),autoIds:new Set()};
-      displayComparison(false);
+        rule:data.rule,edits:response.restored?.edits??new Map(),autoIds:response.restored?.autoIds??new Set()};
+      displayComparison(review?.copy??false);
     }
     else{show(result,"当前输出");$("fix").disabled=!result.repair.applied.length}
   }catch(e){if(token===revision)$("status").textContent=e.message}
@@ -835,17 +901,22 @@ async function run(){
 function reset(){
   clearDemoKind();
   resetUndo();$("strict").checked=false;$("privacy").value="brief";
-  $("before").value=$("after").value=$("sourceFiles").value=$("refFiles").value=$("expected").value="";
+  clearSources();
+  $("before").value=$("after").value=$("refFiles").value=$("expected").value="";
   $("contract").value=$("batchrule").value=rule;
   $("output").value=examples.repair;$("settings").open=false;
   run();
 }
-for(const id of ["contract","output","batchrule","before","after","strict","expected","refFiles","sourceFiles"])$(id).oninput=()=>{
-  if(["batchrule","before","after","refFiles","sourceFiles"].includes(id))clearDemoKind();
+for(const id of ["contract","output","batchrule","before","after","strict","expected","refFiles"])$(id).oninput=()=>{
+  if(["before","after","refFiles"].includes(id)){
+    if(boundSources)clearSources();
+    else boundSources=sourcesForSelection();
+  }
+  if(["batchrule","before","after","refFiles"].includes(id))clearDemoKind();
   resetUndo();clear();
 };
 $("single").onclick=()=>{mode(false);run()};$("batch").onclick=()=>{mode(true);run()};
-$("run").onclick=run;$("reset").onclick=reset;
+$("run").onclick=()=>run(true);$("reset").onclick=reset;
 const originalOrder='{"订单号":"A20261222-031","状态":"已付款","金额":89.90}';
 const copiedOrder=originalOrder.replace("89.90","89.99");
 const snapshotRule="version 1\nfield 金额 number required\nsnapshot "+originalOrder;

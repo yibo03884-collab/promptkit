@@ -61,6 +61,24 @@ fn drop_at(lines : Array[String], idx : Int32) -> Array[String] {
 }
 
 ///|
+/// A later array item may fail with the same message at the same index.
+/// Leave item deletion to the structural pass, which only removes tails.
+fn mark_array_items(node : @check.Node, keep : Array[Bool]) -> Unit {
+  match node.value {
+    VArr(items) =>
+      for item in items {
+        keep[item.pos.line - 1] = true
+        mark_array_items(item, keep)
+      }
+    VObj(members) =>
+      for field in members {
+        mark_array_items(field.value, keep)
+      }
+    _ => ()
+  }
+}
+
+///|
 /// "还值得留着"的判据：仍然不合规，且**诊断签名与原样本一模一样**。
 /// 只要求"还失败"是不够的——那会把样本删到空串或删成语法错误，得到的"最小复现"
 /// 报的不是原来的问题。
@@ -120,6 +138,23 @@ pub fn minimize(
   if initial.ok {
     return failing
   }
+  // A plain prose reply fails at its first non-whitespace character.
+  // Keep that exact prefix and require identical diagnostics, including position.
+  // Never shorten malformed structures, tokens, or fenced responses this way.
+  if initial.diags is [{ code: "C001", pos: Some(pos), .. }] {
+    let text = failing.text
+    if !text.contains("{") && !text.contains("[") && !text.contains("```") {
+      let chars = text.to_array()
+      if pos.offset + 1 < chars.length() &&
+        !"tfn-0123456789\"".contains(chars[pos.offset].to_string()) {
+        let prefix = String::from_array(chars[:pos.offset + 1])
+        if @check.check(contract, prefix).diags == initial.diags {
+          return { id: failing.id, text: prefix, }
+        }
+      }
+    }
+    return failing
+  }
   for d in initial.diags {
     if ["C001", "C010", "C011", "C013", "C014"].contains(d.code) {
       return failing
@@ -128,14 +163,25 @@ pub fn minimize(
   let baseline = code_signature(initial)
 
   let mut cur = split_lines(failing.text)
+  let keep = Array::make(cur.length(), false)
+  if cur.length() > 1 &&
+    failing.text.contains("[") &&
+    @check.parse_json_document(failing.text) is Ok(doc) {
+    mark_array_items(doc.node, keep)
+  }
   let mut changed = true
-  while changed {
+  while changed && cur.length() > 1 {
     changed = false
     let mut i = 0
     while i < cur.length() {
+      if keep[i] {
+        i += 1
+        continue
+      }
       let cand = drop_at(cur, i)
       if still_interesting(contract, join_lines(cand), baseline) {
         cur = cand
+        ignore(keep.remove(i))
         changed = true
       } else {
         i = i + 1

@@ -184,10 +184,21 @@ fn samples_from_json(
     Ok(doc) =>
       match doc.node.value {
         @check.VArr(items) => {
+          if doc.wrap is Some(_) || items.is_empty() {
+            return Err("样本清单必须是非空的纯 JSON 数组")
+          }
+          let ids : Map[String, Bool] = Map([])
           let out : Array[@contract.Sample] = []
           for item in items {
             match item.value {
               @check.VObj(members) => {
+                let keys : Map[String, Bool] = Map([])
+                for m in members {
+                  if keys.contains(m.key) {
+                    return Err("样本清单里有重复字段")
+                  }
+                  keys[m.key] = true
+                }
                 let id = match member_named(members, "id") {
                   Some(m) => text_value(m.value.value)
                   None => None
@@ -197,7 +208,22 @@ fn samples_from_json(
                   None => None
                 }
                 match (id, text) {
-                  (Some(i), Some(t)) => out.push(@contract.Sample::new(i, t))
+                  (Some(i), Some(t)) => {
+                    if i
+                      .trim_by(ch => ch.is_whitespace() || ch == '\u{feff}')
+                      .is_empty() ||
+                      ids.contains(i) {
+                      return Err("每条样本的编号必须非空且唯一")
+                    }
+                    for ch in i {
+                      if ch.to_int() < 32 ||
+                        (ch.to_int() >= 127 && ch.to_int() <= 159) {
+                        return Err("样本编号中不能包含控制字符")
+                      }
+                    }
+                    ids[i] = true
+                    out.push(@contract.Sample::new(i, t))
+                  }
                   _ => return Err("样本清单里有一条缺 id 或 text")
                 }
               }
@@ -276,7 +302,7 @@ fn print_suite(
 ///|
 fn run_demo() -> Unit {
   let source = demo_contract_source()
-  match @contract.compile_contract(source) {
+  match @check.compile_checked(source) {
     Err(diags) => {
       println("契约解析失败：")
       println(@diag.render_all(diags))
@@ -349,99 +375,62 @@ fn run_demo() -> Unit {
 }
 
 ///|
-/// 后缀判断（argv 里要滤掉解释器和脚本路径）。
-fn ends_with(text : String, suffix : String) -> Bool {
-  let cs = text.to_array()
-  let ss = suffix.to_array()
-  if ss.length() > cs.length() {
-    return false
+// Skip only the host arguments. A user reply can end with ".js".
+#cfg(target="js")
+fn user_args(args : Array[String]) -> ArrayView[String] {
+  match args {
+    [_, _, .. tail] => tail
+    _ => []
   }
-  let mut i = 0
-  while i < ss.length() {
-    if cs[cs.length() - ss.length() + i] != ss[i] {
-      return false
-    }
-    i = i + 1
-  }
-  true
 }
 
 ///|
-/// 命令行参数在 wasm / js 两种后端下长得不一样：
-///   wasm: [exe, arg1, arg2...]
-///   js  : [node, cli.js, arg1, arg2...]
-/// 统一滤掉「解释器本身」和「脚本路径」，只留用户给的参数。
-fn user_args(args : Array[String]) -> Array[String] {
-  let out : Array[String] = []
-  for i, a in args {
-    if i == 0 {
-      continue
-    }
-    if ends_with(a, ".js") ||
-      ends_with(a, ".mjs") ||
-      ends_with(a, ".cjs") ||
-      ends_with(a, ".wasm") {
-      continue
-    }
-    out.push(a)
+#cfg(not(target="js"))
+fn user_args(args : Array[String]) -> ArrayView[String] {
+  match args {
+    [_, .. tail] => tail
+    _ => []
   }
-  out
 }
 
 ///|
 fn main {
   let rest = user_args(@env.args())
-  // 批量回归模式：PK_CONTRACT + PK_SUITE（样本清单 JSON）。工具壳负责把目录读成这份 JSON。
-  match (@env.get_env_var("PK_CONTRACT"), @env.get_env_var("PK_SUITE")) {
-    (Some(source_text), Some(suite_text)) =>
-      match @contract.compile_contract(source_text) {
-        Err(diags) => {
-          println("契约解析失败：")
-          println(@diag.render_all(diags))
-          @env.exit(2)
-        }
-        Ok(contract) =>
-          match samples_from_json(suite_text) {
-            Err(msg) => {
-              println(msg)
-              @env.exit(2)
-            }
-            Ok(samples) =>
-              @env.exit(if print_suite(contract, samples) { 0 } else { 1 })
-          }
-      }
-    _ => ()
+  let rule = @env.get_env_var("PK_CONTRACT")
+  let reply = @env.get_env_var("PK_OUTPUT")
+  let suite = @env.get_env_var("PK_SUITE")
+  let (source, output, batch) = match (rest, rule, reply, suite) {
+    ([c, o], _, _, _) => (decode_escapes(c), o, false)
+    ([], Some(c), Some(o), None) => (c, o, false)
+    ([], Some(c), None, Some(items)) => (c, items, true)
+    ([], None, None, None) => return run_demo()
+    _ => {
+      println(
+        "请传入契约和输出，或设置 PK_CONTRACT 并在 PK_OUTPUT、PK_SUITE 中选择一项。",
+      )
+      @env.exit(2)
+    }
   }
-  // 输入通道优先级：两个命令行参数 > 环境变量（PK_CONTRACT / PK_OUTPUT）> 内置示例。
-  // 环境变量这条路是给 CI 用的：文本里有引号、换行、空格时，命令行参数很容易被 shell 拆坏。
-  let pair = if rest.length() >= 2 {
-    Some((decode_escapes(rest[rest.length() - 2]), rest[rest.length() - 1]))
+  let contract = match @check.compile_checked(source) {
+    Err(ds) => {
+      println("契约解析失败：")
+      println(@diag.render_all(ds))
+      @env.exit(2)
+    }
+    Ok(c) => c
+  }
+  let ok = if batch {
+    match samples_from_json(output) {
+      Err(msg) => {
+        println(msg)
+        @env.exit(2)
+      }
+      Ok(samples) => print_suite(contract, samples)
+    }
   } else {
-    match (@env.get_env_var("PK_CONTRACT"), @env.get_env_var("PK_OUTPUT")) {
-      (Some(c), Some(o)) => Some((c, o))
-      _ => None
-    }
+    let passed = print_report("本次检查", contract, output)
+    print_repair(contract, output)
+    passed
   }
-  match pair {
-    Some((source_text, output_text)) => {
-      let source = source_text
-      let output = output_text
-      match @contract.compile_contract(source) {
-        Err(diags) => {
-          println("契约解析失败：")
-          println(@diag.render_all(diags))
-          // 契约本身编不过 = 这次体检做不了，退出码 2，跟「输出不合规（1）」区分开。
-          @env.exit(2)
-        }
-        Ok(contract) => {
-          let ok = print_report("本次检查", contract, output)
-          // 修复只是附加信息：合规的输出这里什么都不打印。
-          print_repair(contract, output)
-          // 退出码：0 = 这份输出合规（最多只有 warning），1 = 有 Error。
-          @env.exit(if ok { 0 } else { 1 })
-        }
-      }
-    }
-    None => run_demo()
-  }
+  @env.exit(if ok { 0 } else { 1 })
 }

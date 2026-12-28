@@ -199,3 +199,26 @@ test "class escapes cannot use sets as range endpoints" {
     assert_true(bad(pattern).length() > 0)
   }
 }
+
+///|
+test "unicode escapes in the contract example match the same Chinese range as literals" {
+  for s in ["一", "龥", "中", "A", "ü", "0", "u", "🙂"] {
+    assert_eq(ok("^[\\u4e00-\\u9fa5]$", s), ok("^[一-龥]$", s))
+  }
+  assert_true(ok("^\\u4E2D\\u6587$", "中文"))
+  assert_true(ok("^\\uD83D\\uDE42$", "🙂"))
+  assert_true(ok("^[\\uD83D\\uDE42-\\uD83D\\uDE44]$", "🙃"))
+  assert_true(ok("^\\u002E$", "."))
+  assert_false(ok("^\\u002E$", "Z"))
+}
+
+///|
+test "incomplete unicode and unsupported regex escapes are not literal letters" {
+  for
+    p in [
+      "\\u", "\\u1", "\\u4g00", "[\\u123]", "\\uD800", "\\uDC01", "\\uD800\\u0041",
+      "\\x41", "\\bcat\\b",
+    ] {
+    assert_true(bad(p).length() > 0)
+  }
+}

@@ -145,6 +145,9 @@ pub fn SourceMap::new(text : String) -> SourceMap {
       column = column + 1
     }
   }
+  // EOF has its own position, including after a final line break.
+  lines.push(line)
+  columns.push(column)
   { lines, columns, }
 }
 
@@ -159,14 +162,18 @@ pub fn SourceMap::pos_at(self : SourceMap, offset : Int32) -> Pos {
     return Pos::new(0, self.lines[0], self.columns[0])
   }
   if offset >= n {
-    return Pos::new(n, self.lines[n - 1], self.columns[n - 1] + 1)
+    return Pos::new(n - 1, self.lines[n - 1], self.columns[n - 1])
   }
   Pos::new(offset, self.lines[offset], self.columns[offset])
 }
 
 ///|
 pub fn SourceMap::len(self : SourceMap) -> Int32 {
-  self.lines.length()
+  if self.lines.is_empty() {
+    0
+  } else {
+    self.lines.length() - 1
+  }
 }
 
 ///|

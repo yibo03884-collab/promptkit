@@ -54,3 +54,26 @@ test "render_all 逐行拼接" {
   let ds = [@diag.Diag::error("C001", "a"), @diag.Diag::warning("C002", "b")]
   assert_eq(@diag.render_all(ds), "error[C001] a\nwarning[C002] b")
 }
+
+///|
+test "source map keeps an exact EOF for LF, CRLF and Unicode" {
+  for text in ["", "中文", "🙂\n", "\n\n", "{\r\n"] {
+    let sm = @diag.SourceMap::new(text)
+    assert_eq(sm.len(), text.char_length())
+    let end = sm.pos_at(sm.len())
+    assert_eq(end.offset, sm.len())
+    assert_eq(
+      end.line,
+      if text == "\n\n" {
+        3
+      } else if text.has_suffix("\n") {
+        2
+      } else {
+        1
+      },
+    )
+    assert_eq(end.column, if text == "中文" { 3 } else { 1 })
+    assert_eq(sm.pos_at(999).offset, end.offset)
+    assert_eq(sm.pos_at(-1).column, 1)
+  }
+}

@@ -148,8 +148,7 @@ fn render_default(f : @contract.Field, raw : String) -> String {
   match f.ty {
     TNumber => raw
     TBool => raw
-    TNull => "null"
-    TArray | TObject | TAny => raw
+    TNull | TArray | TObject | TAny => raw
     TString => @json.to_json(raw).stringify()
   }
 }

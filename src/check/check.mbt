@@ -296,6 +296,19 @@ fn snapshot_symbol(ch : Char?) -> String {
 }
 
 ///|
+/// Validate syntax and patterns together while the contract source is available.
+pub fn compile_checked(
+  source : String,
+) -> Result[@contract.Contract, Array[@diag.Diag]] {
+  @contract.compile_with_patterns(source, p => {
+    match regex_search(p, "") {
+      Err(reason) => Some(reason)
+      Ok(_) => None
+    }
+  })
+}
+
+///|
 /// 主入口：一条输出文本 → 体检报告。
 pub fn check(contract : @contract.Contract, output : String) -> Report {
   let diags : Array[@diag.Diag] = []

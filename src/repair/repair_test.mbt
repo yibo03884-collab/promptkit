@@ -316,3 +316,23 @@ test "ambiguous fragments must survive repair unchanged even with a numeric stri
     assert_eq(r.leftover[0].code, "C014")
   }
 }
+
+///|
+test "repair keeps scalar sequences and detached conflicting keys intact" {
+  let c = trusted_contract("x number required")
+  let a = "{\"x\":\"3\"}"
+  for
+    fragment in [
+      "4 5", "null,false", "4, \"x\":9", "更正为 \"x\":9", "'x':9",
+    ] {
+    for raw in [a + " " + fragment, fragment + "\n" + a] {
+      let r = @repair.repair(c, raw)
+      assert_eq(r.output, raw)
+      assert_eq(r.applied.length(), 0)
+      assert_eq(r.leftover[0].code, "C014")
+    }
+  }
+  let fixed = @repair.repair(c, "3, 4 items checked\n" + a + " done")
+  assert_eq(fixed.output, "{\"x\":3}")
+  assert_eq(fixed.leftover.length(), 0)
+}

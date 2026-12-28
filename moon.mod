@@ -11,7 +11,7 @@
 
 name = "yibo03884-collab/promptkit"
 
-version = "0.2.24"
+version = "0.2.25"
 
 readme = "README.mbt.md"
 

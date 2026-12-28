@@ -169,3 +169,54 @@ test "shrinking a wrapped failure preserves the wrapper warning" {
   assert_eq(r.text, "Result: {\"title\":\"abc\",\"summary\":\"短\"} done")
   assert_eq(@check.check(contract_s(), r.text).diags.length(), 2)
 }
+
+///|
+test "line reduction cannot replace a failed array element with a later failure" {
+  guard @contract.compile_contract(
+      "version 1\nfield /x/0 number required min 0",
+    )
+    is Ok(c) else {
+    abort("contract")
+  }
+  let raw = "{\"x\":[\n -1,\n -999\n]}"
+  let r = @suite.minimize(c, @contract.Sample::new("row", raw))
+  assert_eq(r.text, "{\"x\":[\n -1\n]}")
+  assert_eq(@check.check(c, r.text).diags[0].code, "C012")
+}
+
+///|
+test "multiline nested arrays retain original indices, escapes and failing values" {
+  guard @contract.compile_contract(
+      "version 1\nfield /x/1/0/id string required pattern ^A$",
+    )
+    is Ok(c) else {
+    abort("contract")
+  }
+  let raw = "{\r\n\"unused\":0,\r\n\"x\":[\r\nfalse,\r\n[\r\n{\"id\":\"\\u0042\", \"noise\":1},\r\n{\"id\":\"C\"}\r\n],\r\n[{\"id\":\"D\"}]\r\n]}"
+  let r = @suite.minimize(c, @contract.Sample::new("row", raw))
+  assert_eq(
+    r.text,
+    "{\r\n\"x\":[\r\nfalse,\r\n[\r\n{\"id\":\"\\u0042\"}\r\n]\r\n]}",
+  )
+  assert_eq(@check.check(c, r.text).diags[0].code, "C007")
+}
+
+///|
+test "plain prose can shrink to its first invalid character without moving the diagnostic" {
+  let c = contract_s()
+  for
+    (text, expected) in [
+      ("这款吹风机风力很大。", "这"),
+      ("\n  🙂没有结果", "\n  🙂"),
+      ("", ""),
+      ("{\n", "{\n"),
+      ("说明 {未完", "说明 {未完"),
+      ("[1,,2]", "[1,,2]"),
+    ] {
+    let original = @contract.Sample::new("prose", text)
+    let reduced = @suite.minimize(c, original)
+    assert_eq(reduced.id, original.id)
+    assert_eq(reduced.text, expected)
+    assert_eq(@check.check(c, reduced.text).diags, @check.check(c, text).diags)
+  }
+}

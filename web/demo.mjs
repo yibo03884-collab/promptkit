@@ -43,7 +43,8 @@ export function comparePasted(engine,kind,expected,a,b,source=""){
   const [ref,oldText,newText,material]=[expected,a,b,source].map((input,i)=>{
     if(typeof input!=="string" || /[\uD800-\uDFFF]/u.test(input))throw Error(labels[i]+"有不完整字符。");
     if(input.length>12000)throw Error(labels[i]+"太长。单条试用请控制在 12,000 个字符以内。");
-    const value=input.trim();
+    // Match MoonBit's Unicode White_Space set. A pasted U+FEFF is data.
+    const value=input.replace(/^\p{White_Space}+|\p{White_Space}+$/gu,"");
     if(i===3)return value;
     if(!value)throw Error("请填写"+labels[i]+"。");
     if(kind==="json")return input;

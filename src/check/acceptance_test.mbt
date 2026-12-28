@@ -141,3 +141,137 @@ test "ambiguous checks ignore bracket characters inside values and normal notes"
     assert_eq(r.diags[0].code, "C002")
   }
 }
+
+///|
+test "scalar sequences are ambiguous on either side of an extracted object" {
+  let a = "{\"x\":3}"
+  for
+    extras in [
+      "4 5", "3,4", "true,false", "\"a\\\"b\" null", "1e-3,\ttrue, -2,",
+    ] {
+    for
+      raw in [
+        extras + " " + a,
+        a + " " + extras,
+        a + "," + extras,
+        a + "\n" + extras,
+        "说明\n" + extras + "\r\n" + a,
+      ] {
+      let r = validate("field x number required", raw)
+      assert_false(r.ok)
+      assert_eq(r.diags[0].code, "C014")
+      guard @check.check_reference(a, raw) is Ok(checked) else {
+        abort("reference")
+      }
+      assert_false(checked.ok)
+      assert_eq(checked.diags[0].code, "C014")
+    }
+  }
+}
+
+///|
+test "detached quoted keys survive prose and earlier scalar tokens" {
+  let a = "{\"x\":3}"
+  for
+    (raw, line, column) in [
+      (a + " 4, \"x\":9", 1, 12),
+      (a + "\n　\"x\":9", 2, 2),
+      (a + "，\"x\":9", 1, 9),
+      (a + "\n更正：\"x\":9", 2, 4),
+      ("🙂 更正为 \"x\":9 " + a, 1, 7),
+      (a + "\n备注 \"a\\\"b\" : 9", 2, 4),
+      (a + " 'x':9", 1, 9),
+      ("“x”:9 " + a, 1, 1),
+    ] {
+    let r = validate("field x number required", raw)
+    assert_false(r.ok)
+    assert_eq(r.diags[0].code, "C014")
+    guard r.diags[0].pos is Some(pos) else { abort("location") }
+    assert_eq(pos.line, line)
+    assert_eq(pos.column, column)
+  }
+}
+
+///|
+test "prose containing numbers and quoted names remains a warning" {
+  let a = "{\"x\":3}"
+  for
+    note in [
+      "3, 4 items checked", "true false examples", "use \"x\" for totals", "2026-12-23",
+      "truefalse", "don't change 'x'",
+    ] {
+    let r = validate("field x number required", note + "\n" + a + " " + note)
+    assert_true(r.ok)
+    assert_eq(r.diags[0].code, "C002")
+  }
+}
+
+///|
+test "invisible separators and code delimiters cannot conceal a second result" {
+  let a = "{\"x\":3}"
+  for
+    sep in [
+      "\u{feff}", "\u{200b}", "\u{200e}", "\u{2066}", "\u{e0100}", "\u{200c}", "\u{200d}",
+      "\u{2060}", "；", ";", "```",
+    ] {
+    for value in ["2", "null", "false", "\"text\""] {
+      for
+        raw in [
+          a + sep + value + sep,
+          sep + value + sep + a,
+          a + "\n```json\n" + sep + value + "\n```",
+          a + " 1" + sep + value,
+        ] {
+        let r = validate("field x number required", raw)
+        assert_false(r.ok)
+        assert_eq(r.diags[0].code, "C014")
+      }
+    }
+  }
+  for extra in [", x:2", "，x： 4", "\n备注 x: 4", " \"x\"\u{200b}:2"] {
+    assert_eq(
+      validate("field x number required", a + extra).diags[0].code,
+      "C014",
+    )
+  }
+  for
+    note in [
+      "用时：2 秒", "备注：处理完毕", "3; 4 items checked", "x:",
+    ] {
+    assert_true(validate("field x number required", a + note).ok)
+  }
+}
+
+///|
+test "quoted list entries work for banned words and enum, including mixed lists" {
+  let field = "field n string required"
+  for
+    rule in [
+      field + " banned \"secret\",禁用",
+      field + "\nbanned \"secret\",禁用",
+    ] {
+    assert_true(validate(rule, "{\"n\":\"ok\"}").ok)
+    for word in ["secret", "禁用"] {
+      let r = validate(rule, "{\"n\":\"含" + word + "内容\"}")
+      assert_false(r.ok)
+      assert_eq(r.diags[0].code, "C008")
+    }
+  }
+  assert_false(
+    validate(field + " banned C:\\news", "{\"n\":\"C:\\\\news\"}").ok,
+  )
+  assert_false(validate(field + " banned \"a\\\"b\"", "{\"n\":\"a\\\"b\"}").ok)
+  let choice = field + " enum \"ok\",许可,\"🛍\""
+  for word in ["ok", "许可", "🛍"] {
+    assert_true(validate(choice, "{\"n\":\"" + word + "\"}").ok)
+  }
+  assert_false(validate(choice, "{\"n\":\"no\"}").ok)
+  for
+    rule in [
+      field + " banned \"secret",
+      field + " enum \"ok,fail\"",
+      field + "\nbanned secret\"",
+    ] {
+    assert_true(@contract.compile_contract("version 1\n" + rule) is Err(_))
+  }
+}

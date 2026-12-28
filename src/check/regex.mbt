@@ -4,7 +4,7 @@
 /// 支持：
 ///   - 字面量、`.`（任意一个字符）
 ///   - 锚点 `^` `$`（只认整串首尾，不认多行模式）
-///   - 转义类 `\d \D \w \W \s \S`、控制字符 `\n \t \r`、`\\` `\.` 等字面转义
+///   - 转义类 `\d \D \w \W \s \S`、控制字符 `\n \t \r`、`\uXXXX`、`\\` `\.` 等字面转义
 ///   - 字符类 `[abc]` `[a-z]` `[^0-9]`（类内支持 `\d \D \w \W \s \S` 与 `\-` `\]`）
 ///   - 分组 `(...)`、选择 `|`
 ///   - 量词 `*` `+` `?` `{n}` `{n,}` `{n,m}`
@@ -61,6 +61,50 @@ priv enum ClassItem {
 }
 
 ///|
+fn Rx::hex4(self : Rx) -> Int32? {
+  let mut value = 0
+  for _ in 0..<4 {
+    guard self.peek() is Some(ch) else { return None }
+    let digit = match ch {
+      '0'..<='9' => ch.to_int() - 48
+      'A'..<='F' => ch.to_int() - 55
+      'a'..<='f' => ch.to_int() - 87
+      _ => return None
+    }
+    value = value * 16 + digit
+    self.eat()
+  }
+  Some(value)
+}
+
+///|
+fn Rx::unicode_literal(self : Rx) -> Result[ClassItem, String] {
+  guard self.hex4() is Some(first) else {
+    return Err("正则 \\u 后面需要 4 位十六进制")
+  }
+  let cp = if first >= 0xd800 && first <= 0xdbff {
+    guard self.peek() is Some('\\') else {
+      return Err("正则缺少低代理项")
+    }
+    self.eat()
+    guard self.peek() is Some('u') else {
+      return Err("正则缺少低代理项")
+    }
+    self.eat()
+    guard self.hex4() is Some(low) && low >= 0xdc00 && low <= 0xdfff else {
+      return Err("正则的低代理项无效")
+    }
+    0x10000 + (first - 0xd800) * 1024 + (low - 0xdc00)
+  } else {
+    first
+  }
+  guard cp.to_char() is Some(ch) else {
+    return Err("正则的 Unicode 转义无效")
+  }
+  Ok(Literal(ch))
+}
+
+///|
 /// Read one character or escape in a bracket expression or after an atom's backslash.
 fn read_escape(rx : Rx) -> Result[ClassItem, String] {
   guard rx.peek() is Some(esc) else {
@@ -80,6 +124,8 @@ fn read_escape(rx : Rx) -> Result[ClassItem, String] {
     'n' => Ok(Literal('\n'))
     't' => Ok(Literal('\t'))
     'r' => Ok(Literal('\r'))
+    'u' => rx.unicode_literal()
+    'a'..<='z' | 'A'..<='Z' => Err("不支持正则转义 \\" + esc.to_string())
     _ => Ok(Literal(esc))
   }
 }

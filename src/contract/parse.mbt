@@ -88,6 +88,45 @@ fn unquote(text : String) -> String {
 }
 
 ///|
+/// Commas delimit entries. Optional quotes wrap each entry separately.
+/// Reject partial quotes instead of silently matching a literal quote.
+fn rule_list(text : String, decode_unquoted~ : Bool = false) -> Array[String]? {
+  let values = []
+  for part in text.split(",") {
+    let item = part.to_owned().trim().to_owned()
+    let quoted = item.has_prefix("\"")
+    if quoted != item.has_suffix("\"") || item == "\"" {
+      return None
+    }
+    if quoted {
+      let chars = item.to_array()
+      let mut i = 1
+      while i < chars.length() - 1 {
+        if chars[i] == '"' {
+          return None
+        }
+        i += if chars[i] == '\\' { 2 } else { 1 }
+      }
+      if i != chars.length() - 1 {
+        return None
+      }
+    }
+    // Keep backslashes in existing unquoted field lists literal.
+    let value = if quoted || decode_unquoted { unquote(item) } else { item }
+    if value.length() > 0 {
+      values.push(value)
+    } else if quoted {
+      return None
+    }
+  }
+  if values.is_empty() {
+    None
+  } else {
+    Some(values)
+  }
+}
+
+///|
 /// 只接受非负十进制整数，别的一律 None。
 fn parse_nonneg_int(text : String) -> Int32? {
   if text.length() == 0 {
@@ -197,6 +236,7 @@ fn parse_field(
   toks : Array[(String, Int32)],
   sm : @diag.SourceMap,
   cs : Array[Char],
+  validate : (String) -> String?,
 ) -> Unit {
   let kw_off = toks[0].1
   if toks.length() < 2 {
@@ -251,6 +291,20 @@ fn parse_field(
   let mut idx = 3
   while idx < toks.length() {
     let (tok, tok_off) = toks[idx]
+    if !(ty is TString || ty is TAny) &&
+      (
+        tok == "enum" ||
+        tok == "minlen" ||
+        tok == "maxlen" ||
+        tok == "pattern" ||
+        tok == "banned"
+      ) {
+      st.err(
+        "P006",
+        tok + " 只适用于 string 或 any 的字符串值",
+        sm.pos_at(tok_off),
+      )
+    }
     let modifier = if tok == "optional" || tok == "required" {
       "presence"
     } else {
@@ -328,17 +382,14 @@ fn parse_field(
           )
           break
         }
-        let vals : Array[String] = []
-        for part in toks[idx].0.split(",") {
-          let v = part.to_owned().trim().to_owned()
-          if v.length() > 0 {
-            vals.push(v)
-          }
-        }
-        if vals.length() == 0 {
-          st.err("P012", "enum 取值列表为空", sm.pos_at(toks[idx].1))
-        } else {
-          enumvals = Some(vals)
+        match rule_list(toks[idx].0) {
+          Some(items) => enumvals = Some(items)
+          None =>
+            st.err(
+              "P012",
+              "enum 需要非空列表，双引号只能包住单个取值",
+              sm.pos_at(toks[idx].1),
+            )
         }
         idx = idx + 1
       }
@@ -348,7 +399,15 @@ fn parse_field(
           st.err("P013", "pattern 后面缺少正则", sm.pos_at(tok_off))
           break
         }
-        pattern = Some(unquote(raw))
+        let expr = unquote(raw)
+        if validate(expr) is Some(reason) {
+          st.err(
+            "C011",
+            "字段 " + name + " 正则无效，" + reason,
+            sm.pos_at(toks[idx + 1].1),
+          )
+        }
+        pattern = Some(expr)
         idx = toks.length()
       }
       "banned" => {
@@ -361,17 +420,14 @@ fn parse_field(
           )
           break
         }
-        let words : Array[String] = []
-        for part in toks[idx].0.split(",") {
-          let w = part.to_owned().trim().to_owned()
-          if w.length() > 0 {
-            words.push(w)
-          }
-        }
-        if words.length() == 0 {
-          st.err("P019", "banned 列表为空", sm.pos_at(toks[idx].1))
-        } else {
-          banned = Some(words)
+        match rule_list(toks[idx].0) {
+          Some(items) => banned = Some(items)
+          None =>
+            st.err(
+              "P019",
+              "banned 需要非空列表，双引号只能包住单个取值",
+              sm.pos_at(toks[idx].1),
+            )
         }
         idx = idx + 1
       }
@@ -381,7 +437,15 @@ fn parse_field(
           st.err("P018", "default 后面缺少取值", sm.pos_at(tok_off))
           break
         }
-        default_val = Some(unquote(toks[idx].0))
+        let value = unquote(toks[idx].0)
+        if ty is TNull && value != "null" {
+          st.err(
+            "P018",
+            "null 字段的默认值只能是 null",
+            sm.pos_at(toks[idx].1),
+          )
+        }
+        default_val = Some(value)
         idx = idx + 1
       }
       _ => {
@@ -447,17 +511,10 @@ fn parse_global_banned(
   let kw_off = toks[0].1
   let text = rest_of_line(cs, kw_off + toks[0].0.length())
   // 和字段级 `banned` 一致：一行可以写多个禁用词，逗号分隔。
-  let words : Array[String] = []
-  for part in text.split(",") {
-    let w = unquote(part.to_owned().trim().to_owned())
-    if w.length() > 0 {
-      words.push(w)
-    }
-  }
-  if words.length() == 0 {
+  guard rule_list(text, decode_unquoted=true) is Some(words) else {
     st.err(
       "P014",
-      "banned 后面缺少禁用词（逗号分隔）",
+      "banned 需要非空列表，双引号只能包住单个取值",
       sm.pos_at(kw_off),
     )
     return
@@ -477,6 +534,7 @@ fn parse_global_pattern(
   toks : Array[(String, Int32)],
   sm : @diag.SourceMap,
   cs : Array[Char],
+  validate : (String) -> String?,
 ) -> Unit {
   let kw_off = toks[0].1
   let text = rest_of_line(cs, kw_off + toks[0].0.length())
@@ -488,7 +546,11 @@ fn parse_global_pattern(
     Some(_) =>
       st.err("P015", "顶层 pattern 只能声明一次", sm.pos_at(kw_off))
     None => {
-      st.global_pattern = Some(unquote(text))
+      let expr = unquote(text)
+      if validate(expr) is Some(reason) {
+        st.err("C011", "顶层正则无效，" + reason, sm.pos_at(toks[1].1))
+      }
+      st.global_pattern = Some(expr)
       match st.global_pos {
         None => st.global_pos = Some(sm.pos_at(kw_off))
         Some(_) => ()
@@ -589,6 +651,16 @@ fn parse_semantic(
 /// `.pcontract` 源文本 → Contract。
 /// 所有解析错误一次性全部返回（不是遇到第一个就停）。
 pub fn compile_contract(source : String) -> Result[Contract, Array[@diag.Diag]] {
+  compile_with_patterns(source, _ => None)
+}
+
+///|
+/// Keep the source position of each expression available during validation.
+/// The callback returns a diagnostic message for an invalid pattern.
+pub fn compile_with_patterns(
+  source : String,
+  validate : (String) -> String?,
+) -> Result[Contract, Array[@diag.Diag]] {
   // File signatures are not part of the visible contract or its columns.
   let body = if source.has_prefix("\u{feff}") {
     source[1:].to_owned()
@@ -617,9 +689,9 @@ pub fn compile_contract(source : String) -> Result[Contract, Array[@diag.Diag]] 
       let (kw, kw_off) = toks[0]
       match kw {
         "version" => parse_version(st, toks, sm)
-        "field" => parse_field(st, toks, sm, cs)
+        "field" => parse_field(st, toks, sm, cs, validate)
         "banned" => parse_global_banned(st, toks, sm, cs)
-        "pattern" => parse_global_pattern(st, toks, sm, cs)
+        "pattern" => parse_global_pattern(st, toks, sm, cs, validate)
         "snapshot" => parse_snapshot(st, toks, sm, cs)
         "semantic" => parse_semantic(st, toks, sm)
         _ =>

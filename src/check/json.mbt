@@ -618,7 +618,13 @@ fn parse_whole(text : String) -> Result[Node, Array[@diag.Diag]] {
   let p = Parser::new(text)
   p.skip_ws()
   if p.at_end() {
-    return Err([@diag.Diag::error("C001", "输出为空，里面没有 JSON")])
+    return Err([
+      @diag.Diag::error_at(
+        "C001",
+        "输出为空，里面没有 JSON",
+        p.sm.pos_at(p.i),
+      ),
+    ])
   }
   let node = match p.parse_value() {
     Some(v) => v
@@ -638,9 +644,151 @@ fn parse_whole(text : String) -> Result[Node, Array[@diag.Diag]] {
 }
 
 ///|
+/// These separators apply only to the wrapper around an extracted value.
+/// Do not normalize JSON strings or the input used for exact snapshots.
+fn fragment_space(ch : Char) -> Bool {
+  // Default_Ignorable_Code_Point, including bidi marks, selectors and tags.
+  // The JS integration test checks all such code points against Unicode.
+  match ch.to_int() {
+    0x00ad
+    | 0x034f
+    | 0x061c
+    | 0x115f..<=0x1160
+    | 0x17b4..<=0x17b5
+    | 0x180b..<=0x180f
+    | 0x200b..<=0x200f
+    | 0x202a..<=0x202e
+    | 0x2060..<=0x206f
+    | 0x3164
+    | 0xfe00..<=0xfe0f
+    | 0xfeff
+    | 0xffa0
+    | 0xfff0..<=0xfff8
+    | 0x1bca0..<=0x1bca3
+    | 0x1d173..<=0x1d17a
+    | 0xe0000..<=0xe0fff => true
+    _ => ch.is_whitespace()
+  }
+}
+
+///|
+fn fragment_separator(ch : Char) -> Bool {
+  match ch {
+    ',' | '，' | ';' | '；' | '`' | '、' => true
+    '\n' | '\r' => false
+    _ => fragment_space(ch)
+  }
+}
+
+///|
+fn scalar_start(ch : Char) -> Bool {
+  ch == '"' ||
+  ch == 't' ||
+  ch == 'f' ||
+  ch == 'n' ||
+  ch == '-' ||
+  (ch >= '0' && ch <= '9')
+}
+
+///|
+/// The first scalar has already been parsed. Only reject a whole line of
+/// scalar tokens, so that "3, 4 items checked" still counts as prose.
+fn scalar_tail(p : Parser, stop : Int32) -> Bool {
+  while p.i < stop {
+    let end = p.i
+    while p.i < stop && fragment_separator(p.cs[p.i]) {
+      p.i += 1
+    }
+    if p.i == stop || p.cs[p.i] == '\n' || p.cs[p.i] == '\r' {
+      return true
+    }
+    if p.i == end ||
+      !scalar_start(p.cs[p.i]) ||
+      p.parse_value() is None ||
+      p.i > stop {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Check each colon independently of the prose or other values preceding it.
+/// Stop at the closest unescaped delimiter, including quote styles repair
+/// would normalize. Never scan into the extracted object's own strings.
+fn detached_key(
+  cs : Array[Char],
+  start : Int32,
+  colon : Int32,
+  stop : Int32,
+  keys : Map[String, Bool],
+) -> Int32? {
+  let mut end = colon - 1
+  while end >= start && fragment_space(cs[end]) {
+    end -= 1
+  }
+  if end < start {
+    return None
+  }
+  let close = cs[end]
+  let open = match close {
+    '"' | '\'' => close
+    '”' => '“'
+    _ => {
+      // For unquoted labels, require a repeated key and a value. Ordinary
+      // headings such as "结果：" before the object are still prose.
+      let mut value = colon + 1
+      while value < stop && fragment_space(cs[value]) {
+        value += 1
+      }
+      if value == stop {
+        return None
+      }
+      let mut head = end
+      while head > start &&
+            !fragment_separator(cs[head - 1]) &&
+            !fragment_space(cs[head - 1]) &&
+            cs[head - 1] != ':' &&
+            cs[head - 1] != '：' {
+        head -= 1
+      }
+      return if keys.contains(String::from_array(cs[head:end + 1])) {
+        Some(head)
+      } else {
+        None
+      }
+    }
+  }
+  let mut i = end
+  while i >= start && cs[i] != '\n' && cs[i] != '\r' {
+    if cs[i] == open || cs[i] == close {
+      let mut j = i
+      while j > start && cs[j - 1] == '\\' {
+        j -= 1
+      }
+      let escaped = (i - j) % 2 == 1
+      if i == end && escaped {
+        return None
+      }
+      if i != end && !escaped {
+        return if cs[i] == open { Some(i) } else { None }
+      }
+      i = j
+    }
+    i -= 1
+  }
+  None
+}
+
+///|
 /// Inspect one side of an extracted value. Reuse the parser's character
 /// array and source map. Its cursor is scratch space after extraction.
-fn extra_fragment(p : Parser, start : Int32, stop : Int32) -> @diag.Diag? {
+fn extra_fragment(
+  p : Parser,
+  start : Int32,
+  stop : Int32,
+  keys : Map[String, Bool],
+) -> @diag.Diag? {
   let mut boundary = true
   for i = start; i < stop; i = i + 1 {
     let ch = p.cs[i]
@@ -648,8 +796,18 @@ fn extra_fragment(p : Parser, start : Int32, stop : Int32) -> @diag.Diag? {
       boundary = true
       continue
     }
-    if ch == ' ' || ch == '\t' || ch == ',' {
+    if fragment_separator(ch) {
       continue
+    }
+    if (ch == ':' || ch == '：') &&
+      detached_key(p.cs, start, i, stop, keys) is Some(key) {
+      return Some(
+        @diag.Diag::error_at(
+          "C014",
+          "JSON 之外还有独立字段，请核对完整结果",
+          p.sm.pos_at(key),
+        ),
+      )
     }
     if ch == '}' || ch == ']' {
       return Some(
@@ -663,15 +821,7 @@ fn extra_fragment(p : Parser, start : Int32, stop : Int32) -> @diag.Diag? {
     // Brackets anywhere in the wrapper are suspect. Probe scalars only
     // at its edge or a line start so ordinary prose can contain numbers.
     let container = ch == '{' || ch == '['
-    let probe = boundary &&
-      (
-        ch == '"' ||
-        ch == 't' ||
-        ch == 'f' ||
-        ch == 'n' ||
-        ch == '-' ||
-        (ch >= '0' && ch <= '9')
-      )
+    let probe = boundary && scalar_start(ch)
     boundary = false
     if !container && !probe {
       continue
@@ -689,32 +839,8 @@ fn extra_fragment(p : Parser, start : Int32, stop : Int32) -> @diag.Diag? {
         ),
       )
     }
-    if !complete {
+    if !complete || (!container && !scalar_tail(p, stop)) {
       continue
-    }
-    if !container {
-      let mut j = p.i
-      while j < stop && (p.cs[j] == ' ' || p.cs[j] == '\t') {
-        j += 1
-      }
-      if ch == '"' && j < stop && p.cs[j] == ':' {
-        return Some(
-          @diag.Diag::error_at(
-            "C014",
-            "JSON 之外还有独立字段，请核对完整结果",
-            p.sm.pos_at(i),
-          ),
-        )
-      }
-      if j < stop && p.cs[j] == ',' {
-        j += 1
-        while j < stop && (p.cs[j] == ' ' || p.cs[j] == '\t') {
-          j += 1
-        }
-      }
-      if j < stop && p.cs[j] != '\n' && p.cs[j] != '\r' {
-        continue
-      }
     }
     return Some(
       @diag.Diag::error_at(
@@ -737,15 +863,27 @@ fn parse_prefix(
   p.i = start
   p.skip_ws()
   if p.at_end() {
-    return Err([@diag.Diag::error("C001", "输出为空，里面没有 JSON")])
+    return Err([
+      @diag.Diag::error_at(
+        "C001",
+        "输出为空，里面没有 JSON",
+        p.sm.pos_at(p.i),
+      ),
+    ])
   }
   match p.parse_value() {
     Some(v) => {
       let end = p.i
-      if extra_fragment(p, 0, start) is Some(d) {
+      let keys : Map[String, Bool] = Map([])
+      if v.value is VObj(members) {
+        for m in members {
+          keys[m.key] = true
+        }
+      }
+      if extra_fragment(p, 0, start, keys) is Some(d) {
         return Err([d])
       }
-      if extra_fragment(p, end, p.cs.length()) is Some(d) {
+      if extra_fragment(p, end, p.cs.length(), keys) is Some(d) {
         return Err([d])
       }
       Ok(v)

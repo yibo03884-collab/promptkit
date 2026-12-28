@@ -5,6 +5,7 @@ import {existsSync,mkdtempSync,readFileSync,readdirSync,rmdirSync,unlinkSync,wri
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createEngine,compare} from "../web/engine.mjs";
+import {comparePasted} from "../web/demo.mjs";
 import {compareSheet,sheetHTML} from "../web/sheet.mjs";
 import {scoreSheet} from "./sheet-example.mjs";
 import {cases} from "../examples/paired-run/cases.mjs";
@@ -406,4 +407,15 @@ test("sheet CLI rejects ambiguous flags and invalid input before writing reports
   writeFileSync(input,header+"A,1,2,1");
   assert.equal(JSON.parse(cli(0,...args,"--summary").stdout).verdict,"pass");
   assert.match(read(html),/本批核对全部通过/);
+});
+
+test("single and sheet text trials agree on invisible and Unicode characters",()=>{
+  const e=checker();
+  for(const [mark,ok] of [["\ufeff",false],["\u0085",true],["\u3000",true],["\u200b",false]]){
+    const a=mark+"X",b="X"+mark;
+    const single=comparePasted(e,"text","X",a,b).results.map(r=>r.ok);
+    const [pair]=compareSheet(e,header+`id,X,${a},${b}`,"text").pairs;
+    assert.deepEqual(single,[ok,ok]);
+    assert.deepEqual(single,[pair.a,pair.b]);
+  }
 });

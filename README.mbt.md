@@ -4,7 +4,9 @@ Check saved model replies locally with MoonBit. Validate required fields and typ
 
 ## Installation
 
-In a MoonBit project run `moon add yibo03884-collab/promptkit@0.2.24`. The example below uses the `src/contract` and `src/check` packages.
+In a MoonBit project run `moon add yibo03884-collab/promptkit@0.2.25`. The example below uses the `src/contract` and `src/check` packages.
+
+When a contract contains patterns, use `@check.compile_checked(source)` to validate the patterns as well as syntax and point to the start of each invalid expression. `@contract.compile_contract` still parses syntax only. String constraints on fields other than `string` or `any` now produce P006.
 
 ## Check a rating
 

@@ -117,6 +117,11 @@ function main(){
     }
     return ok?0:1;
   }
+  // Accept the original contract-first example when the roles are unambiguous.
+  if(mode==="suite" && !/\.jsonl$/i.test(argv[1]) && statSync(argv[1]).isFile() &&
+      (statSync(argv[2]).isDirectory() || /\.jsonl$/i.test(argv[2]))) {
+    [argv[1],argv[2]]=[argv[2],argv[1]];
+  }
   const contract=engine.compile(file(mode==="check"?argv[0]:argv.at(-1)));
   if(!contract.ok){
     if(health)throw Error("规则无效，请先检查规则文件");

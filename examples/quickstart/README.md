@@ -4,7 +4,7 @@
 
 ## 从 Mooncakes 安装
 
-在另一个已有的 MoonBit 项目根目录运行 `moon add yibo03884-collab/promptkit@0.2.24`。新建 `quickstart` 子目录，复制本目录的 `main.mbt` 和 `moon.pkg`，然后在项目根目录执行 `moon run quickstart`。输出应与下方的本地接入方式一致。
+在另一个已有的 MoonBit 项目根目录运行 `moon add yibo03884-collab/promptkit@0.2.25`。新建 `quickstart` 子目录，复制本目录的 `main.mbt` 和 `moon.pkg`，然后在项目根目录执行 `moon run quickstart`。输出应与下方的本地接入方式一致。
 
 ## 用两个本地模块运行
 
@@ -15,7 +15,7 @@
 ```moonbit
 name = "sample/client"
 version = "0.1.0"
-import { "yibo03884-collab/promptkit@0.2.24", }
+import { "yibo03884-collab/promptkit@0.2.25", }
 ```
 
 2. 创建 `client/quickstart`，把 [moon.pkg](moon.pkg) 和 [main.mbt](main.mbt) 原样复制进去。

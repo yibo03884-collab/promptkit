@@ -60,6 +60,9 @@ jobs:
           node tools/consumer.mjs
           node tools/offline.mjs --check
 
+      - name: Check README links and examples inside npm pack
+        run: python tools/check-npm-package.py
+
       - name: Verify Mooncakes archive and example in a clean client
         run: python tools/check-package.py
 
@@ -82,6 +85,9 @@ jobs:
         run: |
           node tools/sync-dist.mjs
           node --test tools/integration.test.mjs tools/health.test.mjs
+
+      - name: Compare JS and Wasm verdicts and replay shorter failures
+        run: python tools/check-engines.py
 
       - name: Verify reproducible distribution
         run: git diff --exit-code -- dist/

@@ -1468,3 +1468,104 @@ test("trial invitation is a fixed, opt-in link with no sample or result in the U
   for(const id of ["stage","outcome","quotation"])assert.ok(template.includes("id: "+id));
   assert.ok(!/<(?:script|img|link|iframe)\b[^>]*(?:src|href)=["']https?:\/\//i.test(readFileSync("web/demo.html","utf8")));
 });
+
+function rawCli(args,vars={}){
+  const env={...process.env,PK_CONTRACT:undefined,PK_OUTPUT:undefined,PK_SUITE:undefined,...vars};
+  return spawnSync(process.execPath,["dist/cli.js",...args],{encoding:"utf8",env});
+}
+test("direct CLI never discards user data that looks like a script path",()=>{
+  const rule="version 1\nfield x number required";
+  for(const text of ["oops.js","file.mjs","result.cjs","bad.wasm"]){
+    const r=rawCli([rule,text]);
+    assert.equal(r.status,1,r.stdout);
+    assert.match(r.stdout,/C001/);
+    assert.doesNotMatch(r.stdout,/good\.json/);
+  }
+  assert.equal(rawCli([rule]).status,2);
+  assert.equal(rawCli([rule,"{}","{}"]).status,2);
+  assert.equal(rawCli([], {PK_OUTPUT:"{}"}).status,2);
+  assert.equal(rawCli([]).status,0);
+  assert.equal(rawCli(["version 1\nfield title string required pattern ^file.js",'{"title":"no"}']).status,1);
+});
+test("invalid regular expressions are contract errors across all command modes",()=>{
+  const rule="version 1\nfield x string optional pattern [";
+  const r=rawCli([rule,"{}"]);
+  assert.equal(r.status,2);
+  assert.match(r.stdout,/C011/);
+  assert.equal(rawCli([],{PK_CONTRACT:rule,PK_SUITE:'[{"id":"a","text":"{}"}]'}).status,2);
+});
+test("direct environment suites reject empty or ambiguous manifests before scoring",()=>{
+  const PK_CONTRACT="version 1\nfield x number required";
+  const row={id:"订单",text:'{"x":3}'};
+  const suite=rows=>rawCli([],{PK_CONTRACT,PK_SUITE:rows});
+  const good=JSON.stringify([row]);
+  assert.equal(suite(good).status,0);
+  assert.equal(suite(JSON.stringify([{...row,text:""}])).status,1);
+  for(const invalid of ["[]",JSON.stringify([row,row]),JSON.stringify([{...row,id:" \t"}]),
+    JSON.stringify([{...row,id:"A\nB"}]),'prefix '+good,good.replace('"text":','"text":"{}", "text":')]){
+    const run=suite(invalid);
+    assert.equal(run.status,2,run.stdout);
+  }
+});
+test("submission suite order and documented order evaluate the same twenty fixtures",()=>{
+  const contract="examples/contract/review.pcontract",dir="examples/regression";
+  const current=cli(1,"--suite",dir,contract);
+  assert.equal(current.passed,13);
+  assert.deepEqual(cli(1,"--suite",contract,dir),current);
+  assert.deepEqual(cli(1,"--suite",contract,dir,"--summary"),cli(1,"--suite",dir,contract,"--summary"));
+});
+test("Chinese pattern escapes match literal CJK endpoints through both shipped engines",()=>{
+  const e=createEngine(bytes),rule="version 1\nfield x string required pattern ^[\\u4e00-\\u9fa5].*";
+  assert.ok(e.compile(rule).ok);
+  for(const x of ["中","一","龥","A","1","🙂"]){
+    const text=JSON.stringify({x}),ok=/^[一-龥]/u.test(x);
+    assert.equal(e.evaluate(text).ok,ok);
+    assert.equal(rawCli([rule,text]).status,ok?0:1);
+  }
+});
+
+test("the contract and reply diagnostics both locate the offending input",()=>{
+  const e=createEngine(bytes),prefix="field n string required pattern ";
+  const bad=e.compile("version 1\r\n"+prefix+"[").diagnostics[0];
+  assert.deepEqual([bad.code,bad.line,bad.column],["C011",2,prefix.length+1]);
+  assert.ok(e.compile("version 1\nfield n string required").ok);
+  for(const [text,line] of [["",1],["{\n",2],["{\r\n",2],["\n\n",3]]){
+    const d=e.evaluate(text).diagnostics[0];
+    assert.deepEqual([d.code,d.line,d.column],["C001",line,1]);
+  }
+});
+
+test("both manifest readers reject C1 control characters and preserve ordinary Unicode IDs",()=>{
+  const PK_CONTRACT="version 1\nfield x number required";
+  for(const id of ["订单①", "ab\u007fcd", "a\u0080b", "a\u0085b", "a\u009fb","a\u00a0b","\ufeff"]){
+    const row={id,text:'{"x":1}'},line=JSON.stringify(row);
+    const valid=id==="订单①"||id==="a\u00a0b";
+    if(valid)assert.equal(parseJsonl(line).get(id),row.text);
+    else assert.throws(()=>parseJsonl(line));
+    assert.equal(rawCli([],{PK_CONTRACT,PK_SUITE:JSON.stringify([row])}).status,valid?0:2);
+  }
+});
+
+test("default-ignorable marks at a wrapper boundary cannot hide a second answer",()=>{
+  const e=createEngine(bytes);
+  assert.equal(e.compile("version 1\nfield a number required").ok,true);
+  const markers=/\p{Default_Ignorable_Code_Point}/u;
+  let tested=0;
+  for(let cp=0;cp<=0x10ffff;cp++){
+    const mark=String.fromCodePoint(cp);
+    if(!markers.test(mark))continue;
+    const raw='{"a":"1"}\n'+mark+'2'+mark;
+    const r=e.evaluate(raw);
+    assert.equal(r.diagnostics[0].code,"C014","U+"+cp.toString(16));
+    assert.equal(r.ok,false);
+    assert.equal(r.repair.ok,false);
+    assert.equal(r.repair.output,raw);
+    tested++;
+  }
+  assert.ok(tested>4000);
+  for(const mark of ["\u200e","\u00ad","\u2066","\u{e0100}"]){
+    const text=JSON.stringify({a:1,caption:"x"+mark+"y"});
+    assert.ok(e.evaluate(text).ok);
+    assert.ok(!e.reference('{"caption":"xy"}',text).ok);
+  }
+});

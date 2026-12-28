@@ -33,7 +33,7 @@ export function parseJsonl(source) {
     catch { throw Error(where+" 不是有效的 JSON 对象") }
     if(!row || typeof row!=="object" || Array.isArray(row))throw Error(where+" 需要 JSON 对象");
     if(outerFieldCount(line)!==Object.keys(row).length)throw Error(where+" 有重复的顶层字段");
-    if(typeof row.id!=="string" || !row.id.trim() || /[\x00-\x1f\x7f]/.test(row.id))
+    if(typeof row.id!=="string" || !row.id.trim() || /[\x00-\x1f\x7f-\x9f]/.test(row.id))
       throw Error(where+" 需要非空且不含控制字符的字符串 id");
     if(typeof row.text!=="string")throw Error(where+" 需要字符串 text");
     if(/[\uD800-\uDFFF]/u.test(row.id) || /[\uD800-\uDFFF]/u.test(row.text))

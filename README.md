@@ -46,7 +46,7 @@ node tools/promptkit.mjs --sheet number examples/holdout/scores.csv --summary
 
 安装 [MoonBit 工具链](https://www.moonbitlang.com/download/)，用 `moon version --all` 查看编译器。本项目用 `moonc v1.0.0-rc3` 验证。下载[源码压缩包](https://github.com/yibo03884-collab/promptkit/archive/refs/heads/main.zip)，解压并进入含 `moon.mod` 的目录。运行 `moon run examples/quickstart`，看到 `C017` 就复现了评分抄错的例子。
 
-在自己的 MoonBit 项目中运行 `moon add yibo03884-collab/promptkit@0.2.24` 安装指定版本，再按[库示例](README.mbt.md)导入契约与检查包。
+在自己的 MoonBit 项目中运行 `moon add yibo03884-collab/promptkit@0.2.25` 安装指定版本，再按[库示例](README.mbt.md)导入契约与检查包。
 
 [Mooncakes 包页](https://mooncakes.io/docs/yibo03884-collab/promptkit) · [库的用法](README.mbt.md) · [独立项目接入](examples/quickstart/) · [自动检查](https://github.com/yibo03884-collab/promptkit/actions/workflows/stable_check.yml)
 
@@ -140,7 +140,7 @@ snapshot {"note":"他说\"收到\"\n保存到 C:\\temp"}
 ### 关掉页面后继续核对
 
 1. 在「逐条核对」窗口点 **保存进度**，下载 promptkit-review.json。这里保存会记住当前分组和样本。也可在对比页保存整次对比。
-2. 下次打开[离线工作台](dist/promptkit.html)，点 **版本对比 → 打开进度**，选刚才的文件。工作台会重新检查输入和已保存的修改，再[恢复对比与撤销记录](docs/review-progress.png)。
+2. 下次打开[离线工作台](dist/promptkit.html)，点 **版本对比 → 打开进度**，选刚才的文件。工作台会重新检查输入和已保存的修改，再[恢复对比与撤销记录](docs/review-progress.png)。若有参考答案，可在恢复后补选原始材料，匹配成功后直接点「逐条核对」。已有修改和撤销记录会保留。进度文件不含原始材料。
 3. **刷新或关闭页面会清空暂存**。要长期保留，请先手动保存进度。未通过复查的草稿不会暂存或写入文件。
 
 ### 旧进度里有一条改错了，其他的还能用吗？
@@ -284,6 +284,8 @@ node tools/offline.mjs promptkit.html
 
 ## 命令行
 
+以下命令在仓库根目录运行。默认使用本地文件。也可以先 `npm pack --offline`，再用 `npx --offline --yes --package=./promptkit-cli-0.2.25.tgz promptkit --demo` 运行自己打的包。
+
 ```sh
 node tools/promptkit.mjs --demo
 node tools/promptkit.mjs examples/contract/news.pcontract examples/samples/good.json
@@ -359,6 +361,10 @@ banned 机密,内部专用
 | R7 禁用词 | 字段 banned 检查指定字符串。全局 banned 递归检查所有字符串值，包括未声明字段和数组成员 |
 | R8 快照 | snapshot "文本" 只声明一次。比较整段输出，CRLF 视作 LF，忽略末尾换行。C009 标出首处差异，行列从 1 开始，按 Unicode 码点计数。支持 \n 转义 |
 
+**0.2.25 的兼容性变化**　`enum`、`minlen`、`maxlen`、`pattern` 和字段级 `banned` 只接受 `string` 或 `any`。对 `any` 只检查字符串值。其他声明会报 P006，避免悄悄跳过规则。字段列表用英文逗号分隔，各项内不含空白或逗号。可对单项加英文双引号，例如 `banned "secret",内部`。连续逗号和尾部逗号产生的空项会被忽略，整张列表不能为空。`null` 类型的默认值只能是 `null`。
+
+`pattern` 支持 `\uXXXX` 和成对的 UTF-16 代理项，例如 `^[\u4e00-\u9fa5]`。不支持的字母转义和损坏的代理项会报 C011。CLI 与网页在契约中标出模式的起始位置。库调用方可用 `@check.compile_checked` 一并验证语法和正则。
+
 `\d` 是 ASCII 数字，`\w` 是 ASCII 字母、数字或下划线，`\s` 是 ASCII 空白。大写的 `\D`、`\W`、`\S` 分别表示补集，在方括号内外都生效。区间端点只能是单个字符，`[A-\d]` 会报 C011。若要匹配 A、连字符或数字，可以写 `[A\d-]`。
 
 自带的 Thompson NFA 支持分组、选择、字符类、锚点、常用转义与量词。点号匹配任意单个字符。无捕获、反向引用或环视。分组最多 48 层，单个量词计数最多 4096，模式长度最多 8192 个 UTF-16 单元，另有展开规模上限。
@@ -367,11 +373,21 @@ banned 机密,内部专用
 
 - 本工具不请求模型，不评估事实准确性或语义。semantic 仅保留记录。对比前应固定样本 ID、输入任务和模型条件。
 - 自动修复尝试移除包装、统一结构引号、转换数字字符串、补上明确给定的顶层 default。default 使用单个无空白参数，嵌套路径不支持补值。补入默认值或转换数字会先复查，不接受引入新错误的建议。数值绝对值超过 2^53−1、双精度读写前后十进制值不一致或指数超出支持范围时，跳过数字字符串转换和 number 默认值填充。已是数字的字段及 min/max 仍按双精度校验。复查通过只代表契约满足，仍需核对业务含义。
+- 提取包裹中的 JSON 时，程序会拦截额外结构、独立成行的数值串、引号字段和重复顶层键的裸写赋值。中文逗号、不可见分隔符等也会参与边界判断。说明中的 `"字段":` 也可能报 C014，请保留原文核对。普通叙述中的数字仍视作说明，无法判断自然语言是否与 JSON 矛盾。
 - 警告不令样本失败。报告的 passed 是通过的规则组数，未启用的组按通过计，格式解析失败则提前结束。整组样本的 passed 是通过的样本数。
-- 无参考时，缩减先逐行删除，再按原始位置删除 JSON 成员或数组末项，第二步最多试 96 次。有参考时只做结构删除，每种结果各试至多 96 次。保留诊断级别、错误码、消息及重复次数，不承诺全局最短。网页和文件模式对超过 100 行或 16,384 个 UTF-16 单元的输入跳过缩减。网页任务 10 秒超时。
+- 无参考时，首个非空白字符就不合语法的纯散文可缩到报错字符为止，要求位置与诊断完全相同。结构化回复先尝试逐行删除，保留数组元素的起始行，再按原始位置删除 JSON 成员或数组末项，第二步最多试 96 次。有参考时只做结构删除，每种结果各试至多 96 次。保留诊断级别、错误码、消息及重复次数，不承诺全局最短。网页和文件模式对超过 100 行或 16,384 个 UTF-16 单元的输入跳过缩减。网页任务 10 秒超时。
 - CLI 文件模式和网页运行同一份 WebAssembly。--demo 使用编译后的 JS。两个引擎都由 MoonBit 源码构建。
 
 ## 从源码验证
+
+完整构建和测试请在源码仓库运行。`python tools/check-engines.py` 在两个后端跑相同的 20 条构造样本，核对整份报告，随后复查 7 条缩短后的失败样本。加 `--timing` 可在本机复测耗时。
+
+| 0.2.25 发布构建 | 命令行产物（字节） | 每轮 20 条耗时（毫秒） |
+| --- | ---: | ---: |
+| JavaScript | 495,751 | 1.704 |
+| WebAssembly | 146,345 | 1.992 |
+
+以上是一次 Windows 本机测量。各后端先预热，每组跑 100 轮，取 5 组平均耗时的中位数。只计批量检查与失败缩减，排除进程启动、文件读取和契约编译。体积为 `_build` 中未经压缩的 CLI，浏览器模块另计。工具版本和复测方法见[验证记录](docs/validation.md)。
 
 参考工具链为 moon 0.1.20261218。Native 目标另需 C 编译器。
 
@@ -395,7 +411,7 @@ node tools/health-example.mjs --check
 
 使用 Python 3 和 Node.js 运行 `npm run sync-dist` 可以同时更新两份演示页面和 ZIP 下载。持续集成会核对生成的页面、压缩包和实际样本。
 
-使用 Python 3 运行 `python tools/check-package.py`，可在临时目录解压 `moon package` 的产物，验证文件清单、库测试、示例输出，并在另一模块编译包说明中的代码。全过程无需发布权限。
+使用 Python 3.12 或更新版本运行 `python tools/check-npm-package.py`，可检查 npm 包中两种语言的首页链接、命令行和独立客户端。运行 `python tools/check-package.py`，可在临时目录解压 `moon package` 的产物，验证文件清单、库测试、示例输出，并在另一模块编译包说明中的代码。全过程无需发布权限。
 
 ## 许可证
 

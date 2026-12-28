@@ -396,7 +396,8 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 <label class="card" style="display:block">参考答案（可选，按相同编号核对两版）<input id="refFiles" type="file" multiple></label>
 <p class="muted">可选一个 JSONL 文件或一组同名文件。每条参考答案只填写要核对的字段，例如 {"rating":3.5}。</p>
 <label class="card" style="display:block">原始材料（可选，与参考答案一起使用）<input id="sourceFiles" type="file" multiple></label>
-<p class="muted">用同编号的原文寻找错值线索。材料不会写入复查进度，恢复后需重新选择。</p>
+<p class="muted">用同编号的原文寻找错值线索。材料不会写入进度文件。恢复后可在这里补选材料，已复查的修改会保留。</p>
+<div id="sourceStatus" class="muted" role="status"></div>
 <div class="panel code card"><div class="row"><h2>对比契约</h2><small>.pcontract</small></div><textarea id="batchrule" aria-label="对比契约" spellcheck="false"></textarea></div></details>
 </section>
 <section id="one" hidden>
@@ -417,6 +418,6 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 <div class="actions"><button id="undo" disabled>撤销修复</button><button id="fix" disabled>应用修复并复查</button></div></div></section>
 <div aria-live="polite" id="status"></div><div aria-live="polite" id="report"></div>
 </div></main>
-<footer class="wrap"><div class="row"><span>promptkit 0.2.24 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
+<footer class="wrap"><div class="row"><span>promptkit 0.2.25 · 本地处理，不上传输入</span><span>MoonBit · Apache-2.0</span></div>
 <details id="licensePane"><summary>开源许可与归属声明</summary><pre id="licenses"></pre></details></footer>
 <script type="module" src="./app.mjs"></script></body></html>

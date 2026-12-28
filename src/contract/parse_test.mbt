@@ -355,3 +355,30 @@ test "allow one UTF-8 BOM before a contract, never within its directives" {
   guard ds[0].pos is Some(pos) else { abort("no position") }
   assert_eq(pos.column, 1)
 }
+
+///|
+test "do not silently discard field constraints on an incompatible type" {
+  for ty in ["number", "bool", "object", "array", "null"] {
+    for attr in ["enum 1,2", "minlen 1", "maxlen 2", "banned x", "pattern ^x$"] {
+      assert_true(
+        err_codes("version 1\nfield x " + ty + " required " + attr).contains(
+          "P006",
+        ),
+      )
+    }
+  }
+  ignore(
+    ok_contract(
+      "version 1\nfield x string required enum a,b minlen 1 maxlen 2 banned c pattern ^[a-b]$",
+    ),
+  )
+  ignore(ok_contract("version 1\nfield y any optional banned z"))
+}
+
+///|
+test "null defaults cannot claim to insert another value" {
+  assert_true(
+    err_codes("version 1\nfield n null required default 7").contains("P018"),
+  )
+  ignore(ok_contract("version 1\nfield n null required default null"))
+}
