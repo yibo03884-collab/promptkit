@@ -1,0 +1,34 @@
+///|
+test "saved receipts match the independent reference and wrapper decisions" {
+  let rule =
+    #|RULE
+  let rows =
+    #|ROWS
+  guard @check.compile_checked(rule) is Ok(contract) else {
+    abort("invalid receipt contract")
+  }
+  let mut count = 0
+  for line in rows.split("\n") {
+    guard @check.parse_json_document(line.to_owned()) is Ok(doc) &&
+      doc.node.value is VArr([id, reply, expected, match_flag, fence_flag]) &&
+      id.value is VStr(key) &&
+      reply.value is VStr(raw) &&
+      expected.value is VStr(answer) &&
+      match_flag.value is VBool(matches) &&
+      fence_flag.value is VBool(wrapped) &&
+      @check.Reference::parse(answer) is Ok(reference) else {
+      abort("invalid receipt fixture")
+    }
+    let shape = @check.check(contract, raw)
+    let result = reference.check(raw)
+    assert_true(shape.ok, msg=key)
+    assert_eq(shape.diags.any(d => d.code == "C002"), wrapped, msg=key)
+    assert_eq(result.ok, matches, msg=key)
+    if key == "b/R067" {
+      assert_false(result.ok)
+      assert_true(result.diags.any(d => d.code == "C017" && d.pos is Some({ line: 4, column: 10, .. })))
+    }
+    count += 1
+  }
+  assert_eq(count, 400)
+}

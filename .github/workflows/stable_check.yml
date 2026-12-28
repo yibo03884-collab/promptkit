@@ -86,8 +86,8 @@ jobs:
       - name: Check README links and examples inside npm pack
         run: python tools/check-npm-package.py
 
-      - name: Verify Mooncakes archive and example in a clean client
-        run: python tools/check-package.py
+      - name: Verify packaged library and 400 replies in a clean client on four backends
+        run: python tools/check-package.py --receipts
 
       - name: Reproduce the rating workflow and held-out comparison
         run: |
@@ -109,8 +109,8 @@ jobs:
           node tools/sync-dist.mjs
           node --test tools/integration.test.mjs tools/health.test.mjs tools/release.test.mjs
 
-      - name: Compare JS and Wasm verdicts and replay shorter failures
-        run: python tools/check-engines.py
+      - name: Compare JS, Wasm and Native CLI verdicts and replay shorter failures
+        run: python tools/check-engines.py --native
 
       - name: Verify reproducible distribution
         run: git diff --exit-code -- dist/

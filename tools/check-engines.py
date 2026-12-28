@@ -1,11 +1,16 @@
-"""Replay the same twenty contract fixtures in JS, Wasm CLI and browser Wasm."""
+"""Replay the same twenty contract fixtures in JS, Wasm and optionally Native."""
+import argparse
 import json
 import os
 from pathlib import Path
 from statistics import median
 from subprocess import run
 from tempfile import TemporaryDirectory
-import sys
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--native", action="store_true", help="also build and execute the native programs")
+parser.add_argument("--timing", action="store_true", help="measure in-process suite time")
+options = parser.parse_args()
 
 root = Path(__file__).resolve().parents[1]
 folder = root / "examples/regression"
@@ -20,22 +25,40 @@ env.update(PK_CONTRACT=rule.read_text(encoding="utf-8"),
 
 
 def execute(args, expected=0):
-    proc = run(args, cwd=root, env=env, capture_output=True, timeout=90)
+    proc = run(args, cwd=root, env=env, capture_output=True, timeout=240)
     if proc.returncode != expected:
         raise ValueError(f"{args} returned {proc.returncode}: {proc.stderr[:400]!r}")
     return proc.stdout.decode("utf-8")
 
 
-def binary(target, name):
-    return root / "_build" / target / "release/build/cmd" / name / f"{name}.{target}"
+runners = {"js": ["node"], "wasm": ["moonrun"]}
+if options.native:
+    runners["native"] = []
+artifacts = {}
+for target in runners:
+    output = execute(["moon", "build", "--target", target, "--release", "--output-json"])
+    for line in output.splitlines():
+        item = json.loads(line)
+        if item.get("$message_type") == "artifact" and item["target_backend"] == target:
+            artifacts[target, item["package"].split("/")[-1]] = Path(item["path"])
 
 
-for target in ("wasm", "js"):
-    execute(["moon", "build", "--target", target, "--release"])
-js = execute(["node", binary("js", "cli")], 1)
-wasm = execute(["moonrun", binary("wasm", "cli")], 1)
-if js != wasm or "13/20" not in js:
-    raise ValueError("JS and Wasm must reproduce the same 13/20 report")
+def program(target, name, expected=0):
+    output = execute([*runners[target], artifacts[target, name]], expected)
+    # The Windows C runtime translates LF on stdout. Preserve every other byte.
+    return output.replace("\r\n", "\n") if target == "native" and os.name == "nt" else output
+
+
+js = program("js", "cli", 1)
+sample = program("js", "quickstart")
+if "13/20" not in js or "C017" not in sample or 'sample 09 reduced = {"rating":3}' not in sample:
+    raise ValueError("Missing expected suite or quickstart result")
+for target in runners:
+    if target != "js":
+        if program(target, "cli", 1) != js:
+            raise ValueError(f"{target} and JS disagree on the 20-sample report")
+        if program(target, "quickstart") != sample:
+            raise ValueError(f"{target} and JS disagree on the C017 quickstart")
 args = ["node", "tools/promptkit.mjs", "--json", "--suite"]
 report = json.loads(execute([*args, folder, rule], 1))
 if (report["total"], report["passed"]) != (20, 13):
@@ -70,14 +93,14 @@ with TemporaryDirectory(prefix="pk-replay-") as temp:
     replay = json.loads(execute([*args, path, rule], 1))
     if {r["id"]: signature(r) for r in shrunk} != {r["id"]: signature(r) for r in replay["results"]}:
         raise ValueError("Shortening changed the original diagnostic multiset")
-print("JS and Wasm CLI reports agree, file mode 13/20, after repair 14/20, replayed 7 shorter failures")
-if "--timing" in sys.argv:
+print(f"{', '.join(runners)} agree on CLI and C017, file mode 13/20, after repair 14/20, replayed 7 shorter failures")
+if options.timing:
     # Only the in-process timing from cmd/perf. No performance threshold in CI.
-    durations = {"js": [], "wasm": []}
+    durations = {target: [] for target in runners}
     checksums = set()
     for _ in range(5):
-        for target, runner in [("js", "node"), ("wasm", "moonrun")]:
-            lines = execute([runner, binary(target, "perf")]).splitlines()
+        for target in runners:
+            lines = program(target, "perf").splitlines()
             values = dict(line.split("=", 1) for line in lines)
             if values["samples"] != "20" or values["iterations"] != "100":
                 raise ValueError("Unexpected timing workload")
@@ -86,5 +109,5 @@ if "--timing" in sys.argv:
     if len(checksums) != 1:
         raise ValueError("Benchmark workload mismatch")
     for target, times in durations.items():
-        print(target, "CLI bytes", binary(target, "cli").stat().st_size,
+        print(target, "CLI bytes", artifacts[target, "cli"].stat().st_size,
               "median ms/suite", round(median(times), 3), "means", times)

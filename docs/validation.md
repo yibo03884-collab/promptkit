@@ -1,3 +1,25 @@
+# 0.3.0 · 四个后端和独立客户程序
+
+在项目根目录执行。需要 Python、Node.js、MoonBit 和 Native 的 C 工具链。本轮在 Windows x64 使用 moonc 1.0.0-rc3、MSVC 19.44 和 Windows SDK 10.0.26100。此版 Windows 运行库要求 MSVC。若只检查 JS 和 Wasm，可省略后两条命令中的 `--native` 和 `--receipts`，并跳过前两条。
+
+```sh
+moon test --target all -j 2
+moon test --target all --release -j 2
+python tools/check-engines.py --native
+python tools/check-package.py --receipts
+```
+
+| 复查对象 | 本地结果 |
+| --- | --- |
+| 项目测试 | JS、Wasm、Wasm GC、Native 的调试与发布模式均为 238/238。各目标重复同一套用例 |
+| 命令行 | JS、Wasm、Native 的 20 条样例报告和退出码一致。Windows 原生输出只统一 CRLF 换行。三个最小示例均检出评分差异 C017，缩减为 `{"rating":3}` |
+| 文件模式 | 随仓库的 Wasm 文件检查通过 13/20，试修后 14/20。重新检查 7 条缩短样本，错误码、消息、严重程度和出现次数保持一致 |
+| 库归档 | 本地打包的 56 个文件与源码逐一相同，包内测试 216/216。新建的独立客户程序只引用解压后的库，在四个后端分别通过评分和收货两个测试 |
+
+收货复查把同一批 400 条原始回复交给每个后端。Python 先用标准库解析原文，分开记录完整代码围栏和参考值是否相符，核对两套口径的分组数和退步名单。客户程序用 MoonBit 公开接口逐条检查契约、C002 和参考值，另查 R067 的 C017 是否仍在第 4 行第 10 列。只收纯 JSON 时 135 → 82，允许去围栏时 142 → 156，后一种口径唯一退步为 R067。此对照只适用于这批固定的两字段收货记录。重复运行未增加模型回复或外部用户。
+
+加 `--timing` 可选测进程内耗时。本轮 Windows 本机每批 20 条，预热后每轮 100 批，取五轮均值的中位数，JS 1.982 毫秒、Wasm 2.156 毫秒、Native 1.660 毫秒。三份 CLI 文件分别为 536254、154120、399872 字节。未计进程启动和模型推理，计时不作为 CI 通过条件。
+
 # 0.3.0 配套工具 · 收货单和压力测试
 
 [收货实验](../examples/receipts/)先固定计划和答案，再生成两组各 200 条新回复。与此前 1,600 条分开记录。严格接收和允许包装两种口径都有新增失败。对照工具和独立标准库复查使用同一批回复，重复检验不计新数据。
@@ -344,7 +366,7 @@ node tools/benchmark.mjs hermes.json
 | 独立模块 | 临时 workspace 仅复制 moon.mod 和 src，另一模块导入契约和校验库，1/1 通过 |
 | 发布物 | JS 430,498 字节，Wasm 144,207 字节。JS 发布脚本会统一下文所述的指数表示。Wasm 没有任何宿主导入 |
 | 浏览器 | Edge 无头测试离线 HTML、本地 HTTP、桌面和手机宽度。核对同名文件上传、修复复查、切换、撤销、差异高亮、筛选、严格比较、摘要导出和深链接 |
-| Native | 本机缺少系统 C 编译器。[GitHub Actions](https://github.com/yibo03884-collab/promptkit/actions/runs/51065073613) 已在 Windows、Linux 上分别跑通 Native 的调试版和发布版，每次 142/142 |
+| Native | 当时本机缺少系统 C 编译器。[GitHub Actions](https://github.com/yibo03884-collab/promptkit/actions/runs/51065073613) 已在 Windows、Linux 上分别跑通 Native 的调试版和发布版，每次 142/142。新版本机实测见本文开头 |
 
 ## 发现过什么问题
 
