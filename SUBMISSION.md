@@ -16,7 +16,7 @@
 
 ## 用一张表重算实验
 
-[下载离线演示](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)，解压打开 demo.html，点「试算 200 组」和 H082，查看商品评分与客服评分。也可粘贴自己的四列表格。MoonBit 负责读取带引号的 CSV 或 TSV、识别错行、逐项核对正确值。手写样例、实测记录和用户粘贴的内容分开处理。表格试算复用既有的 400 条回复，仅核对评分。可用[相同的表格](examples/holdout/scores.csv)在命令行[复验](docs/try.md#表格核对)。
+[下载离线演示](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/dist/promptkit-demo.zip)，解压打开 demo.html，点「试算 200 组」和 H082，查看商品评分与客服评分。小屏幕先展开「用一张表，批量核对两版回答」，点「试算 200 组评分」。也可粘贴自己的四列表格。MoonBit 负责读取带引号的 CSV 或 TSV、识别错行、逐项核对正确值。手写样例、实测记录和用户粘贴的内容分开处理。表格试算复用既有的 400 条回复，仅核对评分。可用[相同的表格](examples/holdout/scores.csv)在命令行[复验](docs/try.md#表格核对)。
 
 ## 互动演示
 

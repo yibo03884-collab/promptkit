@@ -49,6 +49,9 @@ with TemporaryDirectory(prefix="pk-npm-") as temp:
          "--cache", str(work / "cache"), "--pack-destination", str(work)], cwd=root, check=True)
     archive, = work.glob("*.tgz")
     with open_tar(archive, "r:gz") as packed:
+        for name in packed.getnames():
+            if {"__pycache__", ".pytest_cache"}.intersection(name.split("/")) or name.endswith((".pyc", ".pyo")):
+                raise ValueError(f"Local Python cache packaged: {name}")
         packed.extractall(work, filter="data")
     package = work / "package"
     for guide in ("README.md", "README.en.md"):
