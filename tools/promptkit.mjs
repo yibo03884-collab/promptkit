@@ -13,14 +13,16 @@ import {createEngine, suite, compare, summary} from "../web/engine.mjs";
 const args = process.argv.slice(2);
 const brief=args.includes("--summary");
 const strict=args.includes("--strict");
+const rejectWrappers=args.includes("--reject-wrappers");
 const json = args.includes("--json") || brief;
 const health=args.includes("--health")||args.includes("--report")||args.includes("--sheet");
 const details=args.includes("--details");
-let argv=args.filter(a=>!["--json","--summary","--strict","--health","--details"].includes(a));
+let argv=args.filter(a=>!["--json","--summary","--strict","--reject-wrappers","--health","--details"].includes(a));
 const help = [
   "promptkit [--json | --summary] <contract> <output>",
   "promptkit [--json | --summary] --suite <directory|file.jsonl> <contract>",
   "promptkit [--json | --summary] --compare [--strict] <before> <after> <contract>",
+  "  --reject-wrappers treats C002 as an error for check, --suite and --compare without --health",
   "  before/after: directory or .jsonl file with string fields id and text",
   "promptkit [--json | --summary] --reconcile <original.tsv> <output.tsv>",
   "  --reference <file|directory|file.jsonl> for check, --suite or --compare",
@@ -85,6 +87,7 @@ function main(){
     argv.splice(index,2);
     if(!argv.length || argv.includes("--reference") || ["--demo","--reconcile"].includes(argv[0]))throw Error(help);
   }
+  if(rejectWrappers && (health || !argv.length || ["--clean","--shortest","--reconcile","--demo"].includes(argv[0])))throw Error(help);
   if(argv[0]==="--clean" || argv[0]==="--shortest"){
     const clean=argv[0]==="--clean";
     if(strict||health||brief||sourcesPath)throw Error(help);
@@ -141,6 +144,23 @@ function main(){
   if (argv.length!==({compare:4,suite:3,check:2,reconcile:3})[mode] ||
       (mode==="check" && argv[0].startsWith("--"))) throw Error(help);
   const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
+  if(rejectWrappers){
+    // R1 is already counted as failed on C002. Only its severity changes.
+    const evaluate=engine.evaluate;
+    engine.evaluate=(text,reference)=>{
+      const r=evaluate(text,reference);
+      if(!r.diagnostics.some(d=>d.code==="C002"))return r;
+      const reject=d=>d.code==="C002"?{...d,severity:"error"}:d;
+      r.ok=false;
+      if("formatOk" in r)r.formatOk=false;
+      r.diagnostics=r.diagnostics.map(reject);
+      if(!r.repair.applied.length || r.repair.diagnostics.some(d=>d.code==="C002")){
+        r.repair.ok=false;
+        r.repair.diagnostics=r.repair.diagnostics.map(reject);
+      }
+      return r;
+    };
+  }
   if(mode==="reconcile"){
     const report=reconcileOrders(engine,file(argv[1]),file(argv[2]));
     const {ok,counts,totals}=report;

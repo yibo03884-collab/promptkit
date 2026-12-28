@@ -195,3 +195,50 @@ test("LSP exits after shutdown while the client still holds stdin open",async t=
   assert.equal(await ended,0);
   assert.ok(sent);
 });
+
+test("LSP locates many errors after a non-BMP scalar on a single line",()=>{
+  const r="file:///long.pcontract",s="file:///long.reply.json";
+  const names=Array.from({length:350},(_,i)=>"field"+i);
+  const src="version 1\n"+names.map(k=>"field "+k+" number required").join("\n");
+  const reply=JSON.stringify({note:"💡",...Object.fromEntries(names.map(k=>[k,"错"]))});
+  const notices=exchange([init,open(r,src),open(s,reply),...stop]);
+  const issues=notices.find(m=>m.params?.uri===s).params.diagnostics;
+  assert.equal(issues.length,names.length);
+  for(const [i,k] of names.entries()){
+    const start=reply.indexOf('"错"',reply.indexOf('"'+k+'"'));
+    assert.equal(issues[i].range.start.character,start);
+  }
+});
+
+test("reject-wrappers makes C002 actionable without changing the default or counting R1 twice",t=>{
+  const dir=temp(t),path=join(dir,"wrapped.txt");
+  writeFileSync(path,'```json\n{"x":1}\n```');
+  const cmd=[root+"narrow.pcontract",path];
+  const normal=cli(0,...cmd);
+  const gated=cli(1,"--reject-wrappers",...cmd);
+  assert.equal(gated.diagnostics[0].severity,"error");
+  assert.equal(gated.diagnostics[0].code,"C002");
+  assert.equal(gated.failed,normal.failed);
+  assert.equal(gated.repair.ok,true);
+  assert.equal(normal.diagnostics[0].severity,"warning");
+  for(const arg of ["--demo","--clean","--shortest","--sheet","--reconcile"])
+    cli(2,"--reject-wrappers",arg);
+});
+
+test("frozen receipts reproduce both policy decisions in CLI and WASM",async()=>{
+  const {replay}=await import("../examples/receipts/replay.mjs");
+  const data=replay();
+  const prefix="examples/receipts/";
+  assert.deepEqual(data,JSON.parse(read(prefix+"results.json")));
+  for(const strict of [false,true]){
+    const r=cli(1,...(strict?["--reject-wrappers"]:[]),"--compare",
+      prefix+"a.jsonl",prefix+"b.jsonl",prefix+"receipts.pcontract","--reference",prefix+"reference.jsonl");
+    const view=strict?data.strict:data.default;
+    assert.deepEqual(r.regressions,view.regressions);
+    assert.equal(r.before.passed,view.all.before);
+    assert.equal(r.after.passed,view.all.after);
+    assert.equal(r.improvements.length,view.all.fixed);
+    assert.equal(r.unchangedFailures.length,view.all.failed);
+    assert.equal(r.after.results.filter(x=>x.formatOk).length,view.all.formatB);
+  }
+});

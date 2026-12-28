@@ -60,6 +60,29 @@ jobs:
           node tools/consumer.mjs
           node tools/offline.mjs --check
 
+      - name: Replay fixed receipt data and stress the distributed engine
+        run: |
+          node examples/receipts/replay.mjs --check
+          node tools/stress.mjs
+
+      - name: Compare against JSON Schema and run the pytest consumer
+        if: runner.os == 'Linux'
+        run: |
+          python -m venv "$RUNNER_TEMP/pk-verify"
+          "$RUNNER_TEMP/pk-verify/bin/python" -m pip install -r examples/receipts/requirements.txt pytest==8.4.2
+          "$RUNNER_TEMP/pk-verify/bin/python" examples/receipts/compare.py --check
+          "$RUNNER_TEMP/pk-verify/bin/python" -m pytest -q integrations/pytest
+
+      - name: Verify diagnostics in Neovim 0.11.5
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'nvim-win64.zip'
+          Invoke-WebRequest 'https://github.com/neovim/neovim/releases/download/v0.11.5/nvim-win64.zip' -OutFile $zip -MaximumRetryCount 2
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '718e731326e7759cf17bbbb33f38975707a2ac85642614686b818ef5fde38f48') { throw 'Neovim checksum mismatch' }
+          Expand-Archive -LiteralPath $zip -DestinationPath $env:RUNNER_TEMP
+          & "$env:RUNNER_TEMP/nvim-win64/bin/nvim.exe" --headless --noplugin -i NONE -u examples/policy/neovim.lua -O examples/policy/refund.pcontract examples/policy/refund.reply.json -c "luafile integrations/neovim/verify.lua"
+
       - name: Check README links and examples inside npm pack
         run: python tools/check-npm-package.py
 

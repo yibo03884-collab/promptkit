@@ -1,0 +1,65 @@
+{
+  "oracle": {
+    "A": 135,
+    "B": 82,
+    "lost": 66,
+    "falseAccept": 0,
+    "falseReject": 0
+  },
+  "schema_format": {
+    "A": 192,
+    "B": 107,
+    "lost": 85,
+    "falseAccept": 82,
+    "falseReject": 0
+  },
+  "schema_reference": {
+    "A": 135,
+    "B": 82,
+    "lost": 66,
+    "falseAccept": 0,
+    "falseReject": 0
+  },
+  "promptkit_format": {
+    "A": 200,
+    "B": 200,
+    "lost": 0,
+    "falseAccept": 183,
+    "falseReject": 0
+  },
+  "promptkit_reference": {
+    "A": 142,
+    "B": 156,
+    "lost": 1,
+    "falseAccept": 81,
+    "falseReject": 0
+  },
+  "promptkit_strict_format": {
+    "A": 192,
+    "B": 107,
+    "lost": 85,
+    "falseAccept": 82,
+    "falseReject": 0
+  },
+  "promptkit_strict_reference": {
+    "A": 135,
+    "B": 82,
+    "lost": 66,
+    "falseAccept": 0,
+    "falseReject": 0
+  },
+  "schema_fence_format": {
+    "A": 200,
+    "B": 200,
+    "lost": 0,
+    "falseAccept": 183,
+    "falseReject": 0
+  },
+  "schema_fence_reference": {
+    "A": 142,
+    "B": 156,
+    "lost": 1,
+    "falseAccept": 81,
+    "falseReject": 0
+  }
+}

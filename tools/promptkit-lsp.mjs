@@ -16,11 +16,22 @@ function fail(id,code,message){send({id,error:{code,message}})}
 function publish(uri,problems){
   const doc=docs.get(uri);
   const lines=(doc?.text??"").split(/\r\n|\n|\r/);
+  // Build each touched line's scalar-to-UTF-16 index once. A compact JSON
+  // reply can put thousands of independent diagnostics on the same line.
+  const offsets=new Map();
   const diagnostics=problems.map(d=>{
     const line=Math.min(lines.length-1,Math.max(0,(d.line||1)-1));
     const text=lines[line];
-    const bom=line===0&&text.startsWith("\ufeff")?1:0;
-    const character=bom+Array.from(text.slice(bom)).slice(0,Math.max(0,(d.column||1)-1)).join("").length;
+    if(!offsets.has(line)){
+      const bom=line===0&&text.startsWith("\ufeff")?1:0;
+      const indices=[bom];
+      if(d.column || !/^L00[12]$/.test(d.code)){
+        for(const ch of text.slice(bom))indices.push(indices.at(-1)+ch.length);
+      }
+      offsets.set(line,indices);
+    }
+    const indices=offsets.get(line);
+    const character=indices[Math.max(0,(d.column||1)-1)]??text.length;
     const width=text.codePointAt(character)>0xffff?2:character<text.length?1:0;
     return {range:{start:{line,character},end:{line,character:character+width}},
       source:"promptkit",code:d.code,severity:d.severity==="warning"?2:1,message:d.message};
