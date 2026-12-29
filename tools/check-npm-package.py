@@ -77,6 +77,27 @@ with TemporaryDirectory(prefix="pk-npm-") as temp:
     replay = json.loads(check_output(["node", "examples/receipts/replay.mjs", "--check"], cwd=package))
     if replay["default"]["regressions"] != ["R067"] or replay["strict"]["all"]["lost"] != 66:
         raise ValueError("Packaged warehouse replay differs")
+    receipts = package / "examples" / "receipts"
+    batch = work / "receiving"
+    result = run([*cli, "--clean", "--reject-wrappers", receipts / "b.jsonl",
+                  receipts / "receipts.pcontract", batch, "--reference", receipts / "reference.jsonl"],
+                 cwd=package, capture_output=True, timeout=60)
+    def records(path):
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+        data = {row["id"]: row["text"] for row in rows}
+        if len(data) != len(rows):
+            raise ValueError(f"Duplicate ID in {path}")
+        return data
+
+    accepted = records(batch / "accepted.jsonl")
+    review = records(batch / "review.jsonl")
+    original = records(receipts / "b.jsonl")
+    truth = records(receipts / "reference.jsonl")
+    if (result.returncode != 1 or len(accepted) != 156 or len(review) != 44
+            or accepted.keys() & review.keys() or accepted.keys() | review.keys() != truth.keys()
+            or "R067" not in review or any(original[k] != value for k, value in review.items())
+            or any(json.loads(value) != json.loads(truth[k]) for k, value in accepted.items())):
+        raise ValueError("Packaged receipt cleanup lost a record or accepted an incorrect reply")
     init = b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}'
     frame = b"Content-Length: %d\r\n\r\n" % len(init) + init
     if b'"textDocumentSync"' not in check_output(

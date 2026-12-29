@@ -26,6 +26,7 @@ node tools/promptkit.mjs --clean examples/policy/batch.jsonl examples/policy/ref
 | 新文件 | 预期结果 |
 | --- | --- |
 | cleaned.jsonl | 五笔全保留。A01 的金额由字符串转成数字并复查通过，A04 原本合规 |
+| accepted.jsonl | 仅含复查通过的 A01 与 A04。按当前契约和选项判断，需要拒绝外层包装时加 `--reject-wrappers` |
 | review.jsonl | 只剩 A02 缺凭证、A03 取消却填了原因、A05 金额有歧义。每个编号仅出现一次 |
 | groups.json | 按错误码列出编号，同一笔可以出现在多个组。修复前 1 笔通过，修复后 2 笔通过 |
 

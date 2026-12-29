@@ -46,6 +46,7 @@ test("clean saves only verified changes and groups unresolved originals once",t=
   const revised=join(dest,"cleaned.jsonl"),replay=cli(1,"--suite",revised,rule);
   assert.equal(replay.passed,2);
   const manual=parseJsonl(read(join(dest,"review.jsonl")));
+  assert.deepEqual([...parseJsonl(read(join(dest,"accepted.jsonl"))).keys()],["A01","A04"]);
   assert.deepEqual([...manual.keys()],["A02","A03","A05"]);
   for(const [id,text] of manual)assert.equal(text,parseJsonl(original).get(id));
   const groups=JSON.parse(read(join(dest,"groups.json")));
@@ -68,6 +69,7 @@ test("clean honors references, invalid input leaves no output, directory inputs 
     cli(status,"--clean",source,policy,dest,"--reference",refs);
     if(status===2){assert.ok(!existsSync(dest));continue}
     const revised=parseJsonl(read(join(dest,"cleaned.jsonl")));
+    assert.equal(read(join(dest,"accepted.jsonl")).length===0,status===1);
     assert.equal(revised.get("../x"),status?'{"x":"4"}':'{"x":4}');
     assert.equal(read(join(dest,"review.jsonl")).length===0,status===0);
     assert.ok(!existsSync(path("x")));
@@ -223,6 +225,69 @@ test("reject-wrappers makes C002 actionable without changing the default or coun
   assert.equal(normal.diagnostics[0].severity,"warning");
   for(const arg of ["--demo","--clean","--shortest","--sheet","--reconcile"])
     cli(2,"--reject-wrappers",arg);
+});
+
+test("strict cleanup rechecks both receipt batches, preserves conflicts and still flags R067",t=>{
+  const dir=temp(t),prefix="examples/receipts/";
+  const contract=prefix+"receipts.pcontract",ref=prefix+"reference.jsonl";
+  const policy=["--reject-wrappers","--reference",ref];
+  const expected=parseJsonl(read(ref)),copies=[];
+  for(const [name,before,after,changed,pending] of [["a",135,142,7,58],["b",82,156,74,44]]){
+    const src=prefix+name+".jsonl",out=join(dir,name),snapshot=read(src);
+    const report=cli(1,"--clean",src,contract,out,...policy);
+    assert.deepEqual([report.before,report.after,report.changed,report.pending],[before,after,changed,pending]);
+    const path=join(out,"cleaned.jsonl"),copy=parseJsonl(read(path));
+    const manual=parseJsonl(read(join(out,"review.jsonl")));
+    const accepted=parseJsonl(read(join(out,"accepted.jsonl")));
+    assert.equal(accepted.size,after);
+    const log=JSON.parse(read(join(out,"groups.json")));
+    assert.equal(read(src),snapshot);
+    assert.deepEqual([...manual.keys()],log.locations.map(row=>row.id));
+    assert.deepEqual(log.groups.C017,[...manual.keys()]);
+    assert.equal(manual.size,pending);
+    const edits=[];
+    for(const [id,text] of parseJsonl(snapshot)){
+      const value=copy.get(id);
+      if(value!==text)edits.push(id);
+      if(manual.has(id)){
+        assert.ok(!accepted.has(id));
+        assert.equal(manual.get(id),text);
+        assert.equal(value,text);
+      }else{
+        assert.equal(accepted.get(id),value);
+        // A plain JSON consumer must be able to ingest every released record.
+        assert.deepEqual(JSON.parse(accepted.get(id)),JSON.parse(expected.get(id)));
+      }
+    }
+    assert.deepEqual(edits,log.changedIds);
+    assert.equal(edits.length,changed);
+    const again=join(dir,name+"-again");
+    assert.equal(cli(1,"--clean",path,contract,again,...policy).changed,0);
+    assert.equal(read(join(again,"cleaned.jsonl")),read(path));
+    assert.equal(cli(1,"--summary","--suite",path,contract,...policy).passed,after);
+    if(name==="b"){
+      assert.deepEqual(report.counts,{C002:19,C017:44});
+      assert.deepEqual(log.locations.find(row=>row.id==="R067").errors,[
+        {code:"C002",line:2,column:1},{code:"C017",line:4,column:10}
+      ]);
+    }
+    copies.push(path);
+  }
+  assert.deepEqual(cli(1,"--compare",...copies,contract,...policy).regressions,["R067"]);
+});
+
+test("strict cleanup accepts a verified unwrapping and fails closed on missing references",t=>{
+  const dir=temp(t),src=join(dir,"raw.jsonl"),ref=join(dir,"refs.jsonl"),dest=join(dir,"copy");
+  const command=["--reject-wrappers","--clean",src,root+"narrow.pcontract",dest,"--reference",ref];
+  writeFileSync(src,samplesJsonl(new Map([["z","```json\n{\"x\":1}\n```"]])));
+  writeFileSync(ref,samplesJsonl(new Map([["y",'{"x":1}']])));
+  cli(2,...command);
+  assert.ok(!existsSync(dest));
+  writeFileSync(ref,samplesJsonl(new Map([["z",'{"x":1}']])));
+  const r=cli(0,...command);
+  assert.deepEqual([r.before,r.after,r.changed,r.pending],[0,1,1,0]);
+  assert.deepEqual(JSON.parse(read(join(dest,"groups.json"))).locations,[]);
+  cli(2,...command);
 });
 
 test("frozen receipts reproduce both policy decisions in CLI and WASM",async()=>{

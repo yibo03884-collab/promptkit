@@ -20,7 +20,9 @@
 node examples/receipts/replay.mjs --check
 ```
 
-本仓库的命令行检查、`--suite` 和 `--compare` 可加 `--reject-wrappers`，把外层说明或围栏警告 C002 当成错误。与 `--strict` 各自独立，不能与 `--health` 或导出 HTML 合用。已有 [pytest 测试](integrations/pytest/)可直接调用命令行，编辑时可用 [Neovim 实时诊断](integrations/neovim/)。这些是项目提供的接入示例。
+**118 张不合格的单子，都要人工看吗？** 这批新版回复中，74 张去掉包装后通过了格式和参考值复查。剩下 44 张保留原文，R067 也在其中。[重现这次清洗](examples/receipts/#把通过项与待核对项分开)只需本地文件。处理后的结果单独计数，原始成绩仍为 82/200。
+
+本仓库的命令行检查、`--suite`、`--clean` 和 `--compare` 可加 `--reject-wrappers`，把外层说明或围栏警告 C002 当成错误。与 `--strict` 各自独立，不能与 `--health` 或导出 HTML 合用。已有 [pytest 测试](integrations/pytest/)可直接调用命令行，编辑时可用 [Neovim 实时诊断](integrations/neovim/)。这些是项目提供的接入示例。
 
 ### 用自己的任务试试
 

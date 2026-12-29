@@ -22,7 +22,7 @@ const help = [
   "promptkit [--json | --summary] <contract> <output>",
   "promptkit [--json | --summary] --suite <directory|file.jsonl> <contract>",
   "promptkit [--json | --summary] --compare [--strict] <before> <after> <contract>",
-  "  --reject-wrappers treats C002 as an error for check, --suite and --compare without --health",
+  "  --reject-wrappers treats C002 as an error for check, --suite, --clean and --compare without --health",
   "  before/after: directory or .jsonl file with string fields id and text",
   "promptkit [--json | --summary] --reconcile <original.tsv> <output.tsv>",
   "  --reference <file|directory|file.jsonl> for check, --suite or --compare",
@@ -30,7 +30,7 @@ const help = [
   "  --report implies --health. --details includes private sample data and cannot use --summary.",
   "promptkit [--json | --summary] --sheet <number|text> <file.csv|file.tsv> [--report <new.html>] [--details]",
   "  UTF-8 columns: id,expected,before,after. Without --details only aggregates are included.",
-  "promptkit [--json] --clean <directory|file.jsonl> <contract> <new-directory> [--reference <directory|file.jsonl>]",
+  "promptkit [--json] --clean [--reject-wrappers] <directory|file.jsonl> <contract> <new-directory> [--reference <directory|file.jsonl>]",
   "promptkit [--json] --shortest <contract> <output> [--strings] [--limit <1..65536>] [--reference <file>]",
   "promptkit --demo",
 ].join("\n");
@@ -65,6 +65,29 @@ function render(r,label) {
   if(r.referenceOk!==undefined)lines.push(...snippets(r));
   return lines.join("\n");
 }
+// Use the same intake policy before cleanup, on each proposed change,
+// and on the entire serialized copy.
+function cliEngine(){
+  const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
+  if(rejectWrappers){
+    // R1 is already counted as failed on C002. Only its severity changes.
+    const evaluate=engine.evaluate;
+    engine.evaluate=(text,reference)=>{
+      const r=evaluate(text,reference);
+      if(!r.diagnostics.some(d=>d.code==="C002"))return r;
+      const reject=d=>d.code==="C002"?{...d,severity:"error"}:d;
+      r.ok=false;
+      if("formatOk" in r)r.formatOk=false;
+      r.diagnostics=r.diagnostics.map(reject);
+      if(!r.repair.applied.length || r.repair.diagnostics.some(d=>d.code==="C002")){
+        r.repair.ok=false;
+        r.repair.diagnostics=r.repair.diagnostics.map(reject);
+      }
+      return r;
+    };
+  }
+  return engine;
+}
 function main(){
   if (["--help","-h"].includes(argv[0])) {console.log(help);return 0}
   function option(name){
@@ -87,7 +110,7 @@ function main(){
     argv.splice(index,2);
     if(!argv.length || argv.includes("--reference") || ["--demo","--reconcile"].includes(argv[0]))throw Error(help);
   }
-  if(rejectWrappers && (health || !argv.length || ["--clean","--shortest","--reconcile","--demo"].includes(argv[0])))throw Error(help);
+  if(rejectWrappers && (health || !argv.length || ["--shortest","--reconcile","--demo"].includes(argv[0])))throw Error(help);
   if(argv[0]==="--clean" || argv[0]==="--shortest"){
     const clean=argv[0]==="--clean";
     if(strict||health||brief||sourcesPath)throw Error(help);
@@ -102,7 +125,7 @@ function main(){
       }
     }
     if(argv.length!==(clean?4:3)||argv.slice(1).some(a=>!a||a.startsWith("--")))throw Error(help);
-    const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
+    const engine=cliEngine();
     const rule=engine.compile(file(argv[clean?2:1]));
     if(!rule.ok){
       if(json)console.log(JSON.stringify({mode:"contract",ok:false,diagnostics:rule.diagnostics}));
@@ -111,7 +134,7 @@ function main(){
     }
     if(clean){
       const r=cleanBatch(engine,batchInput(argv[1]),referencePath?batchInput(referencePath,file):undefined,argv[3]);
-      console.log(json?JSON.stringify(r):"共 "+r.total+" 条，通过 "+r.before+" → "+r.after+"，已改 "+r.changed+" 条，待人工核对 "+r.pending+" 条。详见新目录的 groups.json。");
+      console.log(json?JSON.stringify(r):"共 "+r.total+" 条，通过 "+r.before+" → "+r.after+"，已改 "+r.changed+" 条，待人工核对 "+r.pending+" 条。通过项见 accepted.jsonl，待核对项见 review.jsonl，错误位置见 groups.json。");
       return r.ok?0:1;
     }
     const text=outputFile(argv[2]);
@@ -126,7 +149,7 @@ function main(){
     if(argv.length!==3 || !["text","number"].includes(kind) || path.startsWith("--") ||
         strict || referencePath || sourcesPath)throw Error(help);
     if(statSync(path).size>524288)throw Error("表格文件过大，请分批核对。");
-    const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
+    const engine=cliEngine();
     const {report}=compareSheet(engine,file(path),kind,details);
     if(reportPath)writeFileSync(reportPath,sheetHTML(report,kind),{flag:"wx",mode:0o600});
     console.log(json?JSON.stringify({mode:"sheet",kind,...report}):healthText(report));
@@ -143,24 +166,7 @@ function main(){
   const mode = argv[0]==="--reconcile"?"reconcile":argv[0]==="--compare"?"compare":argv[0]==="--suite"?"suite":"check";
   if (argv.length!==({compare:4,suite:3,check:2,reconcile:3})[mode] ||
       (mode==="check" && argv[0].startsWith("--"))) throw Error(help);
-  const engine=createEngine(readFileSync(new URL("../dist/promptkit.wasm",import.meta.url)));
-  if(rejectWrappers){
-    // R1 is already counted as failed on C002. Only its severity changes.
-    const evaluate=engine.evaluate;
-    engine.evaluate=(text,reference)=>{
-      const r=evaluate(text,reference);
-      if(!r.diagnostics.some(d=>d.code==="C002"))return r;
-      const reject=d=>d.code==="C002"?{...d,severity:"error"}:d;
-      r.ok=false;
-      if("formatOk" in r)r.formatOk=false;
-      r.diagnostics=r.diagnostics.map(reject);
-      if(!r.repair.applied.length || r.repair.diagnostics.some(d=>d.code==="C002")){
-        r.repair.ok=false;
-        r.repair.diagnostics=r.repair.diagnostics.map(reject);
-      }
-      return r;
-    };
-  }
+  const engine=cliEngine();
   if(mode==="reconcile"){
     const report=reconcileOrders(engine,file(argv[1]),file(argv[2]));
     const {ok,counts,totals}=report;

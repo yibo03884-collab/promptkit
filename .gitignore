@@ -6,3 +6,6 @@ target/
 target
 .mooncakes/
 .moonagent/
+/receipt-copy-a/
+/receipt-copy-b/
+/refund-output/

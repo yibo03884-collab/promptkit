@@ -45,6 +45,31 @@ node tools/promptkit.mjs --compare --reject-wrappers examples/receipts/a.jsonl e
 node tools/promptkit.mjs --compare examples/receipts/a.jsonl examples/receipts/b.jsonl examples/receipts/receipts.pcontract --reference examples/receipts/reference.jsonl
 ```
 
+## 把通过项与待核对项分开
+
+从仓库根目录执行，使用尚不存在的输出目录。两条命令的预期退出码都是 1，因为各自仍有待核对项。退出 0 表示全部通过，2 表示输入或运行出错，遇到 2 不要使用该次输出。
+
+```sh
+node tools/promptkit.mjs --clean --reject-wrappers examples/receipts/b.jsonl examples/receipts/receipts.pcontract receipt-copy-b --reference examples/receipts/reference.jsonl
+node tools/promptkit.mjs --clean --reject-wrappers examples/receipts/a.jsonl examples/receipts/receipts.pcontract receipt-copy-a --reference examples/receipts/reference.jsonl
+```
+
+| 本地文件 | 新版 B | 旧版 A |
+| --- | --- | --- |
+| `accepted.jsonl` 通过复查 | 82 条原本通过，另有 74 条去掉包装后通过 | 135 条原本通过，另有 7 条去掉包装后通过 |
+| `review.jsonl` 待人工核对，保留原回复 | 44 条 | 58 条 |
+| `cleaned.jsonl` 全部副本，含未通过项 | 200 条 | 200 条 |
+
+每行含样本编号 `id` 和回复字符串 `text`。只把通过项交给下游时，请读取 `accepted.jsonl` 的 `text` 字段。通过只针对所给契约、选项及参考答案。省略参考答案时无法发现本例的数量偏差。输出含业务数据，留在本地。
+
+打开新版的 `groups.json`，在 `locations` 里查 R067。C017 指向回复第 4 行第 10 列，实际 80，参考值 84。清洗不会替它改数量。44 条都存在参考值偏差，其中 19 条还带包装 C002。错误分组有重叠，每张单只进入一次待核对清单。
+
+再用同一规则比较两份完整副本，避免遗漏失败样本。命令退出 1，唯一退步为 R067。这里用既有记录复查处理流程，未重新推理或测量人工耗时。
+
+```sh
+node tools/promptkit.mjs --compare --reject-wrappers receipt-copy-a/cleaned.jsonl receipt-copy-b/cleaned.jsonl examples/receipts/receipts.pcontract --reference examples/receipts/reference.jsonl
+```
+
 ## 接到 CI 时，怎样确认拦对了
 
 如果下游允许去掉代码围栏，可用以下两条命令做一次对照。第一条只检查格式，两版都通过 200 单，退出 0。第二条加上参考答案，虽然通过数增加了 14，仍因 R067 退步退出 1。需要核对字段值的流水线应使用第二条。要求原文直接入库时再加 `--reject-wrappers`。
