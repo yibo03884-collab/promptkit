@@ -26,10 +26,10 @@ def check_readme(package, name):
         url = urlsplit(link)
         if url.scheme or url.netloc:
             continue
-        path = unquote(url.path) or name
+        path = unquote(url.path) or Path(name).name
         where = f"{name}:{text.count(chr(10), 0, match.start()) + 1} ({link})"
         for base in (root, package):
-            target = (base / path).resolve()
+            target = (base / Path(name).parent / path).resolve()
             if base not in target.parents or not target.exists():
                 raise ValueError(f"{where} missing in {base}")
             if path.endswith("/") != target.is_dir():
@@ -54,8 +54,13 @@ with TemporaryDirectory(prefix="pk-npm-") as temp:
                 raise ValueError(f"Local Python cache packaged: {name}")
         packed.extractall(work, filter="data")
     package = work / "package"
-    for guide in ("README.md", "README.en.md"):
-        check_readme(package, guide)
+    for needed in (".github/ISSUE_TEMPLATE/trial.yml", "tools/demo.mjs", "tools/integration.test.mjs",
+                   "tools/health.test.mjs", "tools/release.test.mjs"):
+        if (package / needed).read_bytes() != (root / needed).read_bytes():
+            raise ValueError(f"Test dependency differs from source: {needed}")
+    guides = {path.relative_to(package).as_posix() for path in package.rglob("*.md")}
+    for name in sorted(guides | {"README.md", "README.en.md", "docs/health.md", "docs/validation.md"}):
+        check_readme(package, name)
 
     # Do not borrow the checkout's MoonBit module or CLI assets.
     manifest = json.loads((package / "package.json").read_text(encoding="utf-8"))

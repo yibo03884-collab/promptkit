@@ -41,10 +41,11 @@ jobs:
       - name: moon check
         run: moon check --deny-warn
 
-      - name: format diff
-        run: |
-          moon fmt
-          git diff --exit-code
+      - name: Format MoonBit
+        run: moon fmt
+
+      - name: Require clean formatting
+        run: git diff --exit-code
 
       - name: moon test
         run: |
@@ -55,15 +56,19 @@ jobs:
           moon test --target all --release
 
       - name: Test distributed CLI, comparison and browser module
-        run: |
-          node --test tools/integration.test.mjs tools/health.test.mjs tools/release.test.mjs
-          node tools/consumer.mjs
-          node tools/offline.mjs --check
+        run: node --test tools/integration.test.mjs tools/health.test.mjs tools/release.test.mjs
 
-      - name: Replay fixed receipt data and stress the distributed engine
-        run: |
-          node examples/receipts/replay.mjs --check
-          node tools/stress.mjs
+      - name: Run external client
+        run: node tools/consumer.mjs
+
+      - name: Check standalone page
+        run: node tools/offline.mjs --check
+
+      - name: Replay fixed receipt data
+        run: node examples/receipts/replay.mjs --check
+
+      - name: Stress the distributed engine
+        run: node tools/stress.mjs
 
       - name: Compare against JSON Schema and run the pytest consumer
         if: runner.os == 'Linux'
@@ -89,11 +94,14 @@ jobs:
       - name: Verify packaged library and 400 replies in a clean client on four backends
         run: python tools/check-package.py --receipts
 
-      - name: Reproduce the rating workflow and held-out comparison
-        run: |
-          node integrations/ratings-ledger/run.mjs --check
-          node examples/holdout/verify.mjs --check
-          node tools/health-example.mjs --check
+      - name: Reproduce the rating workflow
+        run: node integrations/ratings-ledger/run.mjs --check
+
+      - name: Verify held-out comparison
+        run: node examples/holdout/verify.mjs --check
+
+      - name: Check health report
+        run: node tools/health-example.mjs --check
 
       - name: Check offline demo download against the standalone HTML
         run: python tools/demo-zip.py --check
@@ -104,10 +112,11 @@ jobs:
       - name: 构建 release JS 产物
         run: moon build --target js --release
 
+      - name: Refresh local distribution from build
+        run: node tools/sync-dist.mjs
+
       - name: Verify rebuilt CLI and WebAssembly against the same fixtures
-        run: |
-          node tools/sync-dist.mjs
-          node --test tools/integration.test.mjs tools/health.test.mjs tools/release.test.mjs
+        run: node --test tools/integration.test.mjs tools/health.test.mjs tools/release.test.mjs
 
       - name: Compare JS, Wasm and Native CLI verdicts and replay shorter failures
         run: python tools/check-engines.py --native
