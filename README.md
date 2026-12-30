@@ -2,7 +2,7 @@
 
 **两版都答对一半，该换新版吗？** promptkit 是用 MoonBit 写的模型输出测试库。它能按编号对比两版回复，检查格式和指定的参考值，找出原本答对、后来答错的样本。
 
-**[▶ 观看实操视频（3 分 24 秒）](https://raw.githubusercontent.com/yibo03884-collab/promptkit/main/docs/promptkit-demo.mp4)**　·　[下载 MP4（约 18 MB）](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/docs/promptkit-demo.mp4)
+**[▶ 观看实操视频（3 分 24 秒）](https://cdn.jsdelivr.net/gh/yibo03884-collab/promptkit@9e4b85a7c8895ea203893d0aa42e51bd22d634cb/docs/promptkit-demo.mp4)**　·　[下载 MP4（GitHub，约 18 MB）](https://github.com/yibo03884-collab/promptkit/raw/refs/heads/main/docs/promptkit-demo.mp4)
 
 改了提示词，答对的题更多了，为什么还要保留原稿？从 00:16 跟着核对三条商品评分，00:54 查错答线索，01:14 看补例子后的复测结果。跟着视频操作时，下载下方互动演示，解压后打开 `demo.html`，往下滚动到「用一张表，批量核对两版回答」。
 
